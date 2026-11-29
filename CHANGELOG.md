@@ -5,6 +5,8 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-29
+
 ### Added
 
 - Add the Scroller pattern, a demoscene-style text scroller in the 16 standard VGA
@@ -273,7 +275,8 @@ Initial public release.
 - Private planning, raw evidence, design exports, and legacy recovery material
   are no longer part of the public source tree.
 
-[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/CodesWhat/idlescreen/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/CodesWhat/idlescreen/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/CodesWhat/idlescreen/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/CodesWhat/idlescreen/compare/v0.1.2...v0.2.0

@@ -37,8 +37,8 @@ companion Studio. The companion controls the look, the embedded extension
 renders it, and a separately signed camera agent owns the complete camera
 lifecycle.
 
-Current release: [v0.4.0](https://github.com/CodesWhat/idlescreen/releases/tag/v0.4.0)
-(build 67, November 21, 2026). Apple silicon only, macOS 26 (Tahoe); macOS 27 is untested.
+Current release: [v0.5.0](https://github.com/CodesWhat/idlescreen/releases/tag/v0.5.0)
+(build 68, November 29, 2026). Apple silicon only, macOS 26 (Tahoe); macOS 27 is untested.
 
 ## Contents
 
@@ -76,7 +76,7 @@ that copy and installs the new one.
 
 ## Not verified on a device
 
-Not verified on a device for 0.4.0:
+Not verified on a device for 0.5.0:
 
 - Sleep and wake.
 - Reboot and login.
@@ -100,10 +100,11 @@ The companion keeps the preview large, with compact scene controls and a visible
 library. More opens the full inspector. Scene, Displays, Agents and Settings
 share top navigation; Command-1 through Command-4 switches between them.
 
-Version 0.4.0 adds the Aquarium pattern, a planted pixel-art tank with shrimp,
-fish and crabs. You can edit the tank natively, run it on the desktop or in a
-window, and it honors reduced motion. IdleScreen now supports Apple silicon
-Macs only. See the [changelog](CHANGELOG.md) for the complete release notes.
+Version 0.5.0 adds the Scroller pattern, a demoscene-style text scroller in the
+16 standard VGA colours, native stock editing for the aquarium, and provenance
+and SBOM attestations for published releases. It also fixes the agent hook
+helper being killed at launch. See the [changelog](CHANGELOG.md) for the
+complete release notes.
 
 ## Screenshot
 
