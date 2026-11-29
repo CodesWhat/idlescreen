@@ -48,6 +48,55 @@ extension WebGLSurfaceSuites {
       #expect(released.filter { $0.view != nil }.count == 0)
     }
 
+    /// Hosted runners cap WebGL contexts, so each torn-down surface has to give back its web view and
+    /// its WebContent process, which owns the page's GPU connection. A retain cycle through the
+    /// message handlers or a navigation delegate would keep both alive for the rest of the run.
+    @Test func sequentialSurfacesReleaseTheirWebViewsAndWebContentProcesses() async throws {
+      var released: [WeakView] = []
+      var processes: [pid_t] = []
+      for _ in 0..<6 {
+        let surface = IdleScreenAquariumWebSurface()
+        defer { surface.releaseResources() }
+        released.append(WeakView(surface.view))
+        try await surface.loadRetryingTransientWebGLFailure(
+          sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+        if let process = Self.webContentProcess(of: surface.view) { processes.append(process) }
+        try await surface.shutdown()
+      }
+      for _ in 0..<300
+      where released.contains(where: { $0.view != nil }) || processes.contains(where: Self.isAlive)
+      {
+        try await Task.sleep(for: .milliseconds(50))
+      }
+      #expect(released.filter { $0.view != nil }.isEmpty, "a torn-down surface kept its web view")
+      #expect(
+        processes.filter(Self.isAlive).isEmpty, "a torn-down surface kept its WebContent process")
+    }
+
+    @Test func aFailedLoadStillFreesItsWebViewOnceReleased() async throws {
+      let directory = FileManager.default.temporaryDirectory.appendingPathComponent(
+        "idlescreen-webgl-\(UUID().uuidString)", isDirectory: true)
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: directory) }
+      let page = directory.appendingPathComponent("index.html")
+      try "<!doctype html><title>no scene</title>".write(
+        to: page, atomically: true, encoding: .utf8)
+      var probe = WeakView(nil)
+      do {
+        let surface = IdleScreenAquariumWebSurface()
+        probe = WeakView(surface.view)
+        await #expect(throws: IdleScreenAquariumWebSurface.SurfaceError.self) {
+          try await surface.loadRetryingTransientWebGLFailure(sceneURL: page)
+        }
+        #expect(surface.state == .failed)
+        surface.releaseResources()
+      }
+      for _ in 0..<40 where probe.view != nil {
+        try await Task.sleep(for: .milliseconds(50))
+      }
+      #expect(probe.view == nil)
+    }
+
     @Test func surfaceDroppedWithoutReleaseStillFreesItsWebView() async throws {
       var probe = WeakView(nil)
       do {
@@ -80,6 +129,19 @@ extension WebGLSurfaceSuites {
       }
       #expect(attempts == 1, "a non-WebGL failure was retried")
       #expect(surface.state == .failed)
+    }
+
+    /// WebKit's private process identifier for the view, read through KVC only when the view
+    /// answers it. Without it the test still checks the view is freed.
+    private static func webContentProcess(of view: WKWebView) -> pid_t? {
+      let key = "_webProcessIdentifier"
+      guard view.responds(to: NSSelectorFromString(key)) else { return nil }
+      let identifier = (view.value(forKey: key) as? NSNumber)?.int32Value ?? 0
+      return identifier > 0 ? identifier : nil
+    }
+
+    private static func isAlive(_ process: pid_t) -> Bool {
+      kill(process, 0) == 0 || errno == EPERM
     }
 
     private struct WeakView {

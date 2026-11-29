@@ -39,6 +39,15 @@ schemes=(
   IdleScreenAppCamera
 )
 
+# xcodebuild hides this shell's environment from the test process and forwards only variables
+# prefixed TEST_RUNNER_ (prefix stripped). Pass on the ones the WebGL test gates read, or they
+# never take effect on CI.
+for name in GITHUB_ACTIONS IDLESCREEN_REQUIRE_WEBGL IDLESCREEN_RUN_WEBGL_STRESS IDLESCREEN_FORCE_NO_WEBGL; do
+  if [[ -n "${!name:-}" ]]; then
+    export "TEST_RUNNER_$name=${!name}"
+  fi
+done
+
 # Stall watchdog: a scheme whose log and DerivedData stop changing for
 # IDLESCREEN_TEST_STALL_SECONDS (default 300, 0 disables) is killed and fails.
 stall_seconds="${IDLESCREEN_TEST_STALL_SECONDS:-300}"
