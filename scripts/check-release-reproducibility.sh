@@ -31,7 +31,7 @@ trap cleanup EXIT
 
 tag_commit="$(git -C "$project_root" rev-parse --verify "refs/tags/$tag^{commit}")" ||
   fail "tag $tag is not available locally; fetch tags first"
-tag_tree="$(git -C "$project_root" rev-parse --verify "refs/tags/$tag^{tree}")"
+tag_tree="$(git -C "$project_root" rev-parse --verify "$tag_commit^{tree}")"
 
 mkdir "$scratch/manifest" "$scratch/tools"
 gh release download "$tag" --repo CodesWhat/idlescreen \

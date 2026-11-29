@@ -1853,7 +1853,7 @@ echo "PASS: release attestation workflow is least-privilege, pinned and manifest
 
 # macOS 27 is untested, so every requirements surface says so in the same words.
 for platform_file in README.md docs-site/content/docs/getting-started.mdx docs-site/content/docs/index.mdx \
-  docs-site/content/docs/building.mdx docs/BUILDING.md docs/PROJECT_STATUS.md scripts/generate-homebrew-cask.sh; do
+  docs-site/content/docs/building.mdx docs-site/content/docs/troubleshooting.mdx docs/BUILDING.md docs/PROJECT_STATUS.md scripts/generate-homebrew-cask.sh; do
   if ! grep -Fq 'macOS 27 has not been tested yet' "$platform_file"; then
     echo "FAIL: $platform_file must state that macOS 27 has not been tested yet." >&2
     exit 1
