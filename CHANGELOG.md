@@ -35,6 +35,12 @@ All notable changes to idlescreen are documented here. The project follows
 
 ### Changed
 
+- CI skips the macOS build and the website browser checks on pull requests that
+  only touch docs, Markdown or the other half of the repo, and records a tree
+  receipt on pushes so an identical-tree promotion PR can reuse the result. The
+  layout, accessibility-label, coverage-floor, reproducibility and promotion
+  CodeQL script checks now run in an always-on Linux job, so docs-only pull
+  requests still get them.
 - State that macOS 26 (Tahoe) is supported and macOS 27 is untested.
 - The release builder falls back to an App Store Connect API key when the
   notarytool Keychain profile is missing.
