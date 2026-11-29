@@ -103,6 +103,15 @@ passed, and a pull request with an identical tree (a promotion PR, for
 example) reuses that run instead of repeating the macOS work. CodeQL keeps its
 own Swift-change detection in `security-codeql.yml`.
 
+A `script-checks` job on `ubuntu-24.04` has no gate and no `needs`, so it runs on
+every pull request and push, docs-only ones included. It runs
+`test-repository-layout.sh`, `test-app-accessibility-labels.sh`,
+`test-coverage-floor.sh`, `test-release-reproducibility-fixtures.sh` and
+`test-check-promotion-codeql.sh`. The macOS `build-and-test` job keeps
+`test-project-contracts.sh` and the Xcode-dependent fixtures, and the `receipt`
+job waits on `script-checks` too. So a docs-only pull request runs `changes`,
+`receipt-check`, `script-checks` and `qlty`; the macOS jobs report skipped.
+
 The WebGL-dependent renderer suites (the aquarium runtime, web surface and
 context lifecycle suites) start with a one-time per-process probe that loads the
 bundled aquarium. Hosted macOS runners sometimes have no WebGL for a whole test

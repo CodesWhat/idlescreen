@@ -94,9 +94,9 @@ checkout_pin="uses: actions/checkout@$pin_comment"
 codecov_pin="uses: codecov/codecov-action@$pin_comment"
 harden_runner_pin="uses: step-security/harden-runner@$pin_comment"
 ci_coverage_block="$(sed -n '/^  coverage:$/,/^  qlty:$/p' "$ci_workflow")"
-if [[ "$(grep -Ec "$checkout_pin" "$ci_workflow" || true)" -ne 6 ]] ||
-   [[ "$(grep -Ec "$harden_runner_pin" "$ci_workflow" || true)" -ne 7 ]] ||
-   [[ "$(grep -Fc 'persist-credentials: false' "$ci_workflow" || true)" -ne 6 ]] ||
+if [[ "$(grep -Ec "$checkout_pin" "$ci_workflow" || true)" -ne 7 ]] ||
+   [[ "$(grep -Ec "$harden_runner_pin" "$ci_workflow" || true)" -ne 8 ]] ||
+   [[ "$(grep -Fc 'persist-credentials: false' "$ci_workflow" || true)" -ne 7 ]] ||
    ! grep -Fq 'permissions:' <<<"$ci_coverage_block" ||
    ! grep -Fq 'contents: read' <<<"$ci_coverage_block" ||
    ! grep -Fq 'id-token: write' <<<"$ci_coverage_block" ||
@@ -161,6 +161,8 @@ ci_changes_block="$(sed -n '/^  changes:$/,/^  receipt-check:$/p' "$ci_workflow"
 ci_receipt_check_block="$(sed -n '/^  receipt-check:$/,/^  build-and-test:$/p' "$ci_workflow")"
 ci_build_block="$(sed -n '/^  build-and-test:$/,/^    steps:$/p' "$ci_workflow")"
 ci_website_block="$(sed -n '/^  website:$/,/^  coverage:$/p' "$ci_workflow")"
+ci_script_checks_block="$(sed -n '/^  script-checks:$/,/^  receipt:$/p' "$ci_workflow")"
+ci_build_steps_block="$(sed -n '/^  build-and-test:$/,/^  website:$/p' "$ci_workflow")"
 if [[ "$(grep -Fc "uses: CodesWhat/.github/actions/changes-gate@$reviewed_gate_sha" "$ci_workflow" || true)" -ne 2 ]] ||
    [[ "$(grep -Fc "uses: CodesWhat/.github/actions/tree-receipt/verify@$reviewed_gate_sha" "$ci_workflow" || true)" -ne 1 ]] ||
    [[ "$(grep -Fc "uses: CodesWhat/.github/actions/tree-receipt/record@$reviewed_gate_sha" "$ci_workflow" || true)" -ne 1 ]] ||
@@ -187,8 +189,12 @@ if [[ "$(grep -Fc "uses: CodesWhat/.github/actions/changes-gate@$reviewed_gate_s
    ! grep -Fq './scripts/verify-website-browsers.sh' <<<"$ci_website_block" ||
    [[ "$(grep -Fc './scripts/verify-website-browsers.sh' "$ci_workflow" || true)" -ne 1 ]] ||
    ! grep -Fq "if: \${{ always() && github.event_name == 'push' }}" <<<"$ci_receipt_block" ||
-   ! grep -Fq 'needs: [changes, receipt-check, build-and-test, website, coverage, qlty]' <<<"$ci_receipt_block" ||
+   ! grep -Fq 'needs: [changes, receipt-check, build-and-test, website, coverage, qlty, script-checks]' <<<"$ci_receipt_block" ||
    ! grep -Fq 'cancel-in-progress: ${{ github.event_name == '"'pull_request'"' }}' "$ci_workflow" ||
+   ! grep -Fq './scripts/test-repository-layout.sh' <<<"$ci_script_checks_block" ||
+   grep -Fq 'needs:' <<<"$ci_script_checks_block" ||
+   grep -Fq 'if:' <<<"$ci_script_checks_block" ||
+   grep -Fq './scripts/test-repository-layout.sh' <<<"$ci_build_steps_block" ||
    grep -Eq '^[[:space:]]+branches:.*paths' "$ci_workflow" ||
    grep -Eq '^[[:space:]]+paths(-ignore)?:' "$ci_workflow"; then
   echo "FAIL: CI must gate macOS work with the fail-open changes gate, keep required job names reporting, and record push-only tree receipts." >&2
