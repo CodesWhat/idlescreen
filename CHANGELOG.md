@@ -13,8 +13,64 @@ All notable changes to idlescreen are documented here. The project follows
   centred. The Studio Text field takes A-Z, 0-9, space and `: . ! -`, up to 32
   characters, and an empty field shows the time. Across several displays every
   display draws its slice of one shared scene, and Framing doesn't apply to it.
+- Add GitHub provenance and SBOM attestations for the DMG, the candidate
+  manifest and the SPDX SBOM of each release published from now on, through
+  `release-attest.yml`. v0.4.0 predates it and has none.
+- Add `scripts/check-release-reproducibility.sh <tag>`, which needs no signing
+  credentials and checks a tag's source, project files and bundle version
+  against the published candidate manifest. v0.4.0 matches on all six
+  comparable fields.
+- Add `scripts/check-promotion-codeql.sh <pr-number>`, which checks a promotion
+  PR's merge ref for open code-scanning alerts that are high or critical (or
+  error severity when an alert has no security severity), after confirming
+  every CodeQL category has a completed analysis of the current merge commit
+  and that the merge commit didn't move during the check.
+- Add a fixed 80% line-coverage floor to CI (`scripts/check_coverage_floor.py`
+  and `codecov.yml`), and tests that bring line coverage above it.
+- Add native stock editing for the aquarium: add supported adults and remove
+  living animals through staged, validated edits, with undo and a live animal
+  inspector, plus new tank controls and premium equipment.
+- Add the Maintainability badge and enable shellcheck, zizmor and osv-scanner
+  in Qlty.
 
-## [0.4.0] - 2026-11-20
+### Changed
+
+- State that macOS 26 (Tahoe) is supported and macOS 27 is untested.
+- The release builder falls back to an App Store Connect API key when the
+  notarytool Keychain profile is missing.
+- CI installs XcodeGen 2.46.0 from a checksum-pinned release instead of
+  Homebrew, and the shared CodesWhat workflows are pinned to a newer commit.
+- Split the Pixel Materials terrain generation and sand movement code, with
+  characterization tests that pin the output.
+
+### Fixed
+
+- The agent hook helper no longer gets killed at launch. The Developer ID build
+  of `idlescreenctl` carried entitlements that need a provisioning profile, which
+  a bare binary can't hold, so macOS refused to run it and Codex and Claude hooks
+  silently did nothing. The real tool now lives in a helper bundle with the
+  profile, and `Contents/Helpers/idlescreenctl` is a small launcher, so hooks
+  you already installed keep working.
+  The product verifier launch-tests only that layout. Apple Development Release
+  builds still ship the bare entitled tool, which macOS kills, so they aren't
+  launch-tested and remain unlaunchable.
+- Exporting an aquarium tank no longer fails after a feed pellet has settled
+  on the gravel.
+- Aquarium animals grazing at a lifted stop rest on the surface instead of
+  hovering, and the frame cache drops an oversized donated raster so a
+  narrower scene doesn't keep the wide capacity.
+- A first camera mailbox read older than the frame age limit is rejected.
+- Health report retention takes one locked inspection to classify and prune.
+- Setup no longer skips the camera step and the all-set card on a Mac you
+  finished by hand after a failed first refresh.
+- A saved quiet-hours window outside the valid range is clamped when the agent
+  configuration loads.
+- Serialize the WebGL surface test suites and release leaked contexts, skip
+  the WebGL suites and stress tests on runners without WebGL, fix flaky
+  aquarium, camera and notary tests, and time the renderer budget in thread
+  CPU time.
+
+## [0.4.0] - 2026-11-21
 
 ### Added
 

@@ -355,6 +355,53 @@ missing_app_camera_app="$scratch_root/missing-app-camera/IdleScreen.app"
 expect_fail 'responsible app without camera entitlement' "$missing_app_camera_app" \
   'app com.apple.security.device.camera entitlement is not true'
 
+# Developer ID layout: ad-hoc launcher shim at Helpers/idlescreenctl plus the
+# entitled tool inside Helpers/IdleScreenCtl.app.
+make_bundle_fixture() {
+  local app_path="$1"
+  local bundle="$app_path/Contents/Helpers/IdleScreenCtl.app"
+  local shim="$app_path/Contents/Helpers/idlescreenctl"
+
+  /bin/mkdir -p "$bundle/Contents/MacOS"
+  write_bundle_info "$bundle/Contents/Info.plist" com.idlescreen.app.ctl idlescreenctl APPL
+  /bin/mv "$shim" "$bundle/Contents/MacOS/idlescreenctl"
+  /usr/bin/printf 'placeholder' >"$bundle/Contents/embedded.provisionprofile"
+  compile_binary "$shim"
+  /usr/bin/codesign --force --sign - --identifier com.idlescreen.app.ctl \
+    --entitlements "$scratch_root/control-tool.entitlements" "$bundle" >/dev/null
+  /usr/bin/codesign --force --sign - --identifier com.idlescreen.ctl "$shim" >/dev/null
+  /usr/bin/codesign --force --sign - --entitlements "$scratch_root/app.entitlements" \
+    "$app_path" >/dev/null
+}
+
+bundle_app="$scratch_root/bundle/IdleScreen.app"
+/usr/bin/ditto "$base_app" "$bundle_app"
+make_bundle_fixture "$bundle_app"
+expect_pass 'valid Debug product with control-tool helper bundle' "$bundle_app"
+
+shim_entitled_app="$scratch_root/shim-entitled/IdleScreen.app"
+/usr/bin/ditto "$bundle_app" "$shim_entitled_app"
+/usr/bin/codesign --force --sign - --identifier com.idlescreen.ctl \
+  --entitlements "$scratch_root/control-tool.entitlements" \
+  "$shim_entitled_app/Contents/Helpers/idlescreenctl" >/dev/null
+/usr/bin/codesign --force --sign - --entitlements "$scratch_root/app.entitlements" \
+  "$shim_entitled_app" >/dev/null
+expect_fail 'entitled control-tool launcher' "$shim_entitled_app" \
+  'control-tool launcher must not carry entitlements'
+
+wrong_bundle_id_app="$scratch_root/wrong-bundle-id/IdleScreen.app"
+/usr/bin/ditto "$bundle_app" "$wrong_bundle_id_app"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier com.idlescreen.wrong' \
+  "$wrong_bundle_id_app/Contents/Helpers/IdleScreenCtl.app/Contents/Info.plist"
+expect_fail 'wrong control-tool helper bundle identifier' "$wrong_bundle_id_app" \
+  'CFBundleIdentifier'
+
+missing_inner_app="$scratch_root/missing-inner/IdleScreen.app"
+/usr/bin/ditto "$bundle_app" "$missing_inner_app"
+/bin/rm "$missing_inner_app/Contents/Helpers/IdleScreenCtl.app/Contents/MacOS/idlescreenctl"
+expect_fail 'missing control-tool inner executable' "$missing_inner_app" \
+  'production product does not contain exactly'
+
 # Release verification decodes an Apple-signed CMS provisioning profile and
 # matches its DeveloperCertificates against the actual code-signing leaf.
 # An ad-hoc fixture cannot safely synthesize that Apple-issued cryptographic

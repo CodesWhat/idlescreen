@@ -11,6 +11,10 @@ import WebKit
 ///
 /// Suites gate with `.enabled("WebGL is unavailable on this runner") { await WebGLCapability.shouldRun() }`.
 ///
+/// `xcodebuild test` hides the caller's environment from the test process and forwards only
+/// variables prefixed `TEST_RUNNER_` (with the prefix stripped), so each variable below is set as
+/// `TEST_RUNNER_<name>`. `scripts/test-modern-schemes.sh` does that for CI.
+///
 /// - `IDLESCREEN_REQUIRE_WEBGL=1`: an unavailable probe doesn't skip, so the suites run and fail.
 /// - `IDLESCREEN_RUN_WEBGL_STRESS=1`: run the many-surface stress tests on a hosted runner too.
 /// - `IDLESCREEN_FORCE_NO_WEBGL=1`: test-only hook that hides WebGL from every page the helper loads.
@@ -78,13 +82,23 @@ enum WebGLCapability {
         """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
   }
 
+  /// Records why WebKit refused a context. The scene only shows a generic "could not start", so the
+  /// load helper reads this list to log the real reason when a hosted runner fails.
+  @MainActor static var creationErrorScript: WKUserScript {
+    WKUserScript(
+      source: """
+        window.addEventListener('webglcontextcreationerror', (event) => {
+          (window.__idleScreenWebGLCreationErrors ||= []).push(String(event.statusMessage || ''));
+        }, true);
+        """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+  }
+
   static var requireWebGL: Bool {
     ProcessInfo.processInfo.environment["IDLESCREEN_REQUIRE_WEBGL"] == "1"
   }
 
-  /// Stress tests create dozens of surfaces in a loop. WebKit reclaims lost contexts lazily, so on a
-  /// hosted runner's virtual GPU they exhaust the context pool and fail every later WebGL test in
-  /// the process. They run on real GPUs, and on hosted CI only when asked for explicitly.
+  /// Stress tests create dozens of surfaces in a loop and take minutes on a hosted runner's virtual
+  /// GPU. They run everywhere except hosted CI, where they run only when asked for explicitly.
   static var stressTestsEnabled: Bool {
     let environment = ProcessInfo.processInfo.environment
     guard environment["GITHUB_ACTIONS"] == "true" else { return true }
@@ -92,7 +106,7 @@ enum WebGLCapability {
   }
 
   static let stressSkipReason: Comment =
-    "WebGL stress tests exhaust the hosted runner's virtual GPU; set IDLESCREEN_RUN_WEBGL_STRESS=1 or IDLESCREEN_REQUIRE_WEBGL=1 to run them on CI"
+    "WebGL stress tests are slow on the hosted runner's virtual GPU; set IDLESCREEN_RUN_WEBGL_STRESS=1 or IDLESCREEN_REQUIRE_WEBGL=1 to run them on CI"
 
   /// True when the dependent tests should run: WebGL works, or the host demands it so a missing
   /// context must show up as failures.
