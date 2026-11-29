@@ -4,7 +4,7 @@ import IdleScreenRenderer
 import Testing
 import WebKit
 
-@Suite("Planted tank editor", .timeLimit(.minutes(1)))
+@Suite("Planted tank editor", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct PlantedTankEditorTests {
   @Test func tankSettingsSaveAndReopenWithoutResettingTheEcosystemOrHistory() async throws {
