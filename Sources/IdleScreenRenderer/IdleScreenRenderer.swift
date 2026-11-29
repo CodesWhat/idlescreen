@@ -1304,7 +1304,14 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       worldWidth: configuration.aquariumSettings?.worldWidth ?? 384)
     let isScroller = configuration.patternRawValue == "demoScroller" && mode != .camera
     let scrollerLayout = IdleScreenDemoScroller.sceneLayout(
-      for: logicalSize, viewport: configuration.viewport)
+      for: logicalSize, viewport: configuration.viewport,
+      minimumSceneColumns: isScroller && configuration.reduceMotion
+        ? IdleScreenDemoScroller.stillTextCells(
+          characterCount: min(
+            IdleScreenDemoScroller.maximumTextLength,
+            configuration.demoScrollerPhrase?.count
+              ?? IdleScreenDemoScroller.clockText(at: Date()).count))
+        : 0)
     let columns =
       isAquarium
       ? aquariumFraming.columns

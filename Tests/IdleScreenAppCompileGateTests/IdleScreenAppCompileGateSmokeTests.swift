@@ -150,15 +150,26 @@ struct IdleScreenAppCompileGateSmokeTests {
     #expect(configuration.rendererConfiguration.demoScrollerPhrase == nil)
   }
 
-  @Test("the Scroller phrase field renders and cleans typed text")
+  @Test("the Scroller phrase field lays out at a nonzero height")
   @MainActor
-  func demoScrollerPhraseField() {
+  func demoScrollerPhraseFieldLayout() {
     let view = NSHostingView(
       rootView: StudioScrollerPhraseField(phrase: "IDLE", onChange: { _ in })
         .frame(width: 280, height: 60))
     view.setFrameSize(NSSize(width: 280, height: 60))
     view.layoutSubtreeIfNeeded()
     #expect(view.fittingSize.height > 0)
+  }
+
+  @Test("the Scroller phrase field cleans typed text and reports the phrase")
+  @MainActor
+  func demoScrollerPhraseFieldCleaning() {
+    let typed = StudioScrollerPhraseField.cleaned("idle@")
+    #expect(typed.shown == "IDLE")
+    #expect(typed.phrase == "IDLE")
+    let cleared = StudioScrollerPhraseField.cleaned("")
+    #expect(cleared.shown == "")
+    #expect(cleared.phrase == nil)
   }
 
   @Test("the Scroller maps to the renderer and carries Reduce Motion")

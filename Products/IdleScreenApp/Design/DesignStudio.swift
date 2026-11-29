@@ -116,6 +116,14 @@ struct StudioScrollerPhraseField: View {
     _draft = State(initialValue: phrase ?? "")
   }
 
+  /// What the field shows for typed text, and the phrase it reports.
+  static func cleaned(_ typed: String) -> (shown: String, phrase: String?) {
+    (
+      IdleScreenCreativeSettings.filteredScrollerText(typed),
+      IdleScreenCreativeSettings.sanitizedScrollerPhrase(typed)
+    )
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       Text("Text").font(DesignFont.sans(DesignFont.caption, .medium))
@@ -125,10 +133,9 @@ struct StudioScrollerPhraseField: View {
         .controlSize(.small)
         .accessibilityLabel("Scroller text")
         .onChange(of: draft) { _, newValue in
-          let cleaned = IdleScreenCreativeSettings.sanitizedScrollerPhrase(newValue)
-          let shown = IdleScreenCreativeSettings.filteredScrollerText(newValue)
-          if shown != newValue { draft = shown }
-          if cleaned != phrase { onChange(cleaned) }
+          let result = Self.cleaned(newValue)
+          if result.shown != newValue { draft = result.shown }
+          if result.phrase != phrase { onChange(result.phrase) }
         }
         .onChange(of: phrase) { _, newValue in
           // Reset or a Saved Look changed the stored phrase from outside.

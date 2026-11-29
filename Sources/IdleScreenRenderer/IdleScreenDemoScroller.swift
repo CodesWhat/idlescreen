@@ -90,13 +90,23 @@ public enum IdleScreenDemoScroller {
   /// bounds and viewport, and slice edges are rounded from one shared scene
   /// coordinate, so neighbouring slices are contiguous and agree on scale,
   /// speed and period. A whole-number scale comes from the full scene height.
+  ///
+  /// `minimumSceneColumns` is the narrowest scene that still shows a still
+  /// frame's whole text at one scene pixel per font pixel. When the usual scale
+  /// would leave the scene narrower, the scale drops (down to 1) so the grid
+  /// is finer. It is 0 when the text scrolls.
   public static func sceneLayout(
-    for logicalSize: CGSize, viewport: IdleScreenRendererViewport
+    for logicalSize: CGSize, viewport: IdleScreenRendererViewport,
+    minimumSceneColumns: Int = 0
   ) -> SceneLayout {
     let width = logicalSize.width.isFinite ? max(1, logicalSize.width) : 1
     let height = logicalSize.height.isFinite ? max(1, logicalSize.height) : 1
     let view = viewport.normalized
-    let scale = Double(pixelScale(sceneHeight: height / view.height))
+    var scale = Double(pixelScale(sceneHeight: height / view.height))
+    if minimumSceneColumns > 0 {
+      let fitting = (width / view.width / Double(minimumSceneColumns)).rounded(.down)
+      scale = max(1, min(scale, fitting))
+    }
     // Each display divides its own size by its own viewport share, so the
     // results differ by float noise. Snapping to 1e-6 keeps a half-cell scene
     // from rounding differently on two displays.
@@ -117,6 +127,14 @@ public enum IdleScreenDemoScroller {
     return SceneLayout(
       sceneColumns: sceneColumns, sceneRows: sceneRows,
       originColumn: across.0, originRow: down.0, columns: across.1, rows: down.1)
+  }
+
+  /// Font pixels a still frame of `characterCount` letters spans: letters,
+  /// slant and shadow.
+  public static func stillTextCells(characterCount: Int) -> Int {
+    guard characterCount > 0 else { return 0 }
+    return (characterCount - 1) * BitmapFont.advanceCells + BitmapFont.cellWidth
+      + BitmapFont.shearCells + 1
   }
 
   /// "HH:MM" in the 24-hour clock.
@@ -166,10 +184,7 @@ public enum IdleScreenDemoScroller {
     // the type until the whole text fits across the scene.
     var block = blockSize(rows: rows)
     if reduceMotion {
-      // Letters, slant and shadow: the real extent of the text in font pixels.
-      let cells =
-        (characters.count - 1) * BitmapFont.advanceCells + BitmapFont.cellWidth
-        + BitmapFont.shearCells + 1
+      let cells = stillTextCells(characterCount: characters.count)
       block = max(1, min(block, columns / cells))
     }
     let advance = BitmapFont.advanceCells * block
@@ -184,9 +199,7 @@ public enum IdleScreenDemoScroller {
     // Left edge of the first copy of the text.
     var origins: [Int] = []
     if reduceMotion {
-      let extent =
-        ((characters.count - 1) * BitmapFont.advanceCells + BitmapFont.cellWidth
-          + BitmapFont.shearCells + 1) * block
+      let extent = stillTextCells(characterCount: characters.count) * block
       origins = [(columns - extent) / 2]
     } else {
       let period = textWidth + max(columns / 3, 4 * block)

@@ -238,6 +238,68 @@ struct DemoScrollerTests {
     #expect(tiny.columns >= 1 && tiny.rows >= 1)
   }
 
+  @Test("a longest phrase under Reduce Motion fits a finer grid; short phrases keep theirs")
+  func reduceMotionLongPhraseFits() {
+    let size = CGSize(width: 1920, height: 1080)
+    let text = String(repeating: "W", count: 32)
+    let need = Scroller.stillTextCells(characterCount: 32)
+    #expect(need > 192)
+
+    // Before: the usual grid is too narrow and both ends clip.
+    let coarse = Scroller.sceneLayout(for: size, viewport: .full)
+    #expect(coarse.sceneColumns == 192)
+    let clipped = Scroller.frame(
+      columns: coarse.sceneColumns, rows: coarse.sceneRows, time: 0, text: text,
+      reduceMotion: true)
+    #expect(Self.inkExtent(clipped).first == 0)
+
+    let layout = Scroller.sceneLayout(for: size, viewport: .full, minimumSceneColumns: need)
+    #expect(layout.sceneColumns >= need)
+    let frame = Scroller.frame(
+      columns: layout.sceneColumns, rows: layout.sceneRows, time: 0, text: text,
+      reduceMotion: true)
+    let ink = Self.inkExtent(frame)
+    let block = Scroller.blockSize(rows: layout.sceneRows)
+    let origin = (layout.sceneColumns - need) / 2
+    #expect(block >= 1)
+    #expect(origin >= 0)
+    #expect(origin + need <= layout.sceneColumns)
+    #expect(ink.first! >= 0 && ink.last! < layout.sceneColumns)
+    #expect(ink.first! > 0 && ink.last! < layout.sceneColumns - 1)
+
+    // A short phrase already fits, so its layout is the same as before.
+    let shortNeed = Scroller.stillTextCells(characterCount: 5)
+    #expect(shortNeed <= 192)
+    #expect(
+      Scroller.sceneLayout(for: size, viewport: .full, minimumSceneColumns: shortNeed)
+        == coarse)
+    #expect(Scroller.sceneLayout(for: size, viewport: .full, minimumSceneColumns: 0) == coarse)
+
+    // Displays still share one scene when the grid gets finer.
+    let left = IdleScreenRendererViewport(x: 0, y: 0, width: 0.5, height: 1)
+    let right = IdleScreenRendererViewport(x: 0.5, y: 0, width: 0.5, height: 1)
+    let a = Scroller.sceneLayout(
+      for: CGSize(width: 960, height: 1080), viewport: left, minimumSceneColumns: need)
+    let b = Scroller.sceneLayout(
+      for: CGSize(width: 960, height: 1080), viewport: right, minimumSceneColumns: need)
+    #expect(a.sceneColumns == b.sceneColumns && a.sceneColumns >= need)
+    #expect(a.originColumn + a.columns == b.originColumn)
+  }
+
+  /// First and last columns that hold any non-field pixel.
+  static func inkExtent(_ frame: Scroller.Frame) -> [Int] {
+    var first = Int.max
+    var last = Int.min
+    for row in 0..<frame.rows {
+      for column in 0..<frame.columns
+      where frame.index(column: column, row: row) != Scroller.fieldIndex {
+        first = min(first, column)
+        last = max(last, column)
+      }
+    }
+    return [first, last]
+  }
+
   @Test("an uneven panorama split shares one scene and tiles it with no seam")
   func unevenSplitSharesScene() {
     let left = IdleScreenRendererViewport(x: 0, y: 0, width: 1505.0 / 3425, height: 1)
