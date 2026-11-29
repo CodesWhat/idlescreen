@@ -4,7 +4,7 @@ import IdleScreenRenderer
 import Testing
 import WebKit
 
-@Suite("Planted tank editor", .timeLimit(.minutes(1)))
+@Suite("Planted tank editor", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct PlantedTankEditorTests {
   @Test func tankSettingsSaveAndReopenWithoutResettingTheEcosystemOrHistory() async throws {
@@ -769,11 +769,13 @@ struct PlantedTankEditorTests {
   }
 
   @Test func theCompileGateWorkspaceCannotWriteTheUsersDevelopmentTank() async throws {
-    let editor = IdleScreenPlantedTankEditor.shared
+    let editor = IdleScreenPlantedTankEditor.makeWorkspaceEditor()
+    #expect(editor !== IdleScreenPlantedTankEditor.shared)
     await editor.activate()
     #expect(editor.snapshot != nil)
     #expect(!editor.canSave)
     await editor.deactivate()
+    try await editor.surface.shutdown()
   }
 
   @Test func reloadingAChangedCheckpointUsesAFreshSurfaceAndKeepsTheOldTankOnFailure() async throws
