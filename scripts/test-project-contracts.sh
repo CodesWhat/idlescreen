@@ -191,7 +191,7 @@ if [[ "$(grep -Fc "uses: CodesWhat/.github/actions/changes-gate@$reviewed_gate_s
    ! grep -Fq "if: \${{ always() && github.event_name == 'push' }}" <<<"$ci_receipt_block" ||
    ! grep -Fq 'needs: [changes, receipt-check, macos-verify, website, coverage, qlty, script-checks]' <<<"$ci_receipt_block" ||
    ! grep -Fq 'cancel-in-progress: ${{ github.event_name == '"'pull_request'"' }}' "$ci_workflow" ||
-   ! grep -Fq 'needs: [changes, macos-verify, website, script-checks]' "$ci_workflow" ||
+   ! grep -Fq 'needs: [changes, receipt-check, macos-verify, website, script-checks]' "$ci_workflow" ||
    ! grep -Fq 'NEEDS: ${{ toJSON(needs) }}' "$ci_workflow" ||
    ! grep -Fq '            CHANGELOG.md' <<<"$ci_changes_block" ||
    ! grep -Fq './scripts/test-repository-layout.sh' <<<"$ci_script_checks_block" ||

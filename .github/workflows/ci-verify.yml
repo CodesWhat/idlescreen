@@ -442,7 +442,7 @@ jobs:
   # jobs. Skipped counts as a pass; failure or cancellation fails it.
   build-and-test:
     name: build-and-test
-    needs: [changes, macos-verify, website, script-checks]
+    needs: [changes, receipt-check, macos-verify, website, script-checks]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -97,8 +97,9 @@ templates changed, and the macOS `website` job skips unless `website/`,
 gate fails open: any API error, doubt or non-PR event runs everything, and the
 job conditions run on any result other than an explicit `false`. A skipped job
 still reports success. The required `build-and-test` check is an
-`ubuntu-24.04` aggregate that always runs and fails when `macos-verify`,
-`website` or `script-checks` failed or was cancelled, so skipped macOS jobs
+`ubuntu-24.04` aggregate that always runs and fails when `changes`,
+`receipt-check`, `macos-verify`, `website` or `script-checks` failed or was
+cancelled, so skipped macOS jobs
 never hide a failure; `qlty` keeps reporting on its own. Pushes to `main` and `dev/**` always run in full and finish without
 being cancelled. A final push-only `receipt` job writes a
 `tree-receipt/.github/workflows/ci-verify.yml` commit status once every job has
