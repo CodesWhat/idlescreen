@@ -74,6 +74,7 @@ jobs:
           patterns: |
             website/**
             docs-site/**
+            CHANGELOG.md
             scripts/verify-website-browsers.sh
             .github/workflows/ci-verify.yml
 
@@ -112,13 +113,14 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: CodesWhat/.github/actions/tree-receipt/verify@684a6b931e7802f1985e2cb4f6ea0c95861988e3
 
-  build-and-test:
+  macos-verify:
+    name: macos-verify
     needs: [changes, receipt-check]
     # Fail open. A bare output check carries an implicit success(), so a failed
     # gate would skip this job and the required check would still pass. Skip
     # only when the gate succeeded and said 'false', or a pull request has a
-    # verified receipt for the same tree. A skipped job reports success to the
-    # required build-and-test check.
+    # verified receipt for the same tree. The required build-and-test
+    # aggregate treats a skipped job as a pass.
     if: >-
       ${{ !cancelled() &&
       (needs.changes.result != 'success' || needs.changes.outputs.native != 'false') &&
@@ -306,7 +308,7 @@ jobs:
 
   coverage:
     if: github.event_name == 'push'
-    needs: build-and-test
+    needs: macos-verify
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -336,7 +338,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Download coverage report from build-and-test
+      - name: Download coverage report from macos-verify
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: coverage-lcov
@@ -403,7 +405,7 @@ jobs:
 
   # Platform-neutral script checks. No gate and no needs: it runs on every pull
   # request, including docs-only ones that skip the macOS jobs, and on pushes.
-  # The macOS build-and-test job keeps test-project-contracts.sh, which reads
+  # The macOS macos-verify job keeps test-project-contracts.sh, which reads
   # macOS-only tools.
   script-checks:
     name: script-checks
@@ -435,12 +437,41 @@ jobs:
           ./scripts/test-release-reproducibility-fixtures.sh
           ./scripts/test-check-promotion-codeql.sh
 
+  # The required check. Branch rulesets require the name build-and-test, so
+  # this job always runs and reports the combined result of the gated verify
+  # jobs. Skipped counts as a pass; failure or cancellation fails it.
+  build-and-test:
+    name: build-and-test
+    needs: [changes, macos-verify, website, script-checks]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@46b06cea07f9e64621fdf066ba77ac6915163d43 # v2.22.3
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+            github.com:443
+
+      - name: Fail if any gated verify job failed or was cancelled
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$NEEDS" | jq -e '[.[].result] | any(. == "failure" or . == "cancelled")' >/dev/null; then
+            echo "a needed job failed or was cancelled"
+            exit 1
+          fi
+
   # Final job on push runs. Records the tree receipt a later pull request
   # looks for, and only when every job ran and passed. Nothing is gated off on
   # push, so any result other than success is a failure. Pull requests never
   # reach this job, so they never get a status-writing credential.
   receipt:
-    needs: [changes, receipt-check, build-and-test, website, coverage, qlty, script-checks]
+    needs: [changes, receipt-check, macos-verify, website, coverage, qlty, script-checks]
     if: ${{ always() && github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

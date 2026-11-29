@@ -89,14 +89,17 @@ companion compile gate prints the temporary directory
 containing its disposable build log.
 
 Pull requests run `ci-verify.yml` through the shared `changes-gate` action
-(`CodesWhat/.github/actions/changes-gate`). The macOS `build-and-test` job
+(`CodesWhat/.github/actions/changes-gate`). The macOS `macos-verify` job
 skips when only `website/`, `docs-site/`, `docs/`, Markdown, `LICENSE` or issue
 templates changed, and the macOS `website` job skips unless `website/`,
-`docs-site/`, `scripts/verify-website-browsers.sh` or the workflow changed. The
+`docs-site/`, the root `CHANGELOG.md` (the docs site syncs it),
+`scripts/verify-website-browsers.sh` or the workflow changed. The
 gate fails open: any API error, doubt or non-PR event runs everything, and the
 job conditions run on any result other than an explicit `false`. A skipped job
-still reports success, so the required `build-and-test` and `qlty` checks keep
-reporting. Pushes to `main` and `dev/**` always run in full and finish without
+still reports success. The required `build-and-test` check is an
+`ubuntu-24.04` aggregate that always runs and fails when `macos-verify`,
+`website` or `script-checks` failed or was cancelled, so skipped macOS jobs
+never hide a failure; `qlty` keeps reporting on its own. Pushes to `main` and `dev/**` always run in full and finish without
 being cancelled. A final push-only `receipt` job writes a
 `tree-receipt/.github/workflows/ci-verify.yml` commit status once every job has
 passed, and a pull request with an identical tree (a promotion PR, for
@@ -107,7 +110,7 @@ A `script-checks` job on `ubuntu-24.04` has no gate and no `needs`, so it runs o
 every pull request and push, docs-only ones included. It runs
 `test-repository-layout.sh`, `test-app-accessibility-labels.sh`,
 `test-coverage-floor.sh`, `test-release-reproducibility-fixtures.sh` and
-`test-check-promotion-codeql.sh`. The macOS `build-and-test` job keeps
+`test-check-promotion-codeql.sh`. The macOS `macos-verify` job keeps
 `test-project-contracts.sh` and the Xcode-dependent fixtures, and the `receipt`
 job waits on `script-checks` too. So a docs-only pull request runs `changes`,
 `receipt-check`, `script-checks` and `qlty`; the macOS jobs report skipped.

@@ -95,7 +95,7 @@ codecov_pin="uses: codecov/codecov-action@$pin_comment"
 harden_runner_pin="uses: step-security/harden-runner@$pin_comment"
 ci_coverage_block="$(sed -n '/^  coverage:$/,/^  qlty:$/p' "$ci_workflow")"
 if [[ "$(grep -Ec "$checkout_pin" "$ci_workflow" || true)" -ne 7 ]] ||
-   [[ "$(grep -Ec "$harden_runner_pin" "$ci_workflow" || true)" -ne 8 ]] ||
+   [[ "$(grep -Ec "$harden_runner_pin" "$ci_workflow" || true)" -ne 9 ]] ||
    [[ "$(grep -Fc 'persist-credentials: false' "$ci_workflow" || true)" -ne 7 ]] ||
    ! grep -Fq 'permissions:' <<<"$ci_coverage_block" ||
    ! grep -Fq 'contents: read' <<<"$ci_coverage_block" ||
@@ -125,7 +125,7 @@ if [[ "$(grep -Ec "$checkout_pin" "$ci_workflow" || true)" -ne 7 ]] ||
    ! grep -Fq './scripts/test-coverage-floor.sh' "$ci_workflow" ||
    ! grep -Fq 'python3 ./scripts/check_coverage_floor.py --floor 80.0' "$ci_workflow" ||
    grep -Fq 'plugins: xcode' <<<"$ci_coverage_block" ||
-   grep -Fq 'macos' <<<"$ci_coverage_block" ||
+   grep -Fq 'runs-on: macos' <<<"$ci_coverage_block" ||
    grep -Eq '^[[:space:]]+token:' <<<"$ci_coverage_block" ||
    grep -Fq 'QLTY_COVERAGE_TOKEN' "$ci_workflow" ||
    grep -Eq 'uses: [^[:space:]]+@v[0-9]' "$ci_workflow"; then
@@ -155,14 +155,14 @@ fi
 
 # Changes gate and tree receipt wiring. The gate must fail open, push runs
 # must always verify in full and record a receipt, and the required
-# build-and-test check must keep reporting when its job is skipped.
+# build-and-test aggregate must keep reporting when the macOS job is skipped.
 reviewed_gate_sha="684a6b931e7802f1985e2cb4f6ea0c95861988e3"
 ci_changes_block="$(sed -n '/^  changes:$/,/^  receipt-check:$/p' "$ci_workflow")"
-ci_receipt_check_block="$(sed -n '/^  receipt-check:$/,/^  build-and-test:$/p' "$ci_workflow")"
-ci_build_block="$(sed -n '/^  build-and-test:$/,/^    steps:$/p' "$ci_workflow")"
+ci_receipt_check_block="$(sed -n '/^  receipt-check:$/,/^  macos-verify:$/p' "$ci_workflow")"
+ci_build_block="$(sed -n '/^  macos-verify:$/,/^    steps:$/p' "$ci_workflow")"
 ci_website_block="$(sed -n '/^  website:$/,/^  coverage:$/p' "$ci_workflow")"
-ci_script_checks_block="$(sed -n '/^  script-checks:$/,/^  receipt:$/p' "$ci_workflow")"
-ci_build_steps_block="$(sed -n '/^  build-and-test:$/,/^  website:$/p' "$ci_workflow")"
+ci_script_checks_block="$(sed -n '/^  script-checks:$/,/^  build-and-test:$/p' "$ci_workflow")"
+ci_build_steps_block="$(sed -n '/^  macos-verify:$/,/^  website:$/p' "$ci_workflow")"
 if [[ "$(grep -Fc "uses: CodesWhat/.github/actions/changes-gate@$reviewed_gate_sha" "$ci_workflow" || true)" -ne 2 ]] ||
    [[ "$(grep -Fc "uses: CodesWhat/.github/actions/tree-receipt/verify@$reviewed_gate_sha" "$ci_workflow" || true)" -ne 1 ]] ||
    [[ "$(grep -Fc "uses: CodesWhat/.github/actions/tree-receipt/record@$reviewed_gate_sha" "$ci_workflow" || true)" -ne 1 ]] ||
@@ -189,8 +189,11 @@ if [[ "$(grep -Fc "uses: CodesWhat/.github/actions/changes-gate@$reviewed_gate_s
    ! grep -Fq './scripts/verify-website-browsers.sh' <<<"$ci_website_block" ||
    [[ "$(grep -Fc './scripts/verify-website-browsers.sh' "$ci_workflow" || true)" -ne 1 ]] ||
    ! grep -Fq "if: \${{ always() && github.event_name == 'push' }}" <<<"$ci_receipt_block" ||
-   ! grep -Fq 'needs: [changes, receipt-check, build-and-test, website, coverage, qlty, script-checks]' <<<"$ci_receipt_block" ||
+   ! grep -Fq 'needs: [changes, receipt-check, macos-verify, website, coverage, qlty, script-checks]' <<<"$ci_receipt_block" ||
    ! grep -Fq 'cancel-in-progress: ${{ github.event_name == '"'pull_request'"' }}' "$ci_workflow" ||
+   ! grep -Fq 'needs: [changes, macos-verify, website, script-checks]' "$ci_workflow" ||
+   ! grep -Fq 'NEEDS: ${{ toJSON(needs) }}' "$ci_workflow" ||
+   ! grep -Fq '            CHANGELOG.md' <<<"$ci_changes_block" ||
    ! grep -Fq './scripts/test-repository-layout.sh' <<<"$ci_script_checks_block" ||
    grep -Fq 'needs:' <<<"$ci_script_checks_block" ||
    grep -Fq 'if:' <<<"$ci_script_checks_block" ||
@@ -204,7 +207,7 @@ if [[ "$(grep -Fc 'runs-on: macos-26' "$ci_workflow" || true)" -ne 2 ]] ||
    grep -Fq 'runs-on: macos-26' <<<"$ci_changes_block" ||
    grep -Fq 'runs-on: macos-26' <<<"$ci_receipt_check_block" ||
    grep -Fq 'runs-on: macos-26' <<<"$ci_receipt_block"; then
-  echo "FAIL: only build-and-test and website may use macOS in ci-verify.yml." >&2
+  echo "FAIL: only macos-verify and website may use macOS in ci-verify.yml." >&2
   exit 1
 fi
 echo "PASS: CI gates macOS work on changed paths (fail open), keeps required checks reporting, and records receipts on push only."
