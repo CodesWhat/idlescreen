@@ -130,6 +130,12 @@ struct StudioScrollerPhraseField: View {
           if shown != newValue { draft = shown }
           if cleaned != phrase { onChange(cleaned) }
         }
+        .onChange(of: phrase) { _, newValue in
+          // Reset or a Saved Look changed the stored phrase from outside.
+          if IdleScreenCreativeSettings.sanitizedScrollerPhrase(draft) != newValue {
+            draft = newValue ?? ""
+          }
+        }
     }
     .frame(maxWidth: .infinity)
   }

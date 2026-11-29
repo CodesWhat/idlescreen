@@ -224,15 +224,38 @@ struct DemoScrollerTests {
     #expect(Scroller.pixelScale(sceneHeight: 50) == 1)
     #expect(Scroller.pixelScale(sceneHeight: 1080) == 10)
     #expect(Scroller.pixelScale(sceneHeight: 2160) == 20)
-    let full = Scroller.gridSize(for: CGSize(width: 1920, height: 1080), viewport: .full)
+    let size = CGSize(width: 1920, height: 1080)
+    let full = Scroller.sceneLayout(for: size, viewport: .full)
     #expect(full.columns == 192 && full.rows == 108)
+    #expect(full.originColumn == 0 && full.originRow == 0)
     let left = IdleScreenRendererViewport(x: 0, y: 0, width: 0.5, height: 1)
     let right = IdleScreenRendererViewport(x: 0.5, y: 0, width: 0.5, height: 1)
-    let a = Scroller.gridSize(for: CGSize(width: 1920, height: 1080), viewport: left)
-    let b = Scroller.gridSize(for: CGSize(width: 1920, height: 1080), viewport: right)
-    #expect(a == b)
-    let tiny = Scroller.gridSize(for: .zero, viewport: .full)
+    let a = Scroller.sceneLayout(for: size, viewport: left)
+    let b = Scroller.sceneLayout(for: size, viewport: right)
+    #expect(a.sceneColumns == b.sceneColumns && a.sceneRows == b.sceneRows)
+    #expect(a.originColumn + a.columns == b.originColumn)
+    let tiny = Scroller.sceneLayout(for: .zero, viewport: .full)
     #expect(tiny.columns >= 1 && tiny.rows >= 1)
+  }
+
+  @Test("an uneven panorama split shares one scene and tiles it with no seam")
+  func unevenSplitSharesScene() {
+    let left = IdleScreenRendererViewport(x: 0, y: 0, width: 1505.0 / 3425, height: 1)
+    let right = IdleScreenRendererViewport(
+      x: 1505.0 / 3425, y: 0, width: 1920.0 / 3425, height: 1)
+    let a = Scroller.sceneLayout(for: CGSize(width: 1505, height: 1080), viewport: left)
+    let b = Scroller.sceneLayout(for: CGSize(width: 1920, height: 1080), viewport: right)
+    #expect(a.sceneColumns == b.sceneColumns && a.sceneRows == b.sceneRows)
+    #expect((342...343).contains(a.sceneColumns))
+    #expect(a.originColumn == 0)
+    #expect(a.originColumn + a.columns == b.originColumn)
+    #expect(b.originColumn + b.columns == b.sceneColumns)
+  }
+
+  @Test("an oversize scene reads as field rather than trapping")
+  func oversizeFrameIsSafe() {
+    let frame = Scroller.frame(columns: 9000, rows: 10, time: 0, text: "HI")
+    #expect(frame.index(column: 0, row: 0) == Scroller.fieldIndex)
   }
 
   @Test("the clock text is HH:MM")

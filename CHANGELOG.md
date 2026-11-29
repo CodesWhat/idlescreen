@@ -8,8 +8,11 @@ All notable changes to idlescreen are documented here. The project follows
 ### Added
 
 - Add the Scroller pattern, a demoscene-style text scroller in the 16 standard VGA
-  colours. It scrolls the time of day right to left on a sine wave with a rotating
-  per-letter palette, and Reduce Motion holds it still and centred.
+  colours. It scrolls the time of day, or your own text, right to left on a sine
+  wave with a rotating per-letter palette, and Reduce Motion holds it still and
+  centred. The Studio Text field takes A-Z, 0-9, space and `: . ! -`, up to 32
+  characters, and an empty field shows the time. Across several displays every
+  display draws its slice of one shared scene, and Framing doesn't apply to it.
 
 ## [0.4.0] - 2026-11-20
 

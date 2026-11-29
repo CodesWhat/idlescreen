@@ -72,16 +72,51 @@ public enum IdleScreenDemoScroller {
     return max(1, Int((sceneHeight / Double(targetRows)).rounded()))
   }
 
-  /// The grid one display draws: whole-number-scaled cells over its bounds,
-  /// with the scale taken from the full scene so every display of a
-  /// panorama agrees.
-  public static func gridSize(
+  /// One scene shared by every display, and the slice of it one display draws.
+  public struct SceneLayout: Equatable, Sendable {
+    /// The whole scene, in scene pixels.
+    public let sceneColumns: Int
+    public let sceneRows: Int
+    /// Where this display's slice starts in the scene.
+    public let originColumn: Int
+    public let originRow: Int
+    /// The slice itself, which is the grid this display draws.
+    public let columns: Int
+    public let rows: Int
+  }
+
+  /// Lays the scene out over the whole panorama, then cuts this display's
+  /// slice from it. Every display derives the same scene size from its own
+  /// bounds and viewport, and slice edges are rounded from one shared scene
+  /// coordinate, so neighbouring slices are contiguous and agree on scale,
+  /// speed and period. A whole-number scale comes from the full scene height.
+  public static func sceneLayout(
     for logicalSize: CGSize, viewport: IdleScreenRendererViewport
-  ) -> (columns: Int, rows: Int) {
+  ) -> SceneLayout {
     let width = logicalSize.width.isFinite ? max(1, logicalSize.width) : 1
     let height = logicalSize.height.isFinite ? max(1, logicalSize.height) : 1
-    let scale = Double(pixelScale(sceneHeight: height / viewport.normalized.height))
-    return (max(1, Int(width / scale)), max(1, Int(height / scale)))
+    let view = viewport.normalized
+    let scale = Double(pixelScale(sceneHeight: height / view.height))
+    // Each display divides its own size by its own viewport share, so the
+    // results differ by float noise. Snapping to 1e-6 keeps a half-cell scene
+    // from rounding differently on two displays.
+    func snapped(_ value: Double) -> Double { (value * 1e6).rounded() / 1e6 }
+    let exactColumns = snapped(width / view.width / scale)
+    let exactRows = snapped(height / view.height / scale)
+    let sceneColumns = max(1, Int(exactColumns.rounded()))
+    let sceneRows = max(1, Int(exactRows.rounded()))
+    func slice(start: Double, length: Double, exact: Double, total: Int) -> (Int, Int) {
+      let lower = min(total - 1, max(0, Int((start * exact).rounded())))
+      let upper = min(total, max(lower + 1, Int(((start + length) * exact).rounded())))
+      return (lower, upper - lower)
+    }
+    let across = slice(start: view.x, length: view.width, exact: exactColumns, total: sceneColumns)
+    // The viewport's y runs bottom-up; scene rows run top-down.
+    let down = slice(
+      start: 1 - view.y - view.height, length: view.height, exact: exactRows, total: sceneRows)
+    return SceneLayout(
+      sceneColumns: sceneColumns, sceneRows: sceneRows,
+      originColumn: across.0, originRow: down.0, columns: across.1, rows: down.1)
   }
 
   /// "HH:MM" in the 24-hour clock.
@@ -99,7 +134,9 @@ public enum IdleScreenDemoScroller {
     public let indices: [UInt8]
 
     public func index(column: Int, row: Int) -> UInt8 {
-      guard (0..<columns).contains(column), (0..<rows).contains(row) else {
+      guard (0..<columns).contains(column), (0..<rows).contains(row),
+        indices.count == columns * rows
+      else {
         return IdleScreenDemoScroller.fieldIndex
       }
       return indices[row * columns + column]

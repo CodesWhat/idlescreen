@@ -923,6 +923,7 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       let framingActive =
         configuration.framing == .horizon
         && prepared.cameraInput == nil && prepared.pixelMaterialsInput == nil
+        && configuration.patternRawValue != "demoScroller"
       let overlay = sceneOverlay(
         for: prepared,
         viewSize: view.bounds.size,
@@ -1302,16 +1303,16 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       logicalSize: logicalSize, viewport: configuration.viewport,
       worldWidth: configuration.aquariumSettings?.worldWidth ?? 384)
     let isScroller = configuration.patternRawValue == "demoScroller" && mode != .camera
-    let scrollerGrid = IdleScreenDemoScroller.gridSize(
+    let scrollerLayout = IdleScreenDemoScroller.sceneLayout(
       for: logicalSize, viewport: configuration.viewport)
     let columns =
       isAquarium
       ? aquariumFraming.columns
-      : isScroller ? scrollerGrid.columns : max(1, Int(logicalSize.width / cellWidth))
+      : isScroller ? scrollerLayout.columns : max(1, Int(logicalSize.width / cellWidth))
     let rows =
       isAquarium
       ? aquariumFraming.rows
-      : isScroller ? scrollerGrid.rows : max(1, Int(logicalSize.height / cellHeight))
+      : isScroller ? scrollerLayout.rows : max(1, Int(logicalSize.height / cellHeight))
     let count = columns * rows
 
     if instanceBuffers[bufferIndex] == nil
@@ -1425,7 +1426,7 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     if isScroller {
       proceduralDebugState = .init(usesComputePipeline: false, instanceCount: count)
       fillScrollerInstances(
-        instances, columns: columns, rows: rows, elapsed: TimeInterval(elapsed))
+        instances, layout: scrollerLayout, elapsed: TimeInterval(elapsed))
       return PreparedGrid(
         dimensions: GridDimensions(columns: columns, rows: rows),
         cameraInput: nil, pixelMaterialsInput: nil, usesProceduralCompute: false)
@@ -1543,17 +1544,15 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
   /// every display of a multi-display scene shows the same pixels.
   private func fillScrollerInstances(
     _ instances: UnsafeMutablePointer<GlyphInstance>,
-    columns: Int, rows: Int, elapsed: TimeInterval
+    layout: IdleScreenDemoScroller.SceneLayout, elapsed: TimeInterval
   ) {
     let configuration = self.configuration
-    let origin = configuration.viewport.coordinate(
-      column: 0, row: 0, columns: columns, rows: rows)
     let speed = configuration.proceduralSettings.normalized.speed
     let text =
       configuration.demoScrollerPhrase
       ?? IdleScreenDemoScroller.clockText(at: Date())
     let frame = IdleScreenDemoScroller.frame(
-      columns: origin.columns, rows: origin.rows, time: elapsed * speed, text: text,
+      columns: layout.sceneColumns, rows: layout.sceneRows, time: elapsed * speed, text: text,
       reduceMotion: configuration.reduceMotion)
     let brightness = Float(configuration.sceneBrightness)
     var colors = (0..<UInt8(IdleScreenDemoScroller.palette.count)).map {
@@ -1563,12 +1562,11 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       colors[index] = SIMD4(
         SIMD3(colors[index].x, colors[index].y, colors[index].z) * brightness, 1)
     }
-    for row in 0..<rows {
-      for column in 0..<columns {
-        let scene = configuration.viewport.coordinate(
-          column: column, row: row, columns: columns, rows: rows)
-        let index = Int(frame.index(column: scene.column, row: scene.row))
-        instances[row * columns + column] = GlyphInstance(
+    for row in 0..<layout.rows {
+      for column in 0..<layout.columns {
+        let index = Int(
+          frame.index(column: layout.originColumn + column, row: layout.originRow + row))
+        instances[row * layout.columns + column] = GlyphInstance(
           gridBrightnessGlyph: SIMD4(Float(column), Float(row), 1, -1),
           foreground: colors[index])
       }
