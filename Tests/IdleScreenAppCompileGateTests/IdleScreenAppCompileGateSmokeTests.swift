@@ -991,7 +991,11 @@ struct ProcessHealthRefreshTests {
     // The first pass publishes, then the single coalesced follow-up replaces it.
     #expect(await eventually { model.processHealth.map(\.processIdentifier) == [2] })
     #expect(model.isProcessReportLive(report(2, at: 2)))
-    #expect(loader.callCount == 2)
+    // The coalesced follow-up makes the second load. Coalescing itself is
+    // pinned above (three calls while in flight, one load). The model's own
+    // health publishes also refresh once their background writes complete, and
+    // on a slow runner those land after the follow-up, so the total isn't fixed.
+    #expect(loader.callCount >= 2)
 
     // No later write may bring the older snapshot back.
     try await Task.sleep(for: .milliseconds(100))

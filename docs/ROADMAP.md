@@ -1,6 +1,6 @@
 # IdleScreen roadmap
 
-Last updated: November 27, 2026
+Last updated: November 29, 2026
 
 IdleScreen 0.1 is a released public product. The companion app, modern
 screen-saver extension, Metal renderer, camera agent, multi-display planner,
@@ -8,11 +8,14 @@ Pixel Materials, Saved Looks, and optional local agent signals are implemented.
 This roadmap tracks the current release and the compatibility work that remains
 useful after it ships.
 
-## Next release (unreleased)
+## v0.5.0
 
-Landed on the development line and not yet in a release. The
+Status: in progress. The last GA is `v0.4.0` (build 67, November 21, 2026).
+This release is prepared as `0.5.0` build 68. The
 [changelog](../CHANGELOG.md) has the user-facing detail.
 
+- Add the Scroller pattern, a demoscene-style text scroller in the 16 standard
+  VGA colours.
 - Add native stock editing, tank controls and premium equipment to the
   aquarium.
 - Fix tank export after a feed pellet settles on the gravel, and rest lifted
