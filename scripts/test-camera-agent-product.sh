@@ -400,8 +400,11 @@ control_tool_signature="$(signed_value "$control_tool_executable" Signature)"
 # A provisioned signature has to launch, not just verify. A bad state is
 # rejected with EX_USAGE before any container access, so no app group is
 # needed. Ad-hoc artifacts carry restricted entitlements without a profile and
-# are killed at exec, so they stay signature-only.
-if [[ "$control_tool_signature" != adhoc ]]; then
+# are killed at exec, so they stay signature-only. Only the Developer ID layout
+# (launcher shim plus IdleScreenCtl.app) is launchable. A non-Developer-ID
+# Release build, such as Apple Development, still ships the bare entitled tool,
+# which AMFI kills, so it is not launch-tested here and remains unlaunchable.
+if [[ -n "$control_tool_shim" && "$control_tool_signature" != adhoc ]]; then
   set +e
   "$control_tool_launcher" status --provider codex --session product-smoke \
     --state invalid >/dev/null 2>&1
