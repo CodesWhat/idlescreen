@@ -39,6 +39,15 @@ All notable changes to idlescreen are documented here. The project follows
 
 ### Fixed
 
+- The agent hook helper no longer gets killed at launch. The Developer ID build
+  of `idlescreenctl` carried entitlements that need a provisioning profile, which
+  a bare binary can't hold, so macOS refused to run it and Codex and Claude hooks
+  silently did nothing. The real tool now lives in a helper bundle with the
+  profile, and `Contents/Helpers/idlescreenctl` is a small launcher, so hooks
+  you already installed keep working.
+  The product verifier launch-tests only that layout. Apple Development Release
+  builds still ship the bare entitled tool, which macOS kills, so they aren't
+  launch-tested and remain unlaunchable.
 - Exporting an aquarium tank no longer fails after a feed pellet has settled
   on the gravel.
 - Aquarium animals grazing at a lifted stop rest on the surface instead of
