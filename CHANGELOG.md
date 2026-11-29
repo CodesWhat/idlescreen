@@ -49,9 +49,10 @@ All notable changes to idlescreen are documented here. The project follows
   finished by hand after a failed first refresh.
 - A saved quiet-hours window outside the valid range is clamped when the agent
   configuration loads.
-- Serialize the WebGL surface test suites and release leaked contexts, fix
-  flaky aquarium, camera and notary tests, and time the renderer budget in
-  thread CPU time.
+- Serialize the WebGL surface test suites and release leaked contexts, skip
+  the WebGL suites and stress tests on runners without WebGL, fix flaky
+  aquarium, camera and notary tests, and time the renderer budget in thread
+  CPU time.
 
 ## [0.4.0] - 2026-11-21
 
