@@ -49,7 +49,7 @@ git -C "$project_root" worktree add --detach "$worktree" "$tag_commit" >/dev/nul
 
 pbxproj="$worktree/IdleScreen.xcodeproj/project.pbxproj"
 (cd "$worktree" && "$xcodegen" generate --spec project.yml >"$scratch/xcodegen.log" 2>&1) ||
-  fail "project generation failed (see $scratch/xcodegen.log)"
+  { cat "$scratch/xcodegen.log" >&2; fail "project generation failed"; }
 
 derived="$scratch/DerivedData"
 (cd "$worktree" && /usr/bin/xcrun xcodebuild build \

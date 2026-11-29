@@ -17,7 +17,8 @@ All notable changes to idlescreen are documented here. The project follows
 - Add `scripts/check-promotion-codeql.sh <pr-number>`, which checks a promotion
   PR's merge ref for open code-scanning alerts that are high or critical (or
   error severity when an alert has no security severity), after confirming
-  CodeQL has analyzed the current merge commit.
+  every CodeQL category has a completed analysis of the current merge commit
+  and that the merge commit didn't move during the check.
 - Add a fixed 80% line-coverage floor to CI (`scripts/check_coverage_floor.py`
   and `codecov.yml`), and tests that bring line coverage above it.
 - Add native stock editing for the aquarium: add supported adults and remove

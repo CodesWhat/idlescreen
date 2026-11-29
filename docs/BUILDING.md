@@ -269,10 +269,12 @@ workflow existed (v0.4.0 included) can't be backfilled this way, because
 gh workflow run release-attest.yml --ref v0.4.0 -f tag=v0.4.0
 ```
 
-Verify a downloaded DMG with:
+Verify each downloaded file with:
 
 ```sh
 gh attestation verify idlescreen-0.4.0-build67.dmg --repo CodesWhat/idlescreen
+gh attestation verify IdleScreenR1ReleaseCandidateV1.txt --repo CodesWhat/idlescreen
+gh attestation verify idlescreen-0.4.0-build67.spdx.json --repo CodesWhat/idlescreen
 gh attestation verify idlescreen-0.4.0-build67.dmg --repo CodesWhat/idlescreen \
   --predicate-type https://spdx.dev/Document/v2.3
 ```
@@ -308,9 +310,12 @@ merge commit, so check that exact ref:
 ./scripts/check-promotion-codeql.sh <pr-number>
 ```
 
-It reads the PR's `merge_commit_sha`, requires a CodeQL analysis of
-`refs/pull/<n>/merge` for that commit (exit 2 means wait for
-`security-codeql` and rerun), and fails with exit 1 if any open alert on that
+It reads the PR's `merge_commit_sha`, requires a completed CodeQL analysis of
+`refs/pull/<n>/merge` for that commit in every category the workflow uploads
+(`/language:actions`, `/language:c-cpp`, `/language:python` and
+`/language:swift`). A missing category exits 2, so wait for `security-codeql`
+and rerun. After the alert lookup it re-reads `merge_commit_sha` and exits 2 if
+the merge commit moved while it ran. It fails with exit 1 if any open alert on that
 ref is high or critical by security severity, or `error` severity when it has
 none. This is the gate. The same alert query against `refs/heads/dev/v0.1` is
 only an early warning, since it doesn't see the merge result.

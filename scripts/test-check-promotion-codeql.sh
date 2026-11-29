@@ -21,7 +21,14 @@ for ((i = 1; i <= $#; i++)); do
   esac
 done
 case "$endpoint" in
-  repos/*/pulls/*) file="$STUB_DIR/pull.json" ;;
+  repos/*/pulls/*)
+    # Optional pull.2.json is served from the second read on.
+    count_file="$STUB_DIR/pull.count"
+    n=$(($(cat "$count_file" 2>/dev/null || echo 0) + 1))
+    echo "$n" >"$count_file"
+    file="$STUB_DIR/pull.json"
+    if [[ "$n" -ge 2 && -f "$STUB_DIR/pull.2.json" ]]; then file="$STUB_DIR/pull.2.json"; fi
+    ;;
   repos/*/code-scanning/analyses\?*) file="$STUB_DIR/analyses.json" ;;
   repos/*/code-scanning/alerts\?*) file="$STUB_DIR/alerts.json" ;;
   *) echo "unexpected endpoint: $endpoint" >&2; exit 1 ;;
@@ -37,8 +44,18 @@ case_dir=""
 new_case() {
   case_dir="$(mktemp -d "$scratch_root/case.XXXXXX")"
   echo "{\"merge_commit_sha\": \"$sha\"}" >"$case_dir/pull.json"
-  echo "[{\"id\": 1, \"commit_sha\": \"$sha\", \"tool\": {\"name\": \"CodeQL\"}}]" >"$case_dir/analyses.json"
+  analyses_for "$sha" /language:actions /language:c-cpp /language:python /language:swift >"$case_dir/analyses.json"
   echo '[]' >"$case_dir/alerts.json"
+}
+
+analyses_for() { # sha category...
+  local commit="$1" c out="" n=0
+  shift
+  for c in "$@"; do
+    n=$((n + 1))
+    out+="{\"id\": $n, \"commit_sha\": \"$commit\", \"category\": \"$c\", \"tool\": {\"name\": \"CodeQL\"}, \"error\": \"\"},"
+  done
+  echo "[${out%,}]"
 }
 
 expect() {
@@ -59,9 +76,32 @@ new_case
 expect "matching analysis and no alerts pass" 0
 
 new_case
-echo "[{\"id\": 1, \"commit_sha\": \"2222222222222222222222222222222222222222\", \"tool\": {\"name\": \"CodeQL\"}}]" >"$case_dir/analyses.json"
+analyses_for 2222222222222222222222222222222222222222 /language:actions /language:c-cpp /language:python /language:swift >"$case_dir/analyses.json"
 expect "analysis for a stale commit exits 2" 2
-grep -Fq "no CodeQL analysis for the current merge commit" "$case_dir/err" || fail "missing no-analysis message"
+grep -Fq "no completed CodeQL analysis for the current merge commit" "$case_dir/err" || fail "missing no-analysis message"
+
+new_case
+analyses_for "$sha" /language:actions /language:c-cpp /language:python >"$case_dir/analyses.json"
+expect "missing swift category exits 2" 2
+grep -Fq "/language:swift" "$case_dir/err" || fail "missing category not named"
+
+new_case
+analyses_for "$sha" /language:swift >"$case_dir/analyses.json"
+expect "only one category present exits 2" 2
+
+new_case
+jq '.[0].error = "boom"' "$case_dir/analyses.json" >"$case_dir/a.tmp" && mv "$case_dir/a.tmp" "$case_dir/analyses.json"
+expect "analysis with an error does not count" 2
+
+new_case
+printf '%s\n%s\n' "$(analyses_for "$sha" /language:actions /language:c-cpp)" "$(analyses_for "$sha" /language:python /language:swift)" >"$case_dir/analyses.json"
+expect "categories split across pages pass" 0
+
+new_case
+echo "{\"merge_commit_sha\": \"$sha\"}" >"$case_dir/pull.json"
+echo "{\"merge_commit_sha\": \"3333333333333333333333333333333333333333\"}" >"$case_dir/pull.2.json"
+expect "merge commit moving mid-check exits 2" 2
+grep -Fq "merge commit moved" "$case_dir/err" || fail "missing moved message"
 
 new_case
 echo '[]' >"$case_dir/analyses.json"

@@ -93,7 +93,7 @@ Replay a finished candidate with `scripts/verify-r1-release-candidate.sh`, gener
 
 ### Provenance attestations
 
-Publishing a GitHub release triggers `.github/workflows/release-attest.yml`. It checks the DMG against the candidate manifest, then attaches build provenance attestations to the DMG, manifest and SBOM, plus an SBOM attestation for the DMG. It signs and uploads nothing and holds no Apple credentials. v0.4.0 predates it and has no attestations. Verify a downloaded DMG from an attested release with `gh attestation verify <dmg> --repo CodesWhat/idlescreen`.
+Publishing a GitHub release triggers `.github/workflows/release-attest.yml`. It checks the DMG against the candidate manifest, then attaches build provenance attestations to the DMG, manifest and SBOM, plus an SBOM attestation for the DMG. It signs and uploads nothing and holds no Apple credentials. v0.4.0 predates it and has no attestations. Verify the DMG, the manifest and the SBOM each with `gh attestation verify <file> --repo CodesWhat/idlescreen`. See [Security](/security) for the exact commands.
 
 ### Promotion
 
