@@ -66,11 +66,9 @@ public final class IdleScreenAquariumSceneClock {
     return published
   }
 
-  /// Elapsed scene time for a saved tank at the canonical tick, or `fallback`
-  /// when the tank has no epoch to measure from.
-  public func elapsed(
-    for settings: IdleScreenAquariumRenderSettings?, fallback: TimeInterval
-  ) -> TimeInterval {
-    settings?.elapsed(at: sample().date) ?? fallback
+  /// Elapsed scene time at the canonical tick. Every consumer reads the same
+  /// value during a tick, so panorama and multi-display views stay in step.
+  public func elapsed() -> TimeInterval {
+    sample().date.timeIntervalSinceReferenceDate
   }
 }

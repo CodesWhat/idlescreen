@@ -3,10 +3,9 @@ import Foundation
 
 public enum IdleScreenAquariumFrameClock {
   public static func resolve(
-    explicit: TimeInterval?, automatic: TimeInterval,
-    settings: IdleScreenAquariumRenderSettings?, now: Date
+    explicit: TimeInterval?, automatic: TimeInterval
   ) -> TimeInterval {
-    let value = explicit ?? settings?.elapsed(at: now) ?? automatic
+    let value = explicit ?? automatic
     return value.isFinite ? min(1_000_000_000_000, max(0, value)) : 0
   }
 }

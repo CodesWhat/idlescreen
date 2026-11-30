@@ -224,12 +224,7 @@ final class IdleScreenSaverView: ScreenSaverView {
   private let injectedDisplayHostFrame: DisplayTopology.Rect?
   private var displayResolutionWorkItem: DispatchWorkItem?
   private var sharedPaths: IdleScreenSharedPaths?
-  private var aquariumPoller = IdleScreenAquariumSnapshotPoller()
-  private var aquariumSnapshot: IdleScreenAquariumLibrary? { aquariumPoller.snapshot }
-  /// Shared by every saver view so one change is decoded once per process.
-  var aquariumSnapshotMonitor = IdleScreenAquariumSnapshotMonitor.shared
-  var aquariumStoreURL: () -> URL = { IdleScreenAquariumProduct.storeURL() }
-  private var aquariumPresentationCache = IdleScreenAquariumPresentationCache()
+  var aquariumStoreDirectory: () -> URL = { IdleScreenAquariumProduct.storeDirectory() }
   /// Shared by every saver view in the process so displays sample one instant.
   var aquariumSceneClock = IdleScreenAquariumSceneClock.shared
   private var aquariumClockToken: UUID?
@@ -534,7 +529,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     }
     aquarium3D.engage(
       in: self,
-      checkpointURL: aquariumStoreURL().deletingLastPathComponent()
+      checkpointURL: aquariumStoreDirectory()
         .appendingPathComponent(IdleScreenSaverAquarium3DHost.checkpointFileName))
     guard aquarium3D.isPresenting else {
       rendererView.isHidden = false
@@ -656,11 +651,7 @@ final class IdleScreenSaverView: ScreenSaverView {
   private func attachDisplayCoordinationIfNeeded() {
     guard let displayCoordinator, displayHostToken == nil else { return }
     displayHostToken = displayCoordinator.attach(
-      settings: IdleScreenAquariumProduct.displaySettings(
-        configuration: configuration, library: aquariumSnapshot),
-      configurationRevision: IdleScreenAquariumProduct.presentationRevision(
-        configuration: configuration, library: aquariumSnapshot)
-    )
+      settings: configuration.display, configurationRevision: configuration.revision)
     resolvePersistentDisplayIdentity(
       frame: injectedDisplayHostFrame
         ?? window.map { Self.topologyFrame($0.screen?.frame ?? $0.frame) }
@@ -791,11 +782,9 @@ final class IdleScreenSaverView: ScreenSaverView {
         renderer.clearCameraFrame()
       }
       // Aquarium tanks read the process-shared tick, not this view's own Date.
-      let sceneDate =
-        frameConfiguration.patternRawValue == "aquarium"
-        ? aquariumSceneClock.sample().date : Date()
       let sceneElapsed = IdleScreenAquariumProduct.sceneElapsed(
-        configuration: frameConfiguration, mode: frameMode, sessionElapsed: elapsed, at: sceneDate)
+        configuration: frameConfiguration, mode: frameMode, sessionElapsed: elapsed,
+        clock: aquariumSceneClock)
       if renderer.draw(at: sceneElapsed) {
         hasSubmittedRendererFrame = true
       }
@@ -876,16 +865,11 @@ final class IdleScreenSaverView: ScreenSaverView {
         applyingTemporaryLookFrom: IdleScreenAgentPresentationPolicy.signal(
           behind: agentSpritePresentations.first, in: activeAgentSignals)
       )
-    let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    let aquariumSettings = aquariumPresentationCache.settings(
-      for: presentedConfiguration, assignment: displayAssignment,
-      library: aquariumSnapshot, reduceMotion: reduceMotion)
     return IdleScreenRendererConfigurationBridge.configuration(
       for: presentedConfiguration,
       assignment: displayAssignment,
-      preparedAquariumSettings: aquariumSettings,
       agentPresentations: agentSpritePresentations,
-      reduceMotion: reduceMotion
+      reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     )
   }
 
@@ -1082,8 +1066,6 @@ final class IdleScreenSaverView: ScreenSaverView {
   }
 
   private func refreshConfiguration(at monotonicTime: TimeInterval) {
-    // Normal configuration first: whether the saved aquarium is read at all
-    // depends on what the active configuration shows.
     var updatedConfiguration: IdleScreenConfiguration?
     if configurationMonitor != nil {
       do {
@@ -1100,38 +1082,16 @@ final class IdleScreenSaverView: ScreenSaverView {
       }
       configuration = updated
     }
-    // Entering an aquarium loads the latest snapshot now; the poller then
-    // holds to its interval. The display plan updates once for both changes.
-    let snapshotChanged = pollAquariumSnapshot(at: monotonicTime)
-    guard let updated = updatedConfiguration else {
-      if snapshotChanged { updateDisplayPlan() }
-      return
-    }
+    guard let updated = updatedConfiguration else { return }
     updateDisplayPlan()
     updateTypography()
     publishHealth()
     viewLogger.info("Configuration loaded revision=\(updated.revision, privacy: .public)")
   }
 
-  private func pollAquariumSnapshot(at monotonicTime: TimeInterval) -> Bool {
-    guard
-      let outcome = aquariumPoller.poll(
-        at: monotonicTime, needed: configuration.creative.pattern == .aquarium,
-        url: aquariumStoreURL(), monitor: aquariumSnapshotMonitor)
-    else { return false }
-    if let error = outcome.error {
-      viewLogger.error(
-        "Unable to read aquarium snapshot: \(error.localizedDescription, privacy: .public)")
-    }
-    return outcome.revisionChanged
-  }
-
   private func updateDisplayPlan() {
     _ = displayCoordinator?.update(
-      settings: IdleScreenAquariumProduct.displaySettings(
-        configuration: configuration, library: aquariumSnapshot),
-      configurationRevision: IdleScreenAquariumProduct.presentationRevision(
-        configuration: configuration, library: aquariumSnapshot))
+      settings: configuration.display, configurationRevision: configuration.revision)
   }
 
   private func refreshAgentSignal(at date: Date) {

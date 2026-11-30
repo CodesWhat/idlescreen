@@ -20,16 +20,6 @@ struct AquariumSceneClockTests {
     IdleScreenAquariumSceneClock(cadence: cadence, now: { wall.date })
   }
 
-  private func tank(epoch: TimeInterval = 1_000, seed: UInt64 = 42, width: Int = 384)
-    -> IdleScreenAquariumRenderSettings
-  {
-    var settings = AquariumFrameFixtures.settings(width: width)
-    settings.epoch = epoch
-    settings.seed = seed
-    settings.hourOffset = 0
-    return settings
-  }
-
   @Test func consumersInOneTickShareOneFrameIDAndDate() {
     let wall = Wall(100.01)
     let clock = clock(wall)
@@ -65,7 +55,6 @@ struct AquariumSceneClockTests {
     let wall = Wall(1_000_000)
     let clock = clock(wall)
     let cache = IdleScreenAquariumFrameCache()
-    let settings = tank()
     // Three views whose callbacks interleave, some just either side of a boundary.
     let offsets: [[TimeInterval]] = [
       [0.00, 0.2501, 0.5001],
@@ -80,9 +69,9 @@ struct AquariumSceneClockTests {
       wall.seconds = 1_000_000 + offset
       let sample = clock.sample()
       ticks.insert(sample.frameID)
-      let elapsed = clock.elapsed(for: settings, fallback: -1)
+      let elapsed = clock.elapsed()
       seenTimes[Double(sample.frameID), default: []].insert(elapsed)
-      _ = cache.frame(at: elapsed, seed: 42, settings: settings)
+      _ = cache.frame(at: elapsed, seed: 42)
     }
     #expect(seenTimes.values.allSatisfy { $0.count == 1 })
     #expect(clock.publishedCount == ticks.count)
@@ -91,14 +80,11 @@ struct AquariumSceneClockTests {
     #expect(ticks.count == 3)
   }
 
-  @Test func advancingTicksInvalidateAndSettingsEditsReuseTheClock() {
+  @Test func advancingTicksInvalidateTheRaster() {
     let wall = Wall(2_000_000)
     let clock = clock(wall)
     let cache = IdleScreenAquariumFrameCache()
-    var settings = tank()
-    func render() -> [SIMD4<Float>] {
-      cache.frame(at: clock.elapsed(for: settings, fallback: 0), seed: 42, settings: settings)
-    }
+    func render() -> [SIMD4<Float>] { cache.frame(at: clock.elapsed(), seed: 42) }
     let first = render()
     wall.seconds += 0.1
     #expect(render() == first)
@@ -106,62 +92,16 @@ struct AquariumSceneClockTests {
     wall.seconds += 0.2
     #expect(render() != first)
     #expect(cache.generatedFrameCount == 2)
-    settings.light = "blacklight"
-    _ = render()
-    #expect(cache.generatedFrameCount == 3)
   }
 
-  @Test func distinctTanksKeepSeparateIdentitiesOnTheSameTick() {
-    let wall = Wall(3_000_000)
+  @Test func elapsedFollowsTheCanonicalTickNotTheCallersInstant() {
+    let wall = Wall(5_000_000.1)
     let clock = clock(wall)
-    let cache = IdleScreenAquariumFrameCache()
-    let first = tank(epoch: 1_000, seed: 42)
-    let second = tank(epoch: 2_500, seed: 43)
-    let firstElapsed = clock.elapsed(for: first, fallback: 0)
-    let secondElapsed = clock.elapsed(for: second, fallback: 0)
-    #expect(firstElapsed != secondElapsed)
-    _ = cache.frame(at: firstElapsed, seed: 42, settings: first)
-    _ = cache.frame(at: secondElapsed, seed: 43, settings: second)
-    _ = cache.frame(at: firstElapsed, seed: 42, settings: first)
-    _ = cache.frame(at: secondElapsed, seed: 43, settings: second)
-    #expect(cache.generatedFrameCount == 2)
-    #expect(cache.cachedFrameCount == 2)
-    #expect(clock.publishedCount == 1)
-  }
-
-  @Test func reduceMotionNormalizesTheSharedSampleAndDifferentCropsShareTheRaster() {
-    let wall = Wall(4_000_000)
-    let clock = clock(wall)
-    let cache = IdleScreenAquariumFrameCache()
-    var settings = tank()
-    settings.reduceMotion = true
-    var rasters: [[SIMD4<Float>]] = []
-    for _ in 0..<5 {
-      wall.seconds += 0.25
-      rasters.append(
-        cache.frame(
-          at: clock.elapsed(for: settings, fallback: 0), seed: 42, settings: settings))
-    }
-    #expect(cache.generatedFrameCount == 1)
-    #expect(rasters.dropFirst().allSatisfy { $0 == rasters[0] })
-    // Crops are chosen after the world raster, so they never enter its identity.
-    let framing = { (x: Double) in
-      IdleScreenAquariumFraming(
-        logicalSize: .init(width: 3_000, height: 600),
-        viewport: .init(x: x, y: 0, width: 0.5, height: 1), worldWidth: 384)
-    }
-    #expect(framing(0).columns > 0 && framing(0.5).columns > 0)
-    _ = cache.frame(at: clock.elapsed(for: settings, fallback: 0), seed: 42, settings: settings)
-    #expect(cache.generatedFrameCount == 1)
-  }
-
-  @Test func tanksWithoutAnEpochFallBackToTheCallersSessionClock() {
-    let wall = Wall(5_000_000)
-    let clock = clock(wall)
-    var settings = tank()
-    settings.epoch = nil
-    #expect(clock.elapsed(for: settings, fallback: 12.5) == 12.5)
-    #expect(clock.elapsed(for: nil, fallback: 3) == 3)
+    #expect(clock.elapsed() == 5_000_000)
+    wall.seconds = 5_000_000.2
+    #expect(clock.elapsed() == 5_000_000)
+    wall.seconds = 5_000_000.3
+    #expect(clock.elapsed() == 5_000_000.25)
   }
 
   @Test func theLastConsumerLeavingResetsTheClock() {
@@ -180,9 +120,6 @@ struct AquariumSceneClockTests {
   }
 
   @Test func explicitTimeStaysExactForDeterministicCaptures() {
-    let settings = tank()
-    #expect(
-      IdleScreenAquariumFrameClock.resolve(
-        explicit: 123.456, automatic: 9, settings: settings, now: Date()) == 123.456)
+    #expect(IdleScreenAquariumFrameClock.resolve(explicit: 123.456, automatic: 9) == 123.456)
   }
 }
