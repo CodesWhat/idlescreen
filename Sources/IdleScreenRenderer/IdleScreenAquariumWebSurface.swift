@@ -114,9 +114,18 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     public var rasterHeight: Int
   }
 
+  public struct TankLayout: Decodable, Equatable, Identifiable, Sendable {
+    public let id: String
+    public let name: String
+    public let summary: String
+  }
+
   public struct EditorSnapshot: Decodable, Equatable, Sendable {
     public let revision: Int
     public let stockRevision: Int
+    /// The built-in layout the tank is showing, or nil when its look matches none of them.
+    public let layout: String?
+    public let layouts: [TankLayout]
     public let settings: TankSettings
     public let objects: [PresetObject]
     public let placedObjects: [PresetObject]
@@ -128,7 +137,8 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     public func updatingStock(_ update: StockUpdate) -> Self {
       guard update.revision > stockRevision else { return self }
       return Self(
-        revision: revision, stockRevision: update.revision, settings: settings, objects: objects,
+        revision: revision, stockRevision: update.revision, layout: layout, layouts: layouts,
+        settings: settings, objects: objects,
         placedObjects: placedObjects, catalog: catalog, equipmentObjects: equipmentObjects,
         animals: update.animals, stockCatalog: stockCatalog)
     }
@@ -209,6 +219,8 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
   private struct EditorResponse: Decodable {
     let revision: Int
     let stockRevision: Int?
+    let layout: String?
+    let layouts: [TankLayout]?
     let settings: TankSettings?
     let objects: [PresetObject]?
     let placedObjects: [PresetObject]?
@@ -378,6 +390,13 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     return try await editorQuery("window.idleScreenScene.restoreTankJSON(\(argument))")
   }
 
+  /// Rebuilds the tank in a built-in layout. Animals already in the tank stay.
+  public func loadLayout(id: String) async throws -> EditorSnapshot {
+    guard state == .paused else { throw SurfaceError.invalidState }
+    let argument = String(decoding: try JSONEncoder().encode(id), as: UTF8.self)
+    return try await editorQuery("window.idleScreenScene.loadLayout(\(argument))")
+  }
+
   public func beginEditing() async throws -> EditorSnapshot {
     try await editorQuery("window.idleScreenScene.beginEditing()")
   }
@@ -462,11 +481,13 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
       let catalog = response.catalog, let equipmentObjects = response.equipmentObjects,
       let animals = response.animals, let stockCatalog = response.stockCatalog,
       let settings = response.settings, let stockRevision = response.stockRevision,
+      let layouts = response.layouts,
       stockRevision >= 0,
       stockRevision <= 9_007_199_254_740_991
     else { throw EditorError.invalidResponse }
     let snapshot = EditorSnapshot(
-      revision: response.revision, stockRevision: stockRevision, settings: settings,
+      revision: response.revision, stockRevision: stockRevision, layout: response.layout,
+      layouts: layouts, settings: settings,
       objects: objects,
       placedObjects: placedObjects, catalog: catalog,
       equipmentObjects: equipmentObjects, animals: animals, stockCatalog: stockCatalog)
