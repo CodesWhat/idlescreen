@@ -488,7 +488,18 @@ final class IdleScreenSaverView: ScreenSaverView {
     )
     refreshGlobalHostActivityIfDue(at: hostActivityClock())
     reconcileCameraDemand()
+    // Sampled before the 3D reconcile so frames that start or stop arriving flip the scene
+    // even while the web tank owns the view.
+    pollCamera()
     if reconcileAquarium3D() { return }
+    renderFrame(
+      elapsed: now - animationStartedAt,
+      cameraSample: lastCameraSample
+    )
+    applyFramePacing(elapsed: now - animationStartedAt)
+  }
+
+  private func pollCamera() {
     if cameraDemandEnabled {
       let cameraRead =
         cameraConsumer?.sample(
@@ -509,11 +520,6 @@ final class IdleScreenSaverView: ScreenSaverView {
       }
       emitCameraDiagnosticIfDue()
     }
-    renderFrame(
-      elapsed: now - animationStartedAt,
-      cameraSample: lastCameraSample
-    )
-    applyFramePacing(elapsed: now - animationStartedAt)
   }
 
   /// The 3D planted tank is the aquarium in the full-screen saver. The preview thumbnail
@@ -522,7 +528,8 @@ final class IdleScreenSaverView: ScreenSaverView {
   /// Returns true while the web scene owns the view.
   private func reconcileAquarium3D() -> Bool {
     let wants = Self.shouldPresentAquarium3D(
-      isPreview: isPreviewMode, configuration: configuration, showsAquarium3D: showsAquarium3D)
+      isPreview: isPreviewMode, configuration: configuration, showsAquarium3D: showsAquarium3D,
+      hasCameraFrame: lastCameraSample != nil)
     guard wants else {
       if aquarium3D.phase != .idle {
         aquarium3D.teardown()
@@ -541,13 +548,15 @@ final class IdleScreenSaverView: ScreenSaverView {
     return true
   }
 
-  /// A camera source keeps the pixel tank: the 3D scene has no camera path, and the camera
-  /// would keep running unseen underneath it.
+  /// The 3D scene has no camera path, so a camera source with live frames keeps the camera
+  /// renderer. With no frame the saver falls back to the generative scene (see
+  /// `rendererMode`), and when that is the aquarium it is the 3D tank.
   static func shouldPresentAquarium3D(
-    isPreview: Bool, configuration: IdleScreenConfiguration, showsAquarium3D: Bool
+    isPreview: Bool, configuration: IdleScreenConfiguration, showsAquarium3D: Bool,
+    hasCameraFrame: Bool
   ) -> Bool {
-    !isPreview && configuration.source == .generative
-      && configuration.creative.pattern == .aquarium && showsAquarium3D
+    !isPreview && configuration.creative.pattern == .aquarium && showsAquarium3D
+      && (configuration.source == .generative || !hasCameraFrame)
   }
 
   /// Where the saver reads the planted tank the app saved: the app-group root when the shared

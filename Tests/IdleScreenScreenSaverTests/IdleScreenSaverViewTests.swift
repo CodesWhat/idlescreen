@@ -107,21 +107,27 @@ struct IdleScreenSaverViewTests {
         == root.appendingPathComponent(IdleScreenSaverAquarium3DHost.checkpointFileName))
   }
 
-  @Test("the 3D tank needs a generative source, a full-screen view and the aquarium pattern")
+  @Test("the 3D tank shows whenever the saver would draw the generative aquarium")
   func aquarium3DPresentationGate() {
     var configuration = IdleScreenConfiguration.default
     configuration.creative.pattern = .aquarium
     configuration.source = .generative
-    #expect(
+    func present(preview: Bool = false, frame: Bool = false) -> Bool {
       IdleScreenSaverView.shouldPresentAquarium3D(
-        isPreview: false, configuration: configuration, showsAquarium3D: true))
-    #expect(
-      !IdleScreenSaverView.shouldPresentAquarium3D(
-        isPreview: true, configuration: configuration, showsAquarium3D: true))
+        isPreview: preview, configuration: configuration, showsAquarium3D: true,
+        hasCameraFrame: frame)
+    }
+    #expect(present())
+    #expect(present(frame: true))
+    #expect(!present(preview: true))
     configuration.source = .camera
+    #expect(present(frame: false))
+    #expect(!present(frame: true))
+    #expect(!present(preview: true, frame: false))
     #expect(
       !IdleScreenSaverView.shouldPresentAquarium3D(
-        isPreview: false, configuration: configuration, showsAquarium3D: true))
+        isPreview: false, configuration: configuration, showsAquarium3D: false,
+        hasCameraFrame: false))
   }
 
   @Test("initialization produces a visible attached preview frame")
