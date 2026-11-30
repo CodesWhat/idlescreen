@@ -205,7 +205,10 @@ struct CameraAgentRegistrationTests {
     #expect((diagnostic.underlyingError as NSError) === underlyingError)
   }
 
+  // Main-actor isolated so the deferred main-queue registration can't run
+  // before the synchronous check; it runs only once the test yields.
   @Test("replacement crosses a run-loop boundary before registering the new submission")
+  @MainActor
   func replacementWaitsForServiceManagementRemoval() async throws {
     let service = FakeCameraAgentService(
       status: .enabled,

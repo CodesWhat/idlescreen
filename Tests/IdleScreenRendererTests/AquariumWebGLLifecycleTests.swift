@@ -85,8 +85,12 @@ extension WebGLSurfaceSuites {
       do {
         let surface = IdleScreenAquariumWebSurface()
         probe = WeakView(surface.view)
+        // A page with no scene fails without WebGL, so this ignores an earlier
+        // process-wide WebGL loss and always exercises the real failure.
         await #expect(throws: IdleScreenAquariumWebSurface.SurfaceError.self) {
-          try await surface.loadRetryingTransientWebGLFailure(sceneURL: page)
+          try await surface.loadRetryingTransientWebGLFailure(
+            sceneURL: page, tracker: WebGLProcessLoss.Tracker(),
+            policy: .init(isHostedCI: false, requireWebGL: false), hideWebGL: false)
         }
         #expect(surface.state == .failed)
         surface.releaseResources()
@@ -123,9 +127,13 @@ extension WebGLSurfaceSuites {
       let surface = IdleScreenAquariumWebSurface()
       defer { surface.releaseResources() }
       var attempts = 0
+      // Fresh tracker and local policy: this tests the retry decision itself,
+      // not WebGL, so an earlier process-wide loss must not skip it.
       await #expect(throws: IdleScreenAquariumWebSurface.SurfaceError.self) {
         try await surface.loadRetryingTransientWebGLFailure(
-          sceneURL: page, onAttempt: { attempts += 1 })
+          sceneURL: page, tracker: WebGLProcessLoss.Tracker(),
+          policy: .init(isHostedCI: false, requireWebGL: false), hideWebGL: false,
+          onAttempt: { attempts += 1 })
       }
       #expect(attempts == 1, "a non-WebGL failure was retried")
       #expect(surface.state == .failed)
