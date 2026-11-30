@@ -233,6 +233,7 @@ final class IdleScreenSaverView: ScreenSaverView {
   /// Shared by every saver view in the process so displays sample one instant.
   var aquariumSceneClock = IdleScreenAquariumSceneClock.shared
   private var aquariumClockToken: UUID?
+  private let aquarium3D = IdleScreenSaverAquarium3DHost()
   private var configurationMonitor: IdleScreenConfigurationMonitor?
   private var agentSignalMonitor: IdleScreenAgentSignalMonitor?
   private var activeAgentSignal: IdleScreenAgentSignal?
@@ -465,6 +466,8 @@ final class IdleScreenSaverView: ScreenSaverView {
     lifecycle.apply(.stopAnimating)
     detachCameraIfNeeded()
     shutdownRenderer()
+    aquarium3D.teardown()
+    rendererView.isHidden = false
     if let token = aquariumClockToken {
       aquariumSceneClock.unregister(token)
       aquariumClockToken = nil
@@ -488,6 +491,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     )
     refreshGlobalHostActivityIfDue(at: hostActivityClock())
     reconcileCameraDemand()
+    if reconcileAquarium3D() { return }
     if cameraDemandEnabled {
       let cameraRead =
         cameraConsumer?.sample(
@@ -513,6 +517,32 @@ final class IdleScreenSaverView: ScreenSaverView {
       cameraSample: lastCameraSample
     )
     applyFramePacing(elapsed: now - animationStartedAt)
+  }
+
+  /// Shows the 3D planted tank in place of the pixel render when the hidden
+  /// default is on. Returns true while the web scene owns the view.
+  private func reconcileAquarium3D() -> Bool {
+    let wants =
+      !isPreviewMode && configuration.creative.pattern == .aquarium
+      && IdleScreenSaverAquarium3DHost.isEnabled()
+    guard wants else {
+      if aquarium3D.phase != .idle {
+        aquarium3D.teardown()
+        rendererView.isHidden = false
+      }
+      return false
+    }
+    aquarium3D.engage(
+      in: self,
+      checkpointURL: aquariumStoreURL().deletingLastPathComponent()
+        .appendingPathComponent(IdleScreenSaverAquarium3DHost.checkpointFileName))
+    guard aquarium3D.isPresenting else {
+      rendererView.isHidden = false
+      return false
+    }
+    rendererView.isHidden = true
+    if abs(animationTimeInterval - 0.25) > 0.0005 { animationTimeInterval = 0.25 }
+    return true
   }
 
   /// Each pattern declares how many presents a second it needs; slow fields

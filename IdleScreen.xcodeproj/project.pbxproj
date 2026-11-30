@@ -88,6 +88,7 @@
 		0F991901FE586FD5F218B417 /* CameraFrameSourceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE7A35A7CCB7C4F591C8E792 /* CameraFrameSourceTests.swift */; };
 		10D460E5D5BDAA2CDEE9C5BF /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8437E276A7A16A7C0AA6F8B /* main.swift */; };
 		11504D6F70AEACEFFEA09C50 /* SceneLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25AB18F6B418410C99A19DDD /* SceneLibrary.swift */; };
+		11AE3C055A0B3141DAFDDA8D /* IdleScreenSaverAquarium3D.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FB4188B8C4F2651AE10393 /* IdleScreenSaverAquarium3D.swift */; };
 		11FE837FE76E66DA196C4A80 /* AgentSignalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25F7E0442A9AD381CAD83316 /* AgentSignalTests.swift */; };
 		124EEBACB2915309DF2466F1 /* CoreVideo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7EE85391BE8A694AB764F34B /* CoreVideo.framework */; };
 		126153F22F1536EA2685FBD9 /* CameraConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A04907C84D1407BC078C4AE1 /* CameraConfigurationTests.swift */; };
@@ -295,6 +296,7 @@
 		7005427BE3ED52CE88C52528 /* IdleScreenProceduralViewportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23A5197C15CE905764FA3719 /* IdleScreenProceduralViewportTests.swift */; };
 		709F540EFF6C396059FE3CD1 /* CameraAgentServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74FA58450AD1EE3367E25C2D /* CameraAgentServiceTests.swift */; };
 		7168BE3C60BE372945C17118 /* IdleScreenCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 36B2E35EB7EC8E7688BC3B4B /* IdleScreenCore.framework */; };
+		71F66C65213994D601B7FD8B /* IdleScreenSaverAquarium3D.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FB4188B8C4F2651AE10393 /* IdleScreenSaverAquarium3D.swift */; };
 		7201420961D0575836DB00EA /* CameraDeviceInventory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34EC82DE199EDE2DBF99D678 /* CameraDeviceInventory.swift */; };
 		7417715A8529BA19D4FD5CCE /* CameraAgentControlClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E369CEE2F0B8F3A5735A4CF1 /* CameraAgentControlClient.swift */; };
 		74C835CA092F1B9B004C75A7 /* IdleScreenDisplay.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 9521BB58A24E9BEF82B1692A /* IdleScreenDisplay.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -482,6 +484,7 @@
 		C279DE9B3DDFDA86AC795B6B /* AquariumLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D4C5C2AEE8BEA8BD71DD954 /* AquariumLibrary.swift */; };
 		C3F47568240400CB364090A6 /* IdleScreenCamera.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = E9068229D1CD3299655B7C94 /* IdleScreenCamera.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		C41E33E6AADB829087D7379F /* CameraAgentIdentityCollectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDDDC88326E6CD73698577EF /* CameraAgentIdentityCollectorTests.swift */; };
+		C4D0D4B732AD8BF9021E873F /* IdleScreenSaverAquarium3D.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FB4188B8C4F2651AE10393 /* IdleScreenSaverAquarium3D.swift */; };
 		C5195278EC408EE2D165ADDE /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C3AF53BFF89848725F37787 /* main.swift */; };
 		C539A3D0B20C866867FE0843 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A0BFB1B70E4C2FBC72504FC /* main.swift */; };
 		C55FC20561BDD784C21D7444 /* DisplaySceneCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A7F7AA079B0E2E1C789CE71 /* DisplaySceneCoordinator.swift */; };
@@ -523,6 +526,7 @@
 		D77B113A9A298389C9BC9BF0 /* PerformanceTelemetryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E80E75140F72A44D42713755 /* PerformanceTelemetryTests.swift */; };
 		D7A26B983DBE11C679C75E7B /* CommandRunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 538CED28E984A8C2DF79510C /* CommandRunnerTests.swift */; };
 		D8390ADCE2827807ACD21560 /* IdleScreenMenuBarState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92840D7688F0B9B2813A6354 /* IdleScreenMenuBarState.swift */; };
+		D9965DF90B12229B144F7611 /* IdleScreenSaverAquarium3D.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FB4188B8C4F2651AE10393 /* IdleScreenSaverAquarium3D.swift */; };
 		D9AB4B51402F7B9D4A247E3B /* IdleScreenCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 36B2E35EB7EC8E7688BC3B4B /* IdleScreenCore.framework */; };
 		DB16BA0CCA86A3E14E64B6EB /* IdleScreenAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A506A626F41E2CC3E5E1E1B5 /* IdleScreenAppModel.swift */; };
 		DB95213FF530489B55883B9D /* SetupProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5030F4B167508C24A25314 /* SetupProgress.swift */; };
@@ -1593,6 +1597,7 @@
 		412549E58CFAC57866544814 /* DesignTypography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTypography.swift; sourceTree = "<group>"; };
 		41512FA32EC16F8A7C30399C /* StatusSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusSummaryTests.swift; sourceTree = "<group>"; };
 		428B7C6DADFF9A7B5AE6FD80 /* IdleScreenCreativePatternPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenCreativePatternPresentation.swift; sourceTree = "<group>"; };
+		42FB4188B8C4F2651AE10393 /* IdleScreenSaverAquarium3D.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenSaverAquarium3D.swift; sourceTree = "<group>"; };
 		430119100F046AFB4303592C /* IdleScreenAquarium.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenAquarium.swift; sourceTree = "<group>"; };
 		4492351994BE823F4EBFD07A /* DisplaySceneCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplaySceneCoordinatorTests.swift; sourceTree = "<group>"; };
 		44A7FB2F974B64C2DC5DD11C /* IdleScreenDockPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenDockPresentationTests.swift; sourceTree = "<group>"; };
@@ -2764,6 +2769,7 @@
 			isa = PBXGroup;
 			children = (
 				766E5AFDD0799BD8DDC251E9 /* Assets.xcassets */,
+				42FB4188B8C4F2651AE10393 /* IdleScreenSaverAquarium3D.swift */,
 				061CACB90E67B0D503BC0A5F /* IdleScreenSaverCameraClient.swift */,
 				BD70F8E5E74037F8C39ED941 /* IdleScreenSaverView.swift */,
 				4EFC3DBA06CD8E828F80C425 /* IdleScreenScreenSaver-Debug.entitlements */,
@@ -3947,6 +3953,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				89CF7C3B8B3BB82BB8179F63 /* AquariumProductBridge.swift in Sources */,
+				11AE3C055A0B3141DAFDDA8D /* IdleScreenSaverAquarium3D.swift in Sources */,
 				698D5ACF5DC7EAC139541E11 /* IdleScreenSaverCameraClient.swift in Sources */,
 				B5020EAB841183F400E3D50F /* IdleScreenSaverCameraClientTests.swift in Sources */,
 				895F0E88429BC6D472D744C6 /* IdleScreenSaverHostActivity.m in Sources */,
@@ -4300,6 +4307,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				2300EAE2A60EC12FB17BAD8E /* AquariumProductBridge.swift in Sources */,
+				D9965DF90B12229B144F7611 /* IdleScreenSaverAquarium3D.swift in Sources */,
 				447D706D3D41C2A630D00077 /* IdleScreenSaverCameraClient.swift in Sources */,
 				C1CA07A56FCA8F57C2D4DDDF /* IdleScreenSaverHostActivity.m in Sources */,
 				15B3D2BCBDA9F03D05467570 /* IdleScreenSaverView.swift in Sources */,
@@ -4379,6 +4387,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				3D26A3BD57CC605D44C51B52 /* AquariumProductBridge.swift in Sources */,
+				C4D0D4B732AD8BF9021E873F /* IdleScreenSaverAquarium3D.swift in Sources */,
 				BE463462620D67988C546EA3 /* IdleScreenSaverCameraClient.swift in Sources */,
 				99D366DBF9B3402E849077DF /* IdleScreenSaverHostActivity.m in Sources */,
 				C077602CB5C12353B63B3FA4 /* IdleScreenSaverView.swift in Sources */,
@@ -4443,6 +4452,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7C235BF27C531C2D62B07CE1 /* AquariumProductBridge.swift in Sources */,
+				71F66C65213994D601B7FD8B /* IdleScreenSaverAquarium3D.swift in Sources */,
 				BFF9C9CB9A06A87198C08606 /* IdleScreenSaverCameraClient.swift in Sources */,
 				9ADE022185EB62678B0EE621 /* IdleScreenSaverHostActivity.m in Sources */,
 				8D5120165D294808C0EB11AD /* IdleScreenSaverView.swift in Sources */,
@@ -5002,6 +5012,10 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				OTHER_CODE_SIGN_FLAGS = "--identifier com.idlescreen.ctl";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.idlescreen.ctl;
 				PRODUCT_MODULE_NAME = IdleScreenCtl;
 				PRODUCT_NAME = idlescreenctl;
@@ -5019,6 +5033,10 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.performance-runner";
 				PRODUCT_MODULE_NAME = IdleScreenPerformanceRunner;
 				PRODUCT_NAME = "idlescreen-perf";
@@ -5066,6 +5084,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.display-tests";
 				PRODUCT_NAME = IdleScreenDisplayTests;
 				SDKROOT = macosx;
@@ -5085,6 +5107,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.system-tests";
 				PRODUCT_NAME = IdleScreenSystemTests;
 				SDKROOT = macosx;
@@ -5131,6 +5157,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.agent-tests";
 				PRODUCT_NAME = IdleScreenAgentTests;
 				SDKROOT = macosx;
@@ -5180,6 +5210,10 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../../../../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.idlescreen.app.dev.screensaver;
 				PRODUCT_MODULE_NAME = IdleScreenScreenSaver;
 				PRODUCT_NAME = IdleScreenScreenSaver;
@@ -5238,6 +5272,10 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.camera-agent.dev";
 				PRODUCT_NAME = IdleScreenCameraAgent;
 				SDKROOT = macosx;
@@ -5258,6 +5296,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.app-camera-tests";
 				PRODUCT_NAME = IdleScreenAppCameraTests;
 				SDKROOT = macosx;
@@ -5357,6 +5399,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.display-tests";
 				PRODUCT_NAME = IdleScreenDisplayTests;
 				SDKROOT = macosx;
@@ -5403,6 +5449,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.synthetic-gate-tests";
 				PRODUCT_NAME = IdleScreenSyntheticGateTests;
 				SDKROOT = macosx;
@@ -5453,6 +5503,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.performance-tests";
 				PRODUCT_NAME = IdleScreenPerformanceTests;
 				SDKROOT = macosx;
@@ -5539,6 +5593,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.core-tests";
 				PRODUCT_NAME = IdleScreenCoreTests;
 				SDKROOT = macosx;
@@ -5558,6 +5616,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.core-tests";
 				PRODUCT_NAME = IdleScreenCoreTests;
 				SDKROOT = macosx;
@@ -5682,6 +5744,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.screensaver-tests";
 				PRODUCT_NAME = IdleScreenScreenSaverTests;
 				SDKROOT = macosx;
@@ -5726,6 +5792,10 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.core-store-test-worker";
 				PRODUCT_MODULE_NAME = IdleScreenCoreStoreTestWorker;
 				PRODUCT_NAME = "idlescreen-store-test-worker";
@@ -5748,6 +5818,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.app-compile-gate-tests";
 				PRODUCT_NAME = IdleScreenAppCompileGateTests;
 				SDKROOT = macosx;
@@ -5769,6 +5843,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.agent-tests";
 				PRODUCT_NAME = IdleScreenAgentTests;
 				SDKROOT = macosx;
@@ -5791,6 +5869,10 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../../../../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.5.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.idlescreen.app.dev.screensaver;
 				PRODUCT_MODULE_NAME = IdleScreenScreenSaver;
 				PRODUCT_NAME = IdleScreenScreenSaver;
@@ -5810,6 +5892,10 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.core-store-test-worker";
 				PRODUCT_MODULE_NAME = IdleScreenCoreStoreTestWorker;
 				PRODUCT_NAME = "idlescreen-store-test-worker";
@@ -5838,6 +5924,10 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.idlescreen.app;
 				PRODUCT_MODULE_NAME = IdleScreenApp;
 				PRODUCT_NAME = IdleScreen;
@@ -5911,6 +6001,10 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.camera-agent";
 				PRODUCT_MODULE_NAME = IdleScreenCameraSyntheticAgent;
 				PRODUCT_NAME = IdleScreenCameraAgent;
@@ -5928,6 +6022,10 @@
 				ENABLE_HARDENED_RUNTIME = YES;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.performance-runner";
 				PRODUCT_MODULE_NAME = IdleScreenPerformanceRunner;
 				PRODUCT_NAME = "idlescreen-perf";
@@ -5949,6 +6047,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.camera-tests";
 				PRODUCT_NAME = IdleScreenCameraTests;
 				SDKROOT = macosx;
@@ -5968,6 +6070,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.system-tests";
 				PRODUCT_NAME = IdleScreenSystemTests;
 				SDKROOT = macosx;
@@ -6021,6 +6127,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.camera-tests";
 				PRODUCT_NAME = IdleScreenCameraTests;
 				SDKROOT = macosx;
@@ -6100,6 +6210,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.synthetic-gate-tests";
 				PRODUCT_NAME = IdleScreenSyntheticGateTests;
 				SDKROOT = macosx;
@@ -6151,6 +6265,10 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../../../../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.5.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.idlescreen.app.screensaver;
 				PRODUCT_MODULE_NAME = IdleScreenScreenSaver;
 				PRODUCT_NAME = IdleScreenScreenSaver;
@@ -6239,6 +6357,10 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.idlescreen.app.dev;
 				PRODUCT_MODULE_NAME = IdleScreenApp;
 				PRODUCT_NAME = IdleScreen;
@@ -6262,6 +6384,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.app-compile-gate-tests";
 				PRODUCT_NAME = IdleScreenAppCompileGateTests;
 				SDKROOT = macosx;
@@ -6314,6 +6440,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.performance-tests";
 				PRODUCT_NAME = IdleScreenPerformanceTests;
 				SDKROOT = macosx;
@@ -6410,6 +6540,10 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.idlescreen.ctl;
 				PRODUCT_MODULE_NAME = IdleScreenCtl;
 				PRODUCT_NAME = idlescreenctl;
@@ -6431,6 +6565,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.app-camera-tests";
 				PRODUCT_NAME = IdleScreenAppCameraTests;
 				SDKROOT = macosx;
@@ -6450,6 +6588,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.screensaver-tests";
 				PRODUCT_NAME = IdleScreenScreenSaverTests;
 				SDKROOT = macosx;
@@ -6650,6 +6792,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.camera-agent-tests";
 				PRODUCT_NAME = IdleScreenCameraAgentTests;
 				SDKROOT = macosx;
@@ -6672,6 +6818,10 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.camera-agent.dev";
 				PRODUCT_MODULE_NAME = IdleScreenCameraSyntheticAgent;
 				PRODUCT_NAME = IdleScreenCameraAgent;
@@ -6731,6 +6881,10 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.camera-agent";
 				PRODUCT_NAME = IdleScreenCameraAgent;
 				REGISTER_APP_GROUPS = YES;
@@ -6759,6 +6913,10 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../../../../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 0.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.idlescreen.app.screensaver;
 				PRODUCT_MODULE_NAME = IdleScreenScreenSaver;
 				PRODUCT_NAME = IdleScreenScreenSaver;
@@ -6783,6 +6941,10 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.camera-agent-tests";
 				PRODUCT_NAME = IdleScreenCameraAgentTests;
 				SDKROOT = macosx;
