@@ -11,7 +11,7 @@ struct CreativePatternTests {
     #expect(Set(patterns.map(\.displayName)).count == patterns.count)
     #expect(Set(patterns.map(\.symbolName)).count == patterns.count)
     #expect(patterns.allSatisfy { !$0.displayName.isEmpty && !$0.symbolName.isEmpty })
-    #expect(IdleScreenCreativePattern.aquarium.displayName == "Shrimp Tank")
+    #expect(IdleScreenCreativePattern.aquarium.displayName == "Aquarium")
     #expect(IdleScreenCreativePattern.plasma.id == "plasma")
   }
 

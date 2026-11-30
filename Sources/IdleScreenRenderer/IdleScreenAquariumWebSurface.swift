@@ -114,9 +114,18 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     public var rasterHeight: Int
   }
 
+  public struct TankLayout: Decodable, Equatable, Identifiable, Sendable {
+    public let id: String
+    public let name: String
+    public let summary: String
+  }
+
   public struct EditorSnapshot: Decodable, Equatable, Sendable {
     public let revision: Int
     public let stockRevision: Int
+    /// The built-in layout the tank is showing, or nil when its look matches none of them.
+    public let layout: String?
+    public let layouts: [TankLayout]
     public let settings: TankSettings
     public let objects: [PresetObject]
     public let placedObjects: [PresetObject]
@@ -128,7 +137,8 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     public func updatingStock(_ update: StockUpdate) -> Self {
       guard update.revision > stockRevision else { return self }
       return Self(
-        revision: revision, stockRevision: update.revision, settings: settings, objects: objects,
+        revision: revision, stockRevision: update.revision, layout: layout, layouts: layouts,
+        settings: settings, objects: objects,
         placedObjects: placedObjects, catalog: catalog, equipmentObjects: equipmentObjects,
         animals: update.animals, stockCatalog: stockCatalog)
     }
@@ -165,6 +175,8 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
 
   public private(set) var toolGeneration = 0
   public var onEditorPick: (@MainActor (EditorPick) -> Void)?
+  /// Called when the web content process dies after a successful load.
+  public var onProcessTerminated: (@MainActor () -> Void)?
   public var onStockChange: (@MainActor (StockUpdate) -> Void)?
   private var latestStockUpdate: StockUpdate?
 
@@ -209,6 +221,8 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
   private struct EditorResponse: Decodable {
     let revision: Int
     let stockRevision: Int?
+    let layout: String?
+    let layouts: [TankLayout]?
     let settings: TankSettings?
     let objects: [PresetObject]?
     let placedObjects: [PresetObject]?
@@ -378,6 +392,13 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     return try await editorQuery("window.idleScreenScene.restoreTankJSON(\(argument))")
   }
 
+  /// Rebuilds the tank in a built-in layout. Animals already in the tank stay.
+  public func loadLayout(id: String) async throws -> EditorSnapshot {
+    guard state == .paused else { throw SurfaceError.invalidState }
+    let argument = String(decoding: try JSONEncoder().encode(id), as: UTF8.self)
+    return try await editorQuery("window.idleScreenScene.loadLayout(\(argument))")
+  }
+
   public func beginEditing() async throws -> EditorSnapshot {
     try await editorQuery("window.idleScreenScene.beginEditing()")
   }
@@ -462,11 +483,13 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
       let catalog = response.catalog, let equipmentObjects = response.equipmentObjects,
       let animals = response.animals, let stockCatalog = response.stockCatalog,
       let settings = response.settings, let stockRevision = response.stockRevision,
+      let layouts = response.layouts,
       stockRevision >= 0,
       stockRevision <= 9_007_199_254_740_991
     else { throw EditorError.invalidResponse }
     let snapshot = EditorSnapshot(
-      revision: response.revision, stockRevision: stockRevision, settings: settings,
+      revision: response.revision, stockRevision: stockRevision, layout: response.layout,
+      layouts: layouts, settings: settings,
       objects: objects,
       placedObjects: placedObjects, catalog: catalog,
       equipmentObjects: equipmentObjects, animals: animals, stockCatalog: stockCatalog)
@@ -499,6 +522,22 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     guard state == .paused else { throw SurfaceError.invalidState }
     state = .running
     try await command("window.idleScreenScene.setAnimating(true)")
+  }
+
+  /// Throttles the scene's render loop to `fps` (clamped to 1...60). Simulation time keeps
+  /// following elapsed wall time, so animals move at the same speed at any cap.
+  public func setFrameRateCap(_ fps: Double) async throws {
+    guard fps.isFinite, fps >= 1 else { throw SurfaceError.invalidState }
+    guard state == .paused || state == .running else { throw SurfaceError.invalidState }
+    try await command("window.idleScreenScene.setFrameRateCap(\(min(60, fps)))")
+  }
+
+  /// Lowers the render height to `height` (648, 864 or 1080) when the loaded tank asks for
+  /// more. Never raises it, and does not change the saved tank.
+  public func setRasterCeiling(_ height: Int) async throws {
+    guard [648, 864, 1080].contains(height) else { throw SurfaceError.invalidState }
+    guard state == .paused || state == .running else { throw SurfaceError.invalidState }
+    try await command("window.idleScreenScene.setRasterCeiling(\(height))")
   }
 
   public func pause() async throws {
@@ -538,6 +577,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     view.configuration.userContentController.removeScriptMessageHandler(
       forName: "idleScreenStock")
     onStockChange = nil
+    onProcessTerminated = nil
     latestStockUpdate = nil
     view.removeFromSuperview()
     view.loadHTMLString("", baseURL: nil)
@@ -607,6 +647,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     guard state != .stopped else { return }
     state = .failed
     finishLoading(.failure(SurfaceError.invalidState))
+    onProcessTerminated?()
   }
 
   private func finishLoading(_ result: Result<Void, any Error>) {

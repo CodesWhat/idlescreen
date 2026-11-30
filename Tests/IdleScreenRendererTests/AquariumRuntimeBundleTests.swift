@@ -12,6 +12,43 @@ extension WebGLSurfaceSuites {
     .enabled("WebGL is unavailable on this runner") { await WebGLCapability.shouldRun() })
   @MainActor
   struct AquariumRuntimeBundleTests {
+    @Test func everyBuiltInLayoutLoadsRoundTripsAndKeepsItsAnimals() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      var snapshot = try await surface.beginEditing()
+      let ids = snapshot.layouts.map(\.id)
+      #expect(ids == ["driftwood-stone", "dutch-garden", "iwagumi", "moss-jungle"])
+      #expect(snapshot.layout == "driftwood-stone")
+      let stock = snapshot.animals.map(\.id)
+      for id in ids {
+        snapshot = try await surface.loadLayout(id: id)
+        #expect(snapshot.layout == id)
+        #expect(snapshot.animals.map(\.id) == stock)
+        let omitted =
+          try await surface.view.evaluateJavaScript(
+            "JSON.stringify(aquariumStudy.state.botanical.omitted)") as? String
+        #expect(omitted == "[]", "\(id) left plants out")
+        let checkpoint = try await surface.exportTank(id: "planted-tank", name: "Planted tank")
+        let restored = IdleScreenAquariumWebSurface()
+        defer { restored.releaseResources() }
+        try await restored.loadRetryingTransientWebGLFailure(
+          sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+        let reopened = try await restored.restoreTank(from: checkpoint)
+        #expect(reopened.layout == id)
+        let again = try await restored.exportTank(id: "planted-tank", name: "Planted tank")
+        let layout =
+          try #require(
+            JSONSerialization.jsonObject(with: again) as? [String: Any]
+          )["tank"] as? [String: Any]
+        let configuration = layout?["configuration"] as? [String: Any]
+        #expect(configuration?["layout"] as? String == id)
+      }
+      let unknown = try? await surface.loadLayout(id: "not-a-layout")
+      #expect(unknown == nil)
+    }
+
     @Test func premiumPlacementsKeepBodiesConnectionsAndGlassMountsTogether() async throws {
       let surface = IdleScreenAquariumWebSurface()
       defer { surface.releaseResources() }
@@ -139,6 +176,47 @@ extension WebGLSurfaceSuites {
       let checkpoint = try await surface.prepareSettings(
         settings, id: "auto-room", name: "Auto room")
       #expect(!checkpoint.isEmpty)
+      try await surface.shutdown()
+    }
+
+    @Test func saverPerformanceHooksCapFramesAndLowerTheRasterHeight() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      try await surface.setFrameRateCap(20)
+      try await surface.setRasterCeiling(648)
+      let raster =
+        try await surface.view.evaluateJavaScript("aquariumStudy.state.rasterHeight") as? Int
+      #expect(raster == 648)
+      await #expect(throws: IdleScreenAquariumWebSurface.SurfaceError.self) {
+        try await surface.setFrameRateCap(0)
+      }
+      await #expect(throws: IdleScreenAquariumWebSurface.SurfaceError.self) {
+        try await surface.setRasterCeiling(700)
+      }
+    }
+
+    @Test func aLowFrameRateCapStillSimulatesTheFullElapsedInterval() async throws {
+      let resource = try #require(IdleScreenAquariumRuntime.sceneURL)
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      surface.view.frame = NSRect(x: 0, y: 0, width: 640, height: 360)
+      surface.view.configuration.userContentController.addUserScript(
+        WKUserScript(
+          source: Self.frameClock(emulatingVisibleDocument: true), injectionTime: .atDocumentStart,
+          forMainFrameOnly: true))
+      try await surface.loadRetryingTransientWebGLFailure(sceneURL: resource)
+      let initial = try await snapshot(surface)
+      // 10 fps is 100 ms per simulated step, above the 80 ms substep bound. The test clock
+      // advances 50 ms a frame, so every second draw owes 100 ms.
+      try await surface.setFrameRateCap(10)
+      try await surface.resume()
+      let running = try await snapshot(surface, frames: 40)
+      let clockAdvance = running.scene.clock - initial.scene.clock
+      let simulated = running.scene.ecology.seconds - initial.scene.ecology.seconds
+      #expect(clockAdvance > 1.5)
+      #expect(abs(clockAdvance - simulated) <= 0.11)
       try await surface.shutdown()
     }
 

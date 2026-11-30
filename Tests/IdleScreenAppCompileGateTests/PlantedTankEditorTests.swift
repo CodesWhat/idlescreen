@@ -48,6 +48,55 @@ struct PlantedTankEditorTests {
     try await editor.surface.shutdown()
   }
 
+  @Test func layoutAndStockChangesSaveTheCheckpointTheSaverRestores() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
+    let editor = IdleScreenPlantedTankEditor(store: store)
+    try await editor.activateSkippingOnWebGLLoss()
+    #expect(editor.snapshot?.layout == "driftwood-stone")
+    let before = try #require(editor.snapshot).animals.count
+
+    func savedLayout() async throws -> String? {
+      let data = try #require(try await store.read().data)
+      let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+      let tank = try #require(root["tank"] as? [String: Any])
+      return (tank["configuration"] as? [String: Any])?["layout"] as? String
+    }
+
+    await editor.selectLayout(id: "dutch-garden")
+    #expect(editor.errorMessage == nil)
+    #expect(editor.snapshot?.layout == "dutch-garden")
+    #expect(editor.snapshot?.animals.count == before)
+    #expect(try await savedLayout() == "dutch-garden")
+
+    await editor.addAnimal(assetID: "fish/guppy-blue")
+    #expect(editor.errorMessage == nil)
+    #expect(editor.snapshot?.animals.count == before + 1)
+    let added = try #require(editor.selectedID)
+    #expect(try await savedLayout() == "dutch-garden")
+    #expect(
+      try await store.read().data.map { String(decoding: $0, as: UTF8.self).contains(added) }
+        == true)
+
+    await editor.removeAnimal(id: added)
+    #expect(editor.errorMessage == nil)
+    #expect(editor.snapshot?.animals.contains { $0.id == added } == false)
+    #expect(
+      try await store.read().data.map { String(decoding: $0, as: UTF8.self).contains(added) }
+        == false)
+
+    await editor.selectLayout(id: "iwagumi")
+    #expect(editor.snapshot?.layout == "iwagumi")
+    await editor.deactivate()
+    let reopened = IdleScreenPlantedTankEditor(store: store)
+    try await reopened.activateSkippingOnWebGLLoss()
+    #expect(reopened.snapshot?.layout == "iwagumi")
+    await reopened.deactivate()
+    try await editor.surface.shutdown()
+    try await reopened.surface.shutdown()
+  }
+
   @Test func invalidAndStaleSettingsKeepTheCurrentTankAndSavedCheckpoint() async throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }

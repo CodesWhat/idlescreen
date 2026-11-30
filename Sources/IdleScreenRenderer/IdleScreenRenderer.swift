@@ -18,7 +18,6 @@ public struct IdleScreenRendererConfiguration: Equatable, Sendable {
   public var viewport: IdleScreenRendererViewport
   public var sceneSeed: UInt64
   public var sceneBrightness: Double
-  public var aquariumSettings: IdleScreenAquariumRenderSettings?
   /// Scroller text. Nil scrolls the time of day as "HH:MM".
   public var demoScrollerPhrase: String?
   /// Holds the Scroller still and centred.
@@ -43,7 +42,6 @@ public struct IdleScreenRendererConfiguration: Equatable, Sendable {
     pixelMaterialsSettings: IdleScreenPixelMaterialsRendererSettings = .init(),
     agentSprites: [IdleScreenAgentSprite] = [],
     framing: IdleScreenRendererFraming = .none,
-    aquariumSettings: IdleScreenAquariumRenderSettings? = nil,
     demoScrollerPhrase: String? = nil,
     reduceMotion: Bool = false
   ) {
@@ -64,7 +62,6 @@ public struct IdleScreenRendererConfiguration: Equatable, Sendable {
       agentSprites.prefix(IdleScreenAgentSprite.maximumCount)
     )
     self.framing = framing
-    self.aquariumSettings = aquariumSettings
     self.demoScrollerPhrase = demoScrollerPhrase
     self.reduceMotion = reduceMotion
   }
@@ -845,9 +842,11 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
 
     autoreleasepool {
       let automaticElapsed = CACurrentMediaTime() - startedAt
-      let aquariumElapsed = IdleScreenAquariumFrameClock.resolve(
-        explicit: requestedElapsedTime, automatic: automaticElapsed,
-        settings: configuration.aquariumSettings, now: Date())
+      let aquariumElapsed =
+        configuration.reduceMotion
+        ? 0
+        : IdleScreenAquariumFrameClock.resolve(
+          explicit: requestedElapsedTime, automatic: automaticElapsed)
       let elapsed = Float(requestedElapsedTime ?? automaticElapsed)
       requestedElapsedTime = nil
       let framesPerSecond = preferredFramesPerSecond(
@@ -1301,7 +1300,7 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     let isAquarium = configuration.patternRawValue == "aquarium" && mode != .camera
     let aquariumFraming = IdleScreenAquariumFraming(
       logicalSize: logicalSize, viewport: configuration.viewport,
-      worldWidth: configuration.aquariumSettings?.worldWidth ?? 384)
+      worldWidth: IdleScreenAquarium.width)
     let isScroller = configuration.patternRawValue == "demoScroller" && mode != .camera
     let scrollerLayout = IdleScreenDemoScroller.sceneLayout(
       for: logicalSize, viewport: configuration.viewport,
@@ -1382,10 +1381,7 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     if configuration.patternRawValue == "aquarium", mode != .camera {
       proceduralDebugState = .init(usesComputePipeline: false, instanceCount: count)
       let pixels = IdleScreenAquariumFrameCache.shared.frame(
-        at: aquariumElapsed,
-        seed: configuration.aquariumSettings?.seed ?? configuration.sceneSeed,
-        settings: configuration.aquariumSettings
-      )
+        at: aquariumElapsed, seed: configuration.sceneSeed)
       if aquariumComputePipelineState != nil, !forcesCPUGlyphFill {
         proceduralDebugState = .init(usesComputePipeline: true, instanceCount: count)
         let byteCount = pixels.count * MemoryLayout<SIMD4<Float>>.stride
@@ -1405,7 +1401,7 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
           dimensions: GridDimensions(columns: columns, rows: rows), cameraInput: nil,
           pixelMaterialsInput: nil, usesProceduralCompute: false,
           aquariumInput: .init(
-            worldWidth: min(1152, max(384, configuration.aquariumSettings?.worldWidth ?? 384)),
+            worldWidth: IdleScreenAquarium.width,
             contentRect: aquariumFraming.contentRect))
       }
       for row in 0..<rows {
@@ -1413,7 +1409,7 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
           let coordinate = aquariumFraming.coordinate(
             u: (Double(column) + 0.5) / Double(columns),
             v: (Double(row) + 0.5) / Double(rows))
-          let worldWidth = min(1152, max(384, configuration.aquariumSettings?.worldWidth ?? 384))
+          let worldWidth = IdleScreenAquarium.width
           var color =
             coordinate.map { pixels[$0.y * worldWidth + $0.x] }
             ?? SIMD4<Float>(0.035, 0.12, 0.19, 1)
@@ -2107,7 +2103,6 @@ extension IdleScreenRendererConfiguration {
       pixelMaterialsSettings: pixelMaterialsSettings,
       agentSprites: agentSprites,
       framing: framing,
-      aquariumSettings: aquariumSettings,
       demoScrollerPhrase: demoScrollerPhrase,
       reduceMotion: reduceMotion
     )

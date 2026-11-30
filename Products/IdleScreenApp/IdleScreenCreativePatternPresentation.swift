@@ -26,7 +26,7 @@ extension IdleScreenCreativePattern {
     case .terrain: "Rolling contours"
     case .rainOnGlass: "Wet refraction"
     case .aurora: "Soft ribbons"
-    case .aquarium: "A quiet pixel aquarium"
+    case .aquarium: "A planted tank on a table"
     case .pixelMaterials: "Sand and water worlds"
     case .demoScroller: "16-colour text scroller"
     }

@@ -155,41 +155,6 @@ struct SaverThumbnailCaptureTests {
 
   /// Dev aid for choosing each pattern's `time`: renders every single-frame shot at a spread of
   /// timestamps, writes them under `sweep/` and scores each as mean luminance x edge density.
-  @MainActor
-  @Test("writes fixed aquarium navigation poses when capture is requested")
-  func writeAquariumNavigationFrames() throws {
-    guard let path = ProcessInfo.processInfo.environment["IDLESCREEN_AQUARIUM_CAPTURE_DIR"],
-      !path.isEmpty
-    else { return }
-    let directory = URL(fileURLWithPath: path, isDirectory: true)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-    var settings = IdleScreenAquariumRenderSettings()
-    settings.objects = [
-      .init(kind: "rock", x: 0.25, y: 0.9),
-      .init(kind: "hollowLog", x: 0.72, y: 0.9),
-      .init(kind: "fern", x: 0.5, y: 0.9),
-    ]
-    settings.inhabitants = [.init(identity: 4, species: "cherryShrimp")]
-    var configuration = IdleScreenRendererConfiguration.default
-    configuration.patternRawValue = "aquarium"
-    configuration.aquariumSettings = settings
-    for (name, time) in [("travel", 4.18), ("graze", 22.18), ("shelter", 62.18)] {
-      try render(
-        Shot(name: name, configuration: configuration, frames: 1, time: time),
-        to: directory.appendingPathComponent("\(name).png"))
-    }
-    settings.lastFeedingElapsed = 90_000
-    settings.equipment = ["feeder"]
-    configuration.aquariumSettings = settings
-    for age in [2, 12, 22, 30] {
-      try render(
-        Shot(
-          name: "feeding-\(age)", configuration: configuration, frames: 1,
-          time: 90_000 + Double(age)),
-        to: directory.appendingPathComponent("feeding-\(age).png"))
-    }
-  }
-
   @Test("writes native and enlarged new-species sprite sheets when capture is requested")
   func writeAquariumSpeciesSheet() throws {
     guard let path = ProcessInfo.processInfo.environment["IDLESCREEN_AQUARIUM_CAPTURE_DIR"],
