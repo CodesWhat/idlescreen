@@ -16,7 +16,7 @@ final class IdleScreenPlantedTankEditor {
     #else
       return IdleScreenPlantedTankEditor(
         store: IdleScreenPlantedTankStore(
-          fileURL: IdleScreenAquariumProduct.storeURL().deletingLastPathComponent()
+          fileURL: IdleScreenAquariumProduct.storeDirectory()
             .appendingPathComponent("planted-tank-v1.json")))
     #endif
   }
