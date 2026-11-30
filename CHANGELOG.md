@@ -11,6 +11,9 @@ All notable changes to idlescreen are documented here. The project follows
   built-in layouts and lets you add and remove animals. The flat pixel tank is
   only the System Settings preview, the quiet displays and the fallback when the
   3D tank can't start.
+- The iwagumi layout is stones only, with no driftwood.
+- The saver shows the 3D tank when the Camera scene has no camera frame and
+  falls back to the aquarium. Before, that fallback drew the pixel tank.
 - `release-attest.yml` runs harden-runner in block mode with an egress allowlist
   for GitHub and Sigstore, instead of audit mode.
 - The release builder uses the App Store Connect API key by default when it's
