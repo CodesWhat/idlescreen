@@ -257,25 +257,32 @@ manifest records no unsigned per-binary digests, so binaries are not compared.
 The comparison logic is covered by `scripts/test-release-reproducibility-fixtures.sh`,
 which runs without a build.
 
-### Notarization credential fallback
+### Notarization credentials
 
-The builder tries `--keychain-profile $IDLESCREEN_NOTARY_KEYCHAIN_PROFILE`
-first. If `notarytool` reports that the profile is missing (the
-`idlescreen-notary-2026` profile has vanished from the login Keychain before),
-it retries with the App Store Connect API key from these variables:
+When all three of these variables are set, the builder notarizes with the App
+Store Connect API key and never touches the Keychain profile:
 
 - `IDLESCREEN_ASC_KEY_PATH`: absolute path to the `AuthKey_<id>.p8` file;
 - `IDLESCREEN_ASC_KEY_ID`: the 10-character key ID; and
 - `IDLESCREEN_ASC_ISSUER_ID`: the issuer UUID.
 
-All three must be set, and `IDLESCREEN_NOTARY_KEYCHAIN_PROFILE` must still
-name a profile (it can be one whose Keychain item is absent). The builder copies
-the key into its private scratch directory once and uses that copy for every
-later `notarytool` call in the run. Any other profile failure (network, revoked credentials) stops the
-run without falling back, and if neither credential works the run exits with a
-`BLOCKED` message. Secret values are never printed.
-`scripts/test-notary-credential-fallback.sh` covers the three cases with a stub
-`notarytool`.
+If any of the three is unset, the builder uses
+`--keychain-profile $IDLESCREEN_NOTARY_KEYCHAIN_PROFILE` instead.
+
+The key is the default because the `idlescreen-notary-2026` profile lives in
+the data-protection keychain, and an agent shell can't read that while the
+screen is locked. During the unattended 0.5.0 build it read as missing, then
+resolved fine later with nothing restored. The API key is a plain file, so it
+doesn't depend on the session.
+
+The builder copies the key into its private scratch directory once and uses
+that copy for every later `notarytool` call in the run. If the key is set but
+unreadable, malformed, or rejected by `notarytool`, the run stops with a
+`BLOCKED` message and doesn't fall back to the profile, so a revoked key is
+loud. With no key configured, a missing profile is also `BLOCKED`, and any other
+profile failure (network, revoked credentials) stops the run too. Secret values
+are never printed. `scripts/test-notary-credential-fallback.sh` covers these
+cases with a stub `notarytool`.
 
 Replay a completed candidate with:
 
