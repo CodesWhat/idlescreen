@@ -55,6 +55,11 @@ final class IdleScreenSaverAquarium3DHost {
     let surface = IdleScreenAquariumWebSurface()
     self.surface = surface
     let web = surface.view
+    // The saver's remote window reports itself occluded, which WebKit treats as a
+    // hidden page that never paints. Turn off its occlusion check for this view.
+    if web.responds(to: NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")) {
+      web.setValue(false, forKey: "windowOcclusionDetectionEnabled")
+    }
     web.frame = host.bounds
     web.autoresizingMask = [.width, .height]
     web.alphaValue = 0
