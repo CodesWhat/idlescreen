@@ -268,6 +268,9 @@ Store Connect API key and never touches the Keychain profile:
 
 If any of the three is unset, the builder uses
 `--keychain-profile $IDLESCREEN_NOTARY_KEYCHAIN_PROFILE` instead.
+`IDLESCREEN_NOTARY_KEYCHAIN_PROFILE` must name a valid profile either way,
+because the builder checks it before choosing a credential. On the API-key path
+the stored profile doesn't have to exist.
 
 The key is the default because the `idlescreen-notary-2026` profile lives in
 the data-protection keychain, and an agent shell can't read that while the
