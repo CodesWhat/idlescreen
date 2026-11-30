@@ -521,8 +521,8 @@ final class IdleScreenSaverView: ScreenSaverView {
 
   /// The 3D planted tank is the aquarium in the full-screen saver. The preview thumbnail
   /// keeps the pixel tank (a WebGL view per thumbnail redraw is not worth the process churn),
-  /// quiet displays stay blank or subdued, and a panorama spans displays, which one web scene
-  /// per display cannot do. Returns true while the web scene owns the view.
+  /// quiet displays stay blank or subdued, and each panorama display shows its own tank.
+  /// Returns true while the web scene owns the view.
   private func reconcileAquarium3D() -> Bool {
     let wants = !isPreviewMode && configuration.creative.pattern == .aquarium && showsAquarium3D
     guard wants else {
@@ -899,8 +899,9 @@ final class IdleScreenSaverView: ScreenSaverView {
 
   private var showsAquarium3D: Bool {
     switch displayAssignment?.role {
-    case nil, .independent?, .focus?: true
-    case .panorama?, .quiet?: false
+    // A panorama gets one tank per display; the web scene can't span displays.
+    case nil, .independent?, .focus?, .panorama?: true
+    case .quiet?: false
     }
   }
 

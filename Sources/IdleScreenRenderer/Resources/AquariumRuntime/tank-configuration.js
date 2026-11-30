@@ -55,16 +55,16 @@
     wood: 'pixel', plants: 'classic', cleaners: 'contact', ...overrides });
   const layouts = freeze([
     { id: 'driftwood-stone', name: 'Driftwood and Stone', setup: 'basic',
-      summary: 'Dark gravel, a slate stack, driftwood and a few anubias. Chili rasbora and red cherry shrimp.',
+      summary: 'Dark gravel, a slate stack, driftwood and a few anubias.',
       assets: layoutAssets({}) },
     { id: 'dutch-garden', name: 'Dutch Garden', setup: 'lush',
-      summary: 'Dense stem plants and tall grass over river gravel with a premium filter. Blue guppies and amano shrimp.',
+      summary: 'Dense stem plants and tall grass over river gravel, with a CO2 rig and canister filter.',
       assets: layoutAssets({ gravel: 'river', rock: 'river', wood: 'smooth', plants: 'varied', fish: 'guppy-blue', shrimp: 'amano' }) },
     { id: 'iwagumi', name: 'Iwagumi', setup: 'basic',
-      summary: 'Sparse river stones on mixed gravel with a low carpet of staurogyne. White medaka and snowball shrimp.',
+      summary: 'River stones and a little wood on mixed gravel, with a low carpet of staurogyne.',
       assets: layoutAssets({ gravel: 'mixed-river', rock: 'river', wood: 'smooth', plants: 'staurogyne', fish: 'medaka-white', shrimp: 'snowball' }) },
     { id: 'moss-jungle', name: 'Moss Jungle', setup: 'waterfall',
-      summary: 'Manzanita and a mossy rock thick with ferns, mosses and floaters. Red cap medaka and green jade shrimp.',
+      summary: 'Manzanita and a mossy rock thick with ferns, mosses and floaters.',
       assets: layoutAssets({ gravel: 'river', rock: 'moss', wood: 'manzanita', plants: 'botanical', fish: 'medaka-redcap', shrimp: 'green-jade' }) }
   ]);
   const layoutIds = layouts.map(layout => layout.id);
