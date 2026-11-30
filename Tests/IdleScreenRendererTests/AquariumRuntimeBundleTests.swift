@@ -142,6 +142,24 @@ extension WebGLSurfaceSuites {
       try await surface.shutdown()
     }
 
+    @Test func saverPerformanceHooksCapFramesAndLowerTheRasterHeight() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      try await surface.setFrameRateCap(20)
+      try await surface.setRasterCeiling(648)
+      let raster =
+        try await surface.view.evaluateJavaScript("aquariumStudy.state.rasterHeight") as? Int
+      #expect(raster == 648)
+      await #expect(throws: IdleScreenAquariumWebSurface.SurfaceError.self) {
+        try await surface.setFrameRateCap(0)
+      }
+      await #expect(throws: IdleScreenAquariumWebSurface.SurfaceError.self) {
+        try await surface.setRasterCeiling(700)
+      }
+    }
+
     @Test func presentationSettingsPreserveTheCurrentEcosystemCheckpoint() async throws {
       let surface = IdleScreenAquariumWebSurface()
       defer { surface.releaseResources() }

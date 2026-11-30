@@ -97,6 +97,14 @@
       window.aquariumStudy = undefined;
       window.idleScreenScene = undefined;
     },
+    setFrameRateCap(fps) {
+      if (typeof fps !== "number" || !Number.isFinite(fps) || fps < 1) throw new TypeError("Frame rate cap must be a positive number");
+      scene.setFrameRateCap(fps);
+    },
+    setRasterCeiling(height) {
+      if (![648, 864, 1080].includes(height)) throw new TypeError("Unsupported raster height");
+      scene.setRasterCeiling(height);
+    },
     setAnimating(active) {
       if (typeof active !== "boolean") throw new TypeError("Animation state must be a boolean");
       scene.setMotion(active);

@@ -165,6 +165,8 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
 
   public private(set) var toolGeneration = 0
   public var onEditorPick: (@MainActor (EditorPick) -> Void)?
+  /// Called when the web content process dies after a successful load.
+  public var onProcessTerminated: (@MainActor () -> Void)?
   public var onStockChange: (@MainActor (StockUpdate) -> Void)?
   private var latestStockUpdate: StockUpdate?
 
@@ -501,6 +503,22 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     try await command("window.idleScreenScene.setAnimating(true)")
   }
 
+  /// Throttles the scene's render loop to `fps` (clamped to 1...60). Simulation time keeps
+  /// following elapsed wall time, so animals move at the same speed at any cap.
+  public func setFrameRateCap(_ fps: Double) async throws {
+    guard fps.isFinite, fps >= 1 else { throw SurfaceError.invalidState }
+    guard state == .paused || state == .running else { throw SurfaceError.invalidState }
+    try await command("window.idleScreenScene.setFrameRateCap(\(min(60, fps)))")
+  }
+
+  /// Lowers the render height to `height` (648, 864 or 1080) when the loaded tank asks for
+  /// more. Never raises it, and does not change the saved tank.
+  public func setRasterCeiling(_ height: Int) async throws {
+    guard [648, 864, 1080].contains(height) else { throw SurfaceError.invalidState }
+    guard state == .paused || state == .running else { throw SurfaceError.invalidState }
+    try await command("window.idleScreenScene.setRasterCeiling(\(height))")
+  }
+
   public func pause() async throws {
     if state == .paused { return }
     guard state == .running else { throw SurfaceError.invalidState }
@@ -538,6 +556,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     view.configuration.userContentController.removeScriptMessageHandler(
       forName: "idleScreenStock")
     onStockChange = nil
+    onProcessTerminated = nil
     latestStockUpdate = nil
     view.removeFromSuperview()
     view.loadHTMLString("", baseURL: nil)
@@ -607,6 +626,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     guard state != .stopped else { return }
     state = .failed
     finishLoading(.failure(SurfaceError.invalidState))
+    onProcessTerminated?()
   }
 
   private func finishLoading(_ result: Result<Void, any Error>) {
