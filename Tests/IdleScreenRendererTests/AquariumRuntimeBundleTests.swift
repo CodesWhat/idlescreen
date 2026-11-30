@@ -49,6 +49,27 @@ extension WebGLSurfaceSuites {
       #expect(unknown == nil)
     }
 
+    @Test func iwagumiIsStoneOnlyAndNoneIsAcceptedWood() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      _ = try await surface.beginEditing()
+      _ = try await surface.loadLayout(id: "iwagumi")
+      let wood =
+        try await surface.view.evaluateJavaScript("aquariumStudy.state.assets.wood") as? String
+      #expect(wood == "none")
+      let objects =
+        try await surface.view.evaluateJavaScript(
+          "JSON.stringify(aquariumStudy.state.presetObjects.map(o => o.id))") as? String
+      #expect(objects?.contains("base-wood") == false)
+      #expect(objects?.contains("base-rock") == true)
+      let accepted =
+        try await surface.view.evaluateJavaScript(
+          "AquariumTankConfiguration.choices.assets.wood.join(',')") as? String
+      #expect(accepted == "none,pixel,smooth,manzanita")
+    }
+
     @Test func premiumPlacementsKeepBodiesConnectionsAndGlassMountsTogether() async throws {
       let surface = IdleScreenAquariumWebSurface()
       defer { surface.releaseResources() }

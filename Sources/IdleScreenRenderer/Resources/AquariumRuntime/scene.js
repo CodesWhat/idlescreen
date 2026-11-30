@@ -919,7 +919,7 @@ function build(){
  const wx=-visibleWidth*.29;
  if(assets.wood==='manzanita'){
   manzanitaArt=AquariumManzanitaArt.create(THREE,{seed:731,growth:1});manzanitaArt.group.position.set(wx,.12,.35);world.add(manzanitaArt.group);geometries.push(...manzanitaArt.geometries);maps.push(...manzanitaArt.maps);for(const m of manzanitaArt.materials)rememberMaterial(m);
- }else{
+ }else if(assets.wood!=='none'){
  contact(wx,-.3,2.4,1.2,.23);
  // A twisted root crown with broad buttresses, folded limbs and fine weathered tips.
  // Each fourth coordinate is a radius multiplier; the fifth flattens a root ribbon.
@@ -952,6 +952,8 @@ function build(){
  const rx=visibleWidth*.25;
  if(assets.decor==='none'){if(assets.rock==='slate')rockStack(rx,-.3,1.35);
  else if(assets.rock==='river'){contact(rx,-.3,2.1,1.4,.25);const boulder=mesh(new THREE.DodecahedronGeometry(1,0),material(0x81908a),rx,1.05,-.3);boulder.userData.solid=true;boulder.scale.set(1.95,1.12,1.3);boulder.rotation.set(.1,.28,-.13);const foot=mesh(new THREE.DodecahedronGeometry(1,0),material(0x637772),rx-1.3,.43,.55);foot.userData.solid=true;foot.scale.set(.8,.36,.65);}}
+ // Stone-only layouts balance the main boulder with a smaller outcrop where the wood would stand.
+ if(assets.wood==='none'&&assets.decor==='none'&&assets.rock==='river'){contact(wx,-.2,1.9,1.2,.22);const second=mesh(new THREE.DodecahedronGeometry(1,0),material(0x73857f),wx,.78,-.2);second.userData.solid=true;second.scale.set(1.45,.84,1.05);second.rotation.set(-.08,-.35,.11);const third=mesh(new THREE.DodecahedronGeometry(1,0),material(0x5f726d),wx+1.25,.34,.5);third.userData.solid=true;third.scale.set(.7,.3,.55);third.rotation.set(.05,.6,.08);}
 
  if(assets.decor==='none'&&assets.rock!=='moss')mossPatch(rx-.2,assets.rock==='slate'?2.09:2.06,-.45,1.1);
  const baseRockNodes=world.children.slice(rockStart);
@@ -1466,7 +1468,7 @@ function applyLighting(){
 function setRoomFinish(next){if(!['neutral','charcoal','concrete'].includes(next)||next===roomFinish)return;roomFinish=next;roomArt?.setFinish(next);render();}
 function setLightSpread(next){if(!['focused','natural','broad'].includes(next)||next===lightSpread)return;lightSpread=next;configureTankLights();applyLighting();render();}
 function setLightOutput(next){if(!Number.isFinite(next)||next<.25||next>1.5||next===lightOutput)return;lightOutput=next;applyLighting();render();}
-function setAsset(kind,value){const choices={gravel:['basalt','river','mixed-river'],rock:['slate','river','moss'],shrimp:['red','red-rili','red-white','skittles','amano','blue-dream','green-jade','yellow-goldenback','crystal-black','orange-rili',...AquariumPatternShrimpV2.variants],fish:['chili','medaka-white','medaka-redcap','guppy-blue','guppy-pink',...Object.keys(AquariumFancyFishV2.descriptors)],decor:['none','skull-castle','tetrapods'],wood:['pixel','smooth','manzanita'],cleaners:['classic','contact'],plants:['classic','varied','botanical',...AquariumBotanicalLayout.species]};if(!choices[kind]?.includes(value)||assets[kind]===value)return;assets[kind]=value;build();}
+function setAsset(kind,value){const choices={gravel:['basalt','river','mixed-river'],rock:['slate','river','moss'],shrimp:['red','red-rili','red-white','skittles','amano','blue-dream','green-jade','yellow-goldenback','crystal-black','orange-rili',...AquariumPatternShrimpV2.variants],fish:['chili','medaka-white','medaka-redcap','guppy-blue','guppy-pink',...Object.keys(AquariumFancyFishV2.descriptors)],decor:['none','skull-castle','tetrapods'],wood:['none','pixel','smooth','manzanita'],cleaners:['classic','contact'],plants:['classic','varied','botanical',...AquariumBotanicalLayout.species]};if(!choices[kind]?.includes(value)||assets[kind]===value)return;assets[kind]=value;build();}
 function setLight(next){if(!['daylight','warm','moonlight','off'].includes(next))return;preset=next;applyLighting();render();}
 function setRoomLight(level){if(!Number.isFinite(level))return;roomLevel=THREE.MathUtils.clamp(level,0,1);applyLighting();render();}
 function setTankLightCount(count){if(![1,3,5].includes(count)||count===tankLightCount)return;tankLightCount=count;configureTankLights();applyLighting();render();}
