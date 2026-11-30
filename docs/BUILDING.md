@@ -132,6 +132,19 @@ the skip path. The two many-surface stress tests
 they skip when `GITHUB_ACTIONS=true` unless `IDLESCREEN_RUN_WEBGL_STRESS=1` or
 `IDLESCREEN_REQUIRE_WEBGL=1` is set.
 
+A hosted runner can also lose WebGL partway through a test process: after a number
+of good surfaces a load is refused, the single retry is refused too, and every later
+WebGL test would fail the same way. When that happens on hosted CI
+(`GITHUB_ACTIONS=true`) with `IDLESCREEN_REQUIRE_WEBGL` unset, the test that hit
+the second refusal is cancelled (Swift Testing reports it as skipped), the log
+gets one `IdleScreen test: WebGL lost for this process on hosted CI; skipping
+remaining WebGL tests` line, and each later WebGL test is skipped the moment it
+tries to load. Locally, or with `IDLESCREEN_REQUIRE_WEBGL=1`, the refusal fails the
+test as before. The logic lives in `Tests/IdleScreenRendererTests/WebGLProcessLoss.swift`,
+which the app compile-gate bundle also compiles for `PlantedTankEditorTests`. That
+bundle makes one attempt rather than a retry, so one refusal there counts as the
+loss.
+
 `xcodebuild test` doesn't pass its own environment to the test process, only
 variables named `TEST_RUNNER_<name>`, which arrive as `<name>`.
 `scripts/test-modern-schemes.sh` forwards those four variables that way. When you

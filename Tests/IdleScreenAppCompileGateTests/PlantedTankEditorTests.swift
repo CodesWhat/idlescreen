@@ -12,7 +12,7 @@ struct PlantedTankEditorTests {
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
     let editor = IdleScreenPlantedTankEditor(store: store)
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.addAnimal(assetID: "shrimp/blue-dream")
     await editor.deactivate()
     _ = try await editor.surface.view.evaluateJavaScript(
@@ -40,7 +40,7 @@ struct PlantedTankEditorTests {
     #expect(editor.surface.state == .paused && editor.canUndoAnimals)
     #expect(try await editor.surface.view.evaluateJavaScript(stateQuery) as? String == before)
     let reopened = IdleScreenPlantedTankEditor(store: store)
-    await reopened.activate()
+    try await reopened.activateSkippingOnWebGLLoss()
     #expect(reopened.errorMessage == nil && reopened.snapshot?.settings == settings)
     try await reopened.surface.shutdown()
     await editor.undoAnimals()
@@ -53,7 +53,7 @@ struct PlantedTankEditorTests {
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
     let editor = IdleScreenPlantedTankEditor(store: store)
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.deactivate()
     let previous = editor.surface
     let saved = try await store.read()
@@ -74,7 +74,7 @@ struct PlantedTankEditorTests {
 
   @Test func aReplacedTankCannotOverwriteTheCurrentAnimalInspector() async throws {
     let editor = IdleScreenPlantedTankEditor()
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     let previous = editor.surface
     let callback = try #require(previous.onStockChange)
     let json = try #require(
@@ -93,7 +93,7 @@ struct PlantedTankEditorTests {
 
   @Test func animalDeathsUpdateTheInspectorWithoutAnEditingCommand() async throws {
     let editor = IdleScreenPlantedTankEditor()
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.deactivate()
     let original = try #require(editor.snapshot)
     let living = original.animals.filter(\.alive).count
@@ -114,7 +114,8 @@ struct PlantedTankEditorTests {
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
     let generator = IdleScreenAquariumWebSurface()
-    try await generator.load(sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+    try await generator.loadSkippingOnWebGLLoss(
+      sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
     let savedJSON = try #require(
       try await generator.view.evaluateJavaScript(
         """
@@ -144,7 +145,7 @@ struct PlantedTankEditorTests {
             window.advanceStockFrame=()=>{time+=50;const current=[...callbacks.values()];callbacks.clear();current.forEach(callback=>callback(time));};
           })();
           """, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.deactivate()
     let count = try #require(editor.snapshot).animals.count
     try await editor.surface.resume()
@@ -161,7 +162,7 @@ struct PlantedTankEditorTests {
 
   @Test func animalUndoAndRedoKeepIdentityAndIndependentLayoutHistory() async throws {
     let editor = IdleScreenPlantedTankEditor()
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.add(assetID: "rotala", positionCm: .init(x: -22, y: 5, z: 12))
     let plant = try #require(editor.snapshot?.placedObjects.first)
     let originalIDs = try #require(editor.snapshot).animals.map(\.id)
@@ -190,7 +191,7 @@ struct PlantedTankEditorTests {
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
     let editor = IdleScreenPlantedTankEditor(store: store)
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.addAnimal(assetID: "fish/chili")
     let current = editor.surface
     let ids = try #require(editor.snapshot).animals.map(\.id)
@@ -211,7 +212,7 @@ struct PlantedTankEditorTests {
 
   @Test func animalRedoStaysPausedAfterHidingDuringUndo() async throws {
     let editor = IdleScreenPlantedTankEditor()
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.addAnimal(assetID: "fish/chili")
     let ids = try #require(editor.snapshot).animals.map(\.id)
     let old = editor.surface
@@ -234,7 +235,7 @@ struct PlantedTankEditorTests {
 
   @Test func animalUndoDoesNotResurrectADeadAddition() async throws {
     let editor = IdleScreenPlantedTankEditor()
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.addAnimal(assetID: "fish/chili")
     let count = try #require(editor.snapshot).animals.filter { $0.kind == "fish" }.count
     await editor.deactivate()
@@ -252,7 +253,7 @@ struct PlantedTankEditorTests {
 
   @Test func animalUndoRetainsTheCurrentPopulationWhenCapacityChanged() async throws {
     let editor = IdleScreenPlantedTankEditor()
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     let animal = try #require(editor.snapshot?.animals.first { $0.alive })
     await editor.removeAnimal(id: animal.id)
     await editor.deactivate()
@@ -281,7 +282,7 @@ struct PlantedTankEditorTests {
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
     let editor = IdleScreenPlantedTankEditor(store: store)
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     let original = editor.surface
     let animal = try #require(editor.snapshot?.animals.first { $0.alive })
     let retained = try #require(editor.snapshot).animals.map(\.id).filter { $0 != animal.id }
@@ -292,7 +293,7 @@ struct PlantedTankEditorTests {
     #expect(editor.snapshot?.animals.map(\.id) == retained)
     await editor.deactivate()
     let reopened = IdleScreenPlantedTankEditor(store: store)
-    await reopened.activate()
+    try await reopened.activateSkippingOnWebGLLoss()
     #expect(reopened.errorMessage == nil)
     #expect(reopened.snapshot?.animals.map(\.id) == retained)
     await reopened.deactivate()
@@ -306,7 +307,7 @@ struct PlantedTankEditorTests {
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
     let editor = IdleScreenPlantedTankEditor(store: store)
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.save()
     let original = editor.surface
     let animal = try #require(editor.snapshot?.animals.first { $0.alive })
@@ -330,7 +331,7 @@ struct PlantedTankEditorTests {
   @Test(arguments: [false, true])
   func stockReplacementRemainsPausedWhenTheWorkspaceHides(adding: Bool) async throws {
     let editor = IdleScreenPlantedTankEditor()
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     let original = editor.surface
     let animal = try #require(editor.snapshot?.animals.first { $0.alive })
     let count = try #require(editor.snapshot).animals.count
@@ -362,7 +363,7 @@ struct PlantedTankEditorTests {
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
     let editor = IdleScreenPlantedTankEditor(store: store)
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     let original = editor.surface
     let retainedIDs = try #require(editor.snapshot).animals.map(\.id)
     await editor.addAnimal(assetID: "shrimp/blue-dream")
@@ -377,7 +378,7 @@ struct PlantedTankEditorTests {
     #expect(editor.animalLabel(cleaner) == "Otocinclus")
     await editor.deactivate()
     let reopened = IdleScreenPlantedTankEditor(store: store)
-    await reopened.activate()
+    try await reopened.activateSkippingOnWebGLLoss()
     #expect(reopened.errorMessage == nil)
     #expect(reopened.snapshot?.animals.map(\.id).contains(added.id) == true)
     #expect(
@@ -392,7 +393,7 @@ struct PlantedTankEditorTests {
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
     let editor = IdleScreenPlantedTankEditor(store: store)
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.add(assetID: "rotala", positionCm: .init(x: -22, y: 5, z: 12))
     #expect(editor.errorMessage == nil)
     let plant = try #require(editor.snapshot?.placedObjects.first)
@@ -420,7 +421,7 @@ struct PlantedTankEditorTests {
     #expect(editor.snapshot?.placedObjects == [plant])
     await editor.deactivate()
     let reopened = IdleScreenPlantedTankEditor(store: store)
-    await reopened.activate()
+    try await reopened.activateSkippingOnWebGLLoss()
     #expect(reopened.errorMessage == nil)
     #expect(reopened.snapshot?.placedObjects == [plant])
     #expect(!reopened.canUndo)
@@ -431,7 +432,7 @@ struct PlantedTankEditorTests {
 
   @Test func pointerPlacementAndMovementUseCollisionChecksAndCurrentSurface() async throws {
     let editor = IdleScreenPlantedTankEditor()
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.beginPlacing(assetID: "rotala")
     #expect(editor.pointerTool == .place)
     let initial = try #require(editor.snapshot)
@@ -476,7 +477,7 @@ struct PlantedTankEditorTests {
   @Test func aCanvasClickReachesTheNativeEditorAndCreatesAPlant() async throws {
     let editor = IdleScreenPlantedTankEditor()
     editor.surface.view.frame = NSRect(x: 0, y: 0, width: 640, height: 360)
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.beginPlacing(assetID: "rotala")
     let script = """
       (() => {
@@ -513,13 +514,13 @@ struct PlantedTankEditorTests {
 
   @Test func hiddenEditorsIgnoreQueuedPointerHits() async throws {
     let editor = IdleScreenPlantedTankEditor()
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.beginPlacing(assetID: "rotala")
     let initial = try #require(editor.snapshot)
     let oldGeneration = editor.surface.toolGeneration
     await editor.deactivate()
     #expect(editor.pointerTool == .select)
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.handlePick(
       .init(
         revision: initial.revision, tool: .place, id: nil,
@@ -532,7 +533,7 @@ struct PlantedTankEditorTests {
 
   @Test func queuedPicksCannotCrossToolActivations() async throws {
     let editor = IdleScreenPlantedTankEditor()
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await editor.beginPlacing(assetID: "rotala")
     let oldGeneration = editor.surface.toolGeneration
     let initial = try #require(editor.snapshot)
@@ -550,7 +551,7 @@ struct PlantedTankEditorTests {
 
   @Test func presetSelectionAndPointerMovesUseExistingUndoHistory() async throws {
     let editor = IdleScreenPlantedTankEditor()
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     let initial = try #require(editor.snapshot)
     let rock = try #require(initial.objects.first { $0.id == "base-rock" })
     await editor.handlePick(
@@ -585,7 +586,7 @@ struct PlantedTankEditorTests {
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
     let editor = IdleScreenPlantedTankEditor(store: store)
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     let original = try #require(
       editor.snapshot?.equipmentObjects.first { $0.id == "equipment/filter" })
     var moved = original
@@ -605,7 +606,7 @@ struct PlantedTankEditorTests {
     #expect(editor.snapshot?.equipmentObjects.first { $0.id == original.id }?.positionCm.x == 18)
     await editor.deactivate()
     let reopened = IdleScreenPlantedTankEditor(store: store)
-    await reopened.activate()
+    try await reopened.activateSkippingOnWebGLLoss()
     #expect(reopened.errorMessage == nil)
     #expect(reopened.snapshot?.equipmentObjects.first { $0.id == original.id }?.positionCm.x == 18)
     #expect(!reopened.canUndo)
@@ -616,7 +617,7 @@ struct PlantedTankEditorTests {
 
   @Test func undoAndRedoUseCurrentRevisionsAndRejectedEditsLeaveHistoryIntact() async throws {
     let editor = IdleScreenPlantedTankEditor()
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     #expect(editor.errorMessage == nil)
     let initial = try #require(editor.snapshot)
     let rock = try #require(initial.objects.first { $0.id == "base-rock" })
@@ -654,7 +655,7 @@ struct PlantedTankEditorTests {
     await editor.deactivate()
     #expect(editor.surface.state == .paused)
     let retained = editor.snapshot
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     #expect(editor.snapshot == retained)
     await editor.deactivate()
     try await editor.surface.shutdown()
@@ -676,7 +677,7 @@ struct PlantedTankEditorTests {
     while editor.surface.state == .unloaded { await Task.yield() }
     loading.cancel()
     await editor.deactivate()
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     await loading.value
     #expect(editor.surface.state == .running)
     await editor.deactivate()
@@ -688,7 +689,7 @@ struct PlantedTankEditorTests {
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
     let first = IdleScreenPlantedTankEditor(store: store)
-    await first.activate()
+    try await first.activateSkippingOnWebGLLoss()
     var rock = try #require(first.snapshot?.objects.first { $0.id == "base-rock" })
     rock.positionCm.z += 3
     await first.update(rock)
@@ -697,7 +698,7 @@ struct PlantedTankEditorTests {
     #expect(first.errorMessage == nil)
     await first.deactivate()
     let second = IdleScreenPlantedTankEditor(store: store)
-    await second.activate()
+    try await second.activateSkippingOnWebGLLoss()
     #expect(second.errorMessage == nil)
     let reopened = try #require(second.snapshot?.objects.first { $0.id == rock.id })
     #expect(abs(reopened.positionCm.z - rock.positionCm.z) < 1e-9)
@@ -712,7 +713,7 @@ struct PlantedTankEditorTests {
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
     let first = IdleScreenPlantedTankEditor(store: store)
-    await first.activate()
+    try await first.activateSkippingOnWebGLLoss()
     let originalFilter = try #require(
       first.snapshot?.equipmentObjects.first { $0.id == "equipment/filter" })
     let keptPlant = try #require(first.snapshot?.objects.first { $0.id == "base-plant-0" })
@@ -734,7 +735,7 @@ struct PlantedTankEditorTests {
     #expect(first.savedAt != nil)
     await first.deactivate()
     let second = IdleScreenPlantedTankEditor(store: store)
-    await second.activate()
+    try await second.activateSkippingOnWebGLLoss()
     #expect(second.errorMessage == nil)
     let reopenedFilter = try #require(
       second.snapshot?.equipmentObjects.first { $0.id == filter.id })
@@ -757,7 +758,7 @@ struct PlantedTankEditorTests {
     let corrupt = Data("{".utf8)
     try corrupt.write(to: url)
     let editor = IdleScreenPlantedTankEditor(store: IdleScreenPlantedTankStore(fileURL: url))
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     #expect(editor.errorMessage != nil)
     #expect(editor.snapshot == nil)
     #expect(!editor.canSave)
@@ -771,7 +772,7 @@ struct PlantedTankEditorTests {
   @Test func theCompileGateWorkspaceCannotWriteTheUsersDevelopmentTank() async throws {
     let editor = IdleScreenPlantedTankEditor.makeWorkspaceEditor()
     #expect(editor !== IdleScreenPlantedTankEditor.shared)
-    await editor.activate()
+    try await editor.activateSkippingOnWebGLLoss()
     #expect(editor.snapshot != nil)
     #expect(!editor.canSave)
     await editor.deactivate()
@@ -785,10 +786,10 @@ struct PlantedTankEditorTests {
     let url = directory.appendingPathComponent("tank.json")
     let store = IdleScreenPlantedTankStore(fileURL: url)
     let first = IdleScreenPlantedTankEditor(store: store)
-    await first.activate()
+    try await first.activateSkippingOnWebGLLoss()
     await first.save()
     let second = IdleScreenPlantedTankEditor(store: store)
-    await second.activate()
+    try await second.activateSkippingOnWebGLLoss()
     var rock = try #require(second.snapshot?.objects.first { $0.id == "base-rock" })
     rock.positionCm.z += 3
     await second.update(rock)
@@ -799,7 +800,7 @@ struct PlantedTankEditorTests {
     let reopening = Task { await first.reloadCheckpoint() }
     while !first.isBusy { await Task.yield() }
     await first.deactivate()
-    await first.activate()
+    try await first.activateSkippingOnWebGLLoss()
     #expect(oldSurface.state != .running)
     await reopening.value
     #expect(first.errorMessage == nil)

@@ -1,4 +1,5 @@
 import Foundation
+import Testing
 import WebKit
 
 @testable import IdleScreenRenderer
@@ -10,12 +11,32 @@ extension IdleScreenAquariumWebSurface {
   /// `onAttempt` runs before each load so a test can count attempts even when the load throws.
   /// Every refusal logs the browser's own `webglcontextcreationerror` reason, so a hosted-runner
   /// failure names the cause instead of only the scene's generic "could not start" text.
+  ///
+  /// On a hosted runner that refuses twice, WebGL is marked lost for the rest of the process and
+  /// this test, and every later one that gets here, is skipped instead of failed. Locally, or with
+  /// `IDLESCREEN_REQUIRE_WEBGL=1`, the refusal still throws. See `WebGLProcessLoss`.
   func loadRetryingTransientWebGLFailure(
     sceneURL: URL, onAttempt: () -> Void = {}
   ) async throws {
+    try await WebGLProcessLoss.skippingOnLoss {
+      try await loadRetryingTransientWebGLFailure(
+        sceneURL: sceneURL, tracker: .shared, policy: .current,
+        hideWebGL: WebGLCapability.forcedUnavailable, onAttempt: onAttempt)
+    }
+  }
+
+  /// The retry and process-loss logic with its inputs injected so tests can drive every branch.
+  /// Throws `WebGLProcessLoss.SkipSignal` where the public overload skips the test.
+  func loadRetryingTransientWebGLFailure(
+    sceneURL: URL, tracker: WebGLProcessLoss.Tracker, policy: WebGLProcessLoss.Policy,
+    hideWebGL: Bool, onAttempt: () -> Void = {}
+  ) async throws {
+    // The capability probe runs at plan time, outside any test: it must never flip the tracker.
+    let tracksLoss = Test.current != nil
+    if tracksLoss { try WebGLProcessLoss.throwIfLost(tracker: tracker, policy: policy) }
     let userContent = view.configuration.userContentController
     userContent.addUserScript(WebGLCapability.creationErrorScript)
-    if WebGLCapability.forcedUnavailable {
+    if hideWebGL {
       userContent.addUserScript(WebGLCapability.hideWebGLScript)
     }
     do {
@@ -38,6 +59,12 @@ extension IdleScreenAquariumWebSurface {
         print(
           "IdleScreen test: WebGL context refused again (\(second)); "
             + "browser reason: \(await webGLCreationErrors())")
+        if tracksLoss,
+          WebGLProcessLoss.recordDoubleRefusal(tracker: tracker, policy: policy) == .skip
+        {
+          throw WebGLProcessLoss.SkipSignal(
+            reason: "WebGL refused twice on a hosted runner: \(second)")
+        }
         throw SurfaceError.runtimeUnavailable(second)
       }
     }
