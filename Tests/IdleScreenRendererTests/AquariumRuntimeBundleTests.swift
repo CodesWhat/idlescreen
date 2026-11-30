@@ -64,10 +64,19 @@ extension WebGLSurfaceSuites {
           "JSON.stringify(aquariumStudy.state.presetObjects.map(o => o.id))") as? String
       #expect(objects?.contains("base-wood") == false)
       #expect(objects?.contains("base-rock") == true)
+      let outcrops =
+        try await surface.view.evaluateJavaScript(
+          "JSON.stringify(aquariumStudy.stoneOutcrops)") as? String
+      #expect(outcrops == #"["stone-outcrop-main","stone-outcrop-small"]"#)
       let accepted =
         try await surface.view.evaluateJavaScript(
           "AquariumTankConfiguration.choices.assets.wood.join(',')") as? String
       #expect(accepted == "none,pixel,smooth,manzanita")
+      _ = try await surface.loadLayout(id: "driftwood-stone")
+      let absent =
+        try await surface.view.evaluateJavaScript(
+          "JSON.stringify(aquariumStudy.stoneOutcrops)") as? String
+      #expect(absent == "[]")
     }
 
     @Test func premiumPlacementsKeepBodiesConnectionsAndGlassMountsTogether() async throws {
