@@ -7,6 +7,10 @@ All notable changes to idlescreen are documented here. The project follows
 
 ### Changed
 
+- The aquarium is now the 3D planted tank on a table. The Aquarium tab has four
+  built-in layouts and lets you add and remove animals. The flat pixel tank is
+  only the System Settings preview, the quiet displays and the fallback when the
+  3D tank can't start.
 - `release-attest.yml` runs harden-runner in block mode with an egress allowlist
   for GitHub and Sigstore, instead of audit mode.
 - The release builder uses the App Store Connect API key by default when it's
@@ -15,6 +19,14 @@ All notable changes to idlescreen are documented here. The project follows
 - The pre-push Debug build runs only when the pushed commits touch or delete
   files in `Sources`, `Products`, `Support` or `Tests`, `project.yml` or the
   Xcode project. CI still builds every PR that changes them.
+
+### Removed
+
+- The old pixel tank editor is gone, along with its decorations, world size,
+  substrate and lighting pickers, saved tank layouts, the aquarium window and
+  the desktop aquarium. Saved pixel tanks aren't carried over, since their
+  species don't exist in the 3D tank. The files stay on disk untouched and
+  nothing reads them.
 
 ## [0.5.0] - 2026-11-29
 
