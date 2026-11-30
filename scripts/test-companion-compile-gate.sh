@@ -3,7 +3,18 @@
 set -euo pipefail
 
 project_root="$(cd "$(dirname "$0")/.." && pwd)"
-artifact_root="${1:-$(mktemp -d /tmp/idlescreen-companion-compile-gate.XXXXXX)}"
+if [[ -n "${1:-}" ]]; then
+  artifact_root="$1"
+else
+  # A temp root this script made is its own to clean up. DerivedData is the
+  # bulk (hundreds of MB a run) and goes on every exit; the log stays because
+  # every outcome below prints it as evidence. A caller's root is left alone.
+  artifact_root="$(mktemp -d /tmp/idlescreen-companion-compile-gate.XXXXXX)"
+  cleanup_own_root() {
+    /bin/rm -rf "$artifact_root/DerivedData"
+  }
+  trap cleanup_own_root EXIT
+fi
 project="$project_root/IdleScreen.xcodeproj"
 log_path="$artifact_root/xcodebuild.log"
 
