@@ -36,11 +36,21 @@ This is unsigned
 test-host evidence. Signed screensaver-host compositing, WebKit subprocess
 sandbox behavior and real idle lifecycle remain separate verification gates.
 
-The companion app's Aquarium workspace embeds this runtime in its Planted tank
-view. The Existing tanks view retains the earlier aquarium implementation. The
-planted-tank checkpoint is separate from that library and is not yet shared with
-the pop-out or screensaver presentation. Signed host integration remains
-unverified.
+The companion app's Aquarium workspace embeds this runtime. It offers the
+built-in layouts below and animal add/remove, and saves every change to the
+planted-tank checkpoint the screen saver restores. The earlier pixel aquarium
+implementation is no longer reachable from the workspace. Signed host
+integration remains unverified.
+
+## Built-in layouts
+
+`AquariumTankConfiguration.layouts` defines four curated tanks from existing
+assets: `driftwood-stone` (default), `dutch-garden`, `iwagumi` and
+`moss-jungle`. Each fixes the scene setup, hardscape, plants and opening stock.
+`idleScreenScene.loadLayout(id)` rebuilds the tank in a layout and keeps the
+animals already in it. The optional `layout` field of the scene configuration
+carries the id in exported checkpoints; checkpoints without it infer a layout
+from their setup and look.
 
 ## Editing existing preset objects
 

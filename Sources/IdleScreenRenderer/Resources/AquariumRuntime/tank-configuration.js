@@ -50,8 +50,34 @@
     stockItem('fish', 'otocinclus'), stockItem('snail', 'nerite'), stockItem('snail', 'assassin')
   ]);
   const assetKeys = Object.keys(choices.assets);
+  // Built-in tank layouts. Each reuses existing assets only; `assets` carries the look and the opening stock.
+  const layoutAssets = overrides => ({ gravel: 'basalt', rock: 'slate', shrimp: 'red', fish: 'chili', decor: 'none',
+    wood: 'pixel', plants: 'classic', cleaners: 'contact', ...overrides });
+  const layouts = freeze([
+    { id: 'driftwood-stone', name: 'Driftwood and Stone', setup: 'basic',
+      summary: 'Dark gravel, a slate stack, driftwood and a few anubias. Chili rasbora and red cherry shrimp.',
+      assets: layoutAssets({}) },
+    { id: 'dutch-garden', name: 'Dutch Garden', setup: 'lush',
+      summary: 'Dense stem plants and tall grass over river gravel with a premium filter. Blue guppies and amano shrimp.',
+      assets: layoutAssets({ gravel: 'river', rock: 'river', wood: 'smooth', plants: 'varied', fish: 'guppy-blue', shrimp: 'amano' }) },
+    { id: 'iwagumi', name: 'Iwagumi', setup: 'basic',
+      summary: 'Sparse river stones on mixed gravel with a low carpet of staurogyne. White medaka and snowball shrimp.',
+      assets: layoutAssets({ gravel: 'mixed-river', rock: 'river', wood: 'smooth', plants: 'staurogyne', fish: 'medaka-white', shrimp: 'snowball' }) },
+    { id: 'moss-jungle', name: 'Moss Jungle', setup: 'waterfall',
+      summary: 'Manzanita and a mossy rock thick with ferns, mosses and floaters. Red cap medaka and green jade shrimp.',
+      assets: layoutAssets({ gravel: 'river', rock: 'moss', wood: 'manzanita', plants: 'botanical', fish: 'medaka-redcap', shrimp: 'green-jade' }) }
+  ]);
+  const layoutIds = layouts.map(layout => layout.id);
+  const defaultLayoutId = layouts[0].id;
+  const lookKeys = ['gravel', 'rock', 'wood', 'plants', 'decor'];
+  // Layout whose setup and look match a configuration, for checkpoints saved before layouts carried an id.
+  function layoutFor(configuration) {
+    const match = layouts.find(layout => layout.setup === configuration.setup
+      && lookKeys.every(key => layout.assets[key] === configuration.assets[key]));
+    return match ? match.id : null;
+  }
   const configurationKeys = ['schemaVersion', 'setup', 'assets', 'light', 'room', 'surface', 'pump', 'rasterHeight', 'condition'];
-  const stateKeys = ['presetRevision', 'water', 'presetObjects', 'designer', 'glass', 'projection', 'botanical', 'physical',
+  const stateKeys = ['layoutId', 'presetRevision', 'water', 'presetObjects', 'designer', 'glass', 'projection', 'botanical', 'physical',
     'sceneStyle', 'current', 'breeding', 'navigation', 'rasterHeight', 'surface', 'premium', 'room',
     'ecology', 'condition', 'assets', 'inventory', 'lighting', 'direction', 'view', 'framing', 'mode',
     'preset', 'motion', 'clock', 'collisions', 'feeding', 'renderer', 'renderedFrames', 'drawCalls',
@@ -111,10 +137,11 @@
     }));
   }
   function normalize(value) {
-    record(value, [...configurationKeys, 'equipment'], configurationKeys);
+    record(value, [...configurationKeys, 'equipment', 'layout'], configurationKeys);
     const version = value.schemaVersion;
     if (![1, 2].includes(version)) fail('INVALID_SCHEMA', 'Only scene configuration schemas 1 and 2 are supported');
-    record(value, version === 2 ? [...configurationKeys, 'equipment'] : configurationKeys);
+    record(value, version === 2 ? [...configurationKeys, 'equipment', 'layout'] : [...configurationKeys, 'layout'],
+      version === 2 ? [...configurationKeys, 'equipment'] : configurationKeys);
     record(value.assets, assetKeys, assetKeys, 'assets');
     record(value.light, ['preset', 'count', 'output', 'spread'], undefined, 'light');
     record(value.room, ['mode', 'finish', 'manualLevel'], undefined, 'room');
@@ -142,6 +169,7 @@
         manualLevel: manualLevel(value.condition.manualLevel, conditionMode === 'manual', 'condition.manualLevel') }
     };
     if (version === 2) result.equipment = equipment(value.equipment, result.setup);
+    if (has(value, 'layout')) result.layout = choice(value.layout, layoutIds, 'layout');
     return result;
   }
   function capture(state) {
@@ -157,6 +185,7 @@
     return normalize({
       schemaVersion: has(state, 'equipment') ? 2 : 1, setup: state.sceneStyle, assets: state.assets,
       ...(has(state, 'equipment') ? { equipment: state.equipment.placementsCm } : {}),
+      ...(typeof state.layoutId === 'string' ? { layout: state.layoutId } : {}),
       light: { preset: state.preset, count: state.lighting.banks, output: state.lighting.output, spread: state.lighting.depthSpread },
       room: { mode: state.lighting.roomMode, finish: state.room.finish,
         manualLevel: state.lighting.roomMode === 'auto' ? null : roomLevel },
@@ -201,5 +230,5 @@
     catch (_) { fail('INVALID_JSON', 'Configuration JSON could not be parsed'); }
     return normalize(value);
   }
-  return Object.freeze({ choices, stockCatalog, limits, normalize, capture, planChanges, exportJSON, importJSON });
+  return Object.freeze({ choices, stockCatalog, layouts, defaultLayoutId, layoutFor, limits, normalize, capture, planChanges, exportJSON, importJSON });
 });
