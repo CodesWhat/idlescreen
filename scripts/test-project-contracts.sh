@@ -1899,6 +1899,8 @@ if ! grep -Eq '^permissions: \{\}$' "$attest_workflow" ||
    grep -Eq 'permissions:[[:space:]]+(read-all|write-all)' "$attest_workflow" ||
    grep -Fq 'secrets.' "$attest_workflow" ||
    ! grep -Fq 'step-security/harden-runner@' "$attest_workflow" ||
+   ! grep -Fq 'egress-policy: block' "$attest_workflow" ||
+   grep -Fq 'egress-policy: audit' "$attest_workflow" ||
    ! grep -Fq 'persist-credentials: false' "$attest_workflow" ||
    ! grep -Fq 'actions/attest-build-provenance@' "$attest_workflow" ||
    ! grep -Fq 'actions/attest-sbom@' "$attest_workflow" ||
