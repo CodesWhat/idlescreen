@@ -12,6 +12,9 @@ All notable changes to idlescreen are documented here. The project follows
 - The release builder uses the App Store Connect API key by default when it's
   configured, and falls back to the notarytool Keychain profile only when it
   isn't.
+- The pre-push Debug build runs only when a push touches `Sources`, `Products`,
+  `Support`, `Tests`, `project.yml` or the Xcode project. CI still builds every
+  PR that changes them.
 
 ## [0.5.0] - 2026-11-29
 
