@@ -16,7 +16,7 @@ pipeline, or web runtime.
 | --- | --- | --- | --- |
 | Default branch | `main` is the latest GA tag | `main` matches the v0.5.0 GA tag at `50c5cf7d` | Pass |
 | Development line | One active protected `dev/vX.Y` branch | `dev/v0.1` requires PRs, two approvals, current-head approval, the six stable checks, and CodeQL, with no bypass actors | Pass |
-| Release tags | `v*` tags must be signed and cannot be deleted, updated, or force-pushed | Active tag ruleset, no bypass actors | Pass |
+| Release tags | `v*` tags cannot be deleted, updated, or force-pushed, and commits a tag push introduces must be signed. The release process SSH-signs the tag itself | Active tag ruleset, no bypass actors | Pass |
 | Main protection | PRs, two approvals, code owners, current head approval, required checks, CodeQL | Active no-bypass ruleset requires the six stable PR contexts proven by the representative review | Pass |
 | Contributor files | Repo-specific AGENTS, CONTRIBUTING, SECURITY, ownership, license | Present on protected `dev/v0.1` and aligned with the exact local gates | Pass |
 | Local gates | Conventional Commits, clean-tree pre-push, formatter, Qlty, tests, build, workflow security | Lefthook and repository scripts passed before the protected development merge | Pass |
