@@ -14,7 +14,7 @@ pipeline, or web runtime.
 
 | Control | Expected state | Current state | Verdict |
 | --- | --- | --- | --- |
-| Default branch | `main` is the latest GA tag | `main` matches the v0.4.0 GA tag at `4eeb36c0` | Pass |
+| Default branch | `main` is the latest GA tag | `main` matches the v0.5.0 GA tag at `50c5cf7d` | Pass |
 | Development line | One active protected `dev/vX.Y` branch | `dev/v0.1` requires PRs, two approvals, current-head approval, the six stable checks, and CodeQL, with no bypass actors | Pass |
 | Release tags | `v*` tags cannot be deleted, updated, or force-pushed | Active tag ruleset, no bypass actors | Pass |
 | Main protection | PRs, two approvals, code owners, current head approval, required checks, CodeQL | Active no-bypass ruleset requires the six stable PR contexts proven by the representative review | Pass |
@@ -26,8 +26,8 @@ pipeline, or web runtime.
 | Public security | Private reporting, secret scanning, push protection, Dependabot | Enabled live; no open CodeQL alerts. Two open Dependabot alerts (medium, both GHSA-mfr8-8qww-v76h on `next` in `docs-site`, patched in 16.4.5). `dev/v0.1` already has `next` 16.4.6 from #54, so they stay open until that reaches `main`. Three open Scorecard code-scanning alerts on `main`: CIIBestPracticesID, FuzzingID and TokenPermissionsID | Follow-up |
 | Review automation | CodeRabbit on dev PRs; Greptile only by label | CodeRabbit reviewed and rechecked the corrected head; the label-gated Greptile path was exercised, but bot silence was not counted as review evidence | Pass |
 | README | Product shape, live badges, install path, community routing | Product shape adopted; Scorecard and Codecov badges require their first default-branch run | Verify after release |
-| Release engineering | Clean immutable candidate, Developer ID, notarization, Gatekeeper, manifest-derived cask | The clean development source, signing identity, and all three Developer ID profiles pass the builder preflight; the team-scoped App Store Connect API key authenticates against submission history, the stale Apple ID notary profile has been removed so one working credential remains (the builder also falls back to that API key when the profile is missing), and the Developer ID Application certificate is valid through 2027-02-01 | v0.4.0 build 67 published November 21, 2026; v0.4.0 asset digests recorded from the GitHub release |
-| Build provenance | SBOM and workflow identity for shipped artifacts | A manifest-bound SPDX 2.3 SBOM is generated for the shipped DMG. `release-attest.yml` attaches GitHub provenance and SBOM attestations to a published release's assets without holding Apple credentials; moving signing into Actions would require moving the signing and notary credentials | Local SBOM passes; `release-attest.yml` attests the DMG, manifest and SBOM of releases published after v0.4.0, which has none |
+| Release engineering | Clean immutable candidate, Developer ID, notarization, Gatekeeper, manifest-derived cask | The clean development source, signing identity, and all three Developer ID profiles pass the builder preflight; the team-scoped App Store Connect API key authenticates against submission history, the stale Apple ID notary profile has been removed so one working credential remains (the builder also falls back to that API key when the profile is missing), and the Developer ID Application certificate is valid through 2027-02-01 | v0.5.0 build 68 published November 29, 2026; v0.5.0 asset digests recorded from the GitHub release |
+| Build provenance | SBOM and workflow identity for shipped artifacts | A manifest-bound SPDX 2.3 SBOM is generated for the shipped DMG. `release-attest.yml` attaches GitHub provenance and SBOM attestations to a published release's assets without holding Apple credentials; moving signing into Actions would require moving the signing and notary credentials | Local SBOM passes; `release-attest.yml` gave the v0.5.0 DMG, manifest and SBOM provenance attestations and the DMG an SBOM attestation (`gh attestation verify` passes on the DMG). v0.4.0 has none |
 | Repository metadata | Public product description, topics, Discussions, detected MIT license | Description, topics, Discussions, and MIT license detection are live | Pass |
 
 ## App review status
@@ -47,21 +47,22 @@ smoke run. Reports are welcome as GitHub issues.
 ## Current release exit
 
 The latest release is
-[v0.4.0](https://github.com/CodesWhat/idlescreen/releases/tag/v0.4.0) build 67,
-published November 21, 2026 (Apple silicon only, macOS 26 or later), from
-`4eeb36c0340d7a4c9d028131adf2d4e0c630017e`. It ships the DMG,
+[v0.5.0](https://github.com/CodesWhat/idlescreen/releases/tag/v0.5.0) build 68,
+published November 29, 2026 (Apple silicon only, macOS 26 or later), from
+`50c5cf7d44716dc2177389e1e2e1fcf53eb8afff`. It ships the DMG,
 `IdleScreenR1ReleaseCandidateV1.txt` and an SPDX SBOM. The GitHub release
 records these asset digests:
 
-- DMG: `ce5eb8082de7b2bda632ee057e79492c8e6bbeab3dcf4d41aec425a123eb478d`
-- Candidate manifest: `a490fc1ce716a484c0e338f93a0c55e7d2e1359c7d3f561ba7e4bb4b6a795950`
-- SPDX SBOM: `1a8d6b63b0b4a70fb442dfff3449c4144706af3856e4a1e2bb3db8c56df7778f`
+- DMG: `841c6bf90b3ac66b9fd29f20a19dafc1f7636b22cb8ea1500c0e14040cd2d600`
+- Candidate manifest: `29fa739e7253f3fbe24ae7a07358037d0d21163f055d9996c479a5a82e425c38`
+- SPDX SBOM: `7398f861514935fb2aa36cb226c7712c229f41d534c91f8699824501435eb936`
 
-`scripts/check-release-reproducibility.sh v0.4.0` reproduces all six
+`scripts/check-release-reproducibility.sh v0.5.0` reproduces all six
 comparable fields (source commit and tree, `project.yml` and `project.pbxproj`
 digests, bundle version and build). Signatures, cdhashes, the DMG and
-notarization are not comparable from the manifest. v0.4.0 has no provenance
-attestations, because `release-attest.yml` landed after it.
+notarization are not comparable from the manifest. `release-attest.yml` gave
+the DMG, manifest and SBOM provenance attestations, and an SBOM attestation
+whose subject is the DMG.
 
 Physical camera lifecycle and broader multi-display coverage remain explicitly
 unverified in the README; release publication does not close those rows.

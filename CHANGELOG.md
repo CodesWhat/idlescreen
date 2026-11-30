@@ -5,6 +5,11 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+### Changed
+
+- `release-attest.yml` runs harden-runner in block mode with an egress allowlist
+  for GitHub and Sigstore, instead of audit mode.
+
 ## [0.5.0] - 2026-11-29
 
 ### Added
