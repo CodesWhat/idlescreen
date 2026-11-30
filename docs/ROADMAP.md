@@ -1,6 +1,6 @@
 # IdleScreen roadmap
 
-Last updated: November 20, 2026
+Last updated: November 29, 2026
 
 IdleScreen 0.1 is a released public product. The companion app, modern
 screen-saver extension, Metal renderer, camera agent, multi-display planner,
@@ -8,10 +8,31 @@ Pixel Materials, Saved Looks, and optional local agent signals are implemented.
 This roadmap tracks the current release and the compatibility work that remains
 useful after it ships.
 
+## v0.5.0
+
+Status: in progress. The last GA is `v0.4.0` (build 67, November 21, 2026).
+This release is prepared as `0.5.0` build 68. The
+[changelog](../CHANGELOG.md) has the user-facing detail.
+
+- Add the Scroller pattern, a demoscene-style text scroller in the 16 standard
+  VGA colours.
+- Add native stock editing, tank controls and premium equipment to the
+  aquarium.
+- Fix tank export after a feed pellet settles on the gravel, and rest lifted
+  aquarium grazing stops on the surface.
+- Reject a stale first camera mailbox read, take one locked health retention
+  inspection, and clamp saved quiet hours on load.
+- Attest provenance and an SBOM for each published release with
+  `release-attest.yml`, add a credential-free reproducibility check from a tag,
+  fall back to an App Store Connect API key for notarization, and gate
+  promotions on code-scanning alerts for the PR merge ref.
+- Enforce an 80% line-coverage floor in CI.
+- State that macOS 27 is untested.
+
 ## v0.4.0
 
-Status: in progress. The last GA is `v0.3.0` (build 66, November 5, 2026). This
-release is prepared as `0.4.0` build 67.
+Status: released as `0.4.0` build 67 on November 21, 2026, the
+[GitHub release](https://github.com/CodesWhat/idlescreen/releases/tag/v0.4.0).
 
 - Add the Aquarium pattern, a planted pixel-art tank with shrimp, fish and
   crabs, with native tank editing and saved layouts.
@@ -89,9 +110,10 @@ useful coverage and product work:
   each row out of the README's not-verified list.
 - Repeat the full mixed-scale multi-display, hot-plug, Spaces, and sleep/wake
   matrix on additional physical Mac configurations.
-- Smoke-test the next macOS beta on Apple silicon hardware.
-- Move signed-release construction and artifact attestations into GitHub Actions
-  after Apple signing and notary credentials have an approved enrollment path.
+- Smoke-test macOS 27 on Apple silicon hardware. It is untested today.
+- Move signed-release construction into GitHub Actions after Apple signing and
+  notary credentials have an approved enrollment path. Provenance and SBOM
+  attestation of published assets is already done by `release-attest.yml`.
 - Consider the optional custom-pet importer only with explicit user-owned art
   and provenance-safe inputs.
 - Consider a local MCP surface only if it remains content-minimal and does not

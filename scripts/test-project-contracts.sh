@@ -49,6 +49,16 @@ echo "PASS: local camera-agent and saver unit-test schemes compile source-only t
 companion_compile_gate="$project_root/scripts/test-companion-compile-gate.sh"
 ci_workflow="$project_root/.github/workflows/ci-verify.yml"
 modern_test_runner="$project_root/scripts/test-modern-schemes.sh"
+xcodegen_release_sha="4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806"
+for xcodegen_workflow in "$ci_workflow" "$project_root/.github/workflows/security-codeql.yml"; do
+  if ! grep -Fq "./scripts/install-xcodegen.sh 2.46.0 $xcodegen_release_sha" "$xcodegen_workflow" ||
+     grep -Fq 'brew install xcodegen' "$xcodegen_workflow"; then
+    echo "FAIL: ${xcodegen_workflow##*/} must install XcodeGen 2.46.0 from the sha256-pinned release, not Homebrew." >&2
+    exit 1
+  fi
+done
+echo "PASS: CI installs the sha256-pinned XcodeGen 2.46.0 release."
+
 companion_ci_invocation_count="$(grep -Fc './scripts/test-companion-compile-gate.sh' "$ci_workflow" || true)"
 ci_modern_test_block="$({
   awk '
@@ -84,9 +94,9 @@ checkout_pin="uses: actions/checkout@$pin_comment"
 codecov_pin="uses: codecov/codecov-action@$pin_comment"
 harden_runner_pin="uses: step-security/harden-runner@$pin_comment"
 ci_coverage_block="$(sed -n '/^  coverage:$/,/^  qlty:$/p' "$ci_workflow")"
-if [[ "$(grep -Ec "$checkout_pin" "$ci_workflow" || true)" -ne 3 ]] ||
-   [[ "$(grep -Ec "$harden_runner_pin" "$ci_workflow" || true)" -ne 3 ]] ||
-   [[ "$(grep -Fc 'persist-credentials: false' "$ci_workflow" || true)" -ne 3 ]] ||
+if [[ "$(grep -Ec "$checkout_pin" "$ci_workflow" || true)" -ne 7 ]] ||
+   [[ "$(grep -Ec "$harden_runner_pin" "$ci_workflow" || true)" -ne 9 ]] ||
+   [[ "$(grep -Fc 'persist-credentials: false' "$ci_workflow" || true)" -ne 7 ]] ||
    ! grep -Fq 'permissions:' <<<"$ci_coverage_block" ||
    ! grep -Fq 'contents: read' <<<"$ci_coverage_block" ||
    ! grep -Fq 'id-token: write' <<<"$ci_coverage_block" ||
@@ -112,8 +122,10 @@ if [[ "$(grep -Ec "$checkout_pin" "$ci_workflow" || true)" -ne 3 ]] ||
    ! grep -Fq 'plugins: noop' <<<"$ci_coverage_block" ||
    ! grep -Fq 'fail_ci_if_error: true' <<<"$ci_coverage_block" ||
    ! grep -Fq 'python3 ./scripts/test_xccov_to_lcov.py' "$ci_workflow" ||
+   ! grep -Fq './scripts/test-coverage-floor.sh' "$ci_workflow" ||
+   ! grep -Fq 'python3 ./scripts/check_coverage_floor.py --floor 80.0' "$ci_workflow" ||
    grep -Fq 'plugins: xcode' <<<"$ci_coverage_block" ||
-   grep -Fq 'macos' <<<"$ci_coverage_block" ||
+   grep -Fq 'runs-on: macos' <<<"$ci_coverage_block" ||
    grep -Eq '^[[:space:]]+token:' <<<"$ci_coverage_block" ||
    grep -Fq 'QLTY_COVERAGE_TOKEN' "$ci_workflow" ||
    grep -Eq 'uses: [^[:space:]]+@v[0-9]' "$ci_workflow"; then
@@ -129,14 +141,76 @@ while IFS= read -r action_ref; do
     echo "FAIL: every external GitHub Action reference must use a full lowercase commit SHA: $action_ref" >&2
     exit 1
   fi
-done < <(awk '/uses:/ { print $2 }' "$ci_workflow")
+done < <(awk '/(^|[[:space:]-])uses:/ { print $2 }' "$ci_workflow")
 
+ci_receipt_block="$(sed -n '/^  receipt:$/,$p' "$ci_workflow")"
 if [[ "$(grep -Ec '^[[:space:]]+id-token: write$' "$ci_workflow" || true)" -ne 1 ]] ||
-   grep -Eq '^[[:space:]]+(actions|attestations|checks|deployments|discussions|issues|models|packages|pages|pull-requests|security-events|statuses): write$' "$ci_workflow" ||
+   [[ "$(grep -Ec '^[[:space:]]+statuses: write$' "$ci_workflow" || true)" -ne 1 ]] ||
+   ! grep -Fq 'statuses: write' <<<"$ci_receipt_block" ||
+   grep -Eq '^[[:space:]]+(actions|attestations|checks|deployments|discussions|issues|models|packages|pages|pull-requests|security-events): write$' "$ci_workflow" ||
    grep -Eq 'permissions:[[:space:]]+(read-all|write-all)' "$ci_workflow"; then
-  echo "FAIL: CI may grant write permission only to one coverage-job OIDC token." >&2
+  echo "FAIL: CI may grant write permission only to the coverage-job OIDC credential and the push-only receipt job's statuses." >&2
   exit 1
 fi
+
+# Changes gate and tree receipt wiring. The gate must fail open, push runs
+# must always verify in full and record a receipt, and the required
+# build-and-test aggregate must keep reporting when the macOS job is skipped.
+reviewed_gate_sha="684a6b931e7802f1985e2cb4f6ea0c95861988e3"
+ci_changes_block="$(sed -n '/^  changes:$/,/^  receipt-check:$/p' "$ci_workflow")"
+ci_receipt_check_block="$(sed -n '/^  receipt-check:$/,/^  macos-verify:$/p' "$ci_workflow")"
+ci_build_block="$(sed -n '/^  macos-verify:$/,/^    steps:$/p' "$ci_workflow")"
+ci_website_block="$(sed -n '/^  website:$/,/^  coverage:$/p' "$ci_workflow")"
+ci_script_checks_block="$(sed -n '/^  script-checks:$/,/^  build-and-test:$/p' "$ci_workflow")"
+ci_build_steps_block="$(sed -n '/^  macos-verify:$/,/^  website:$/p' "$ci_workflow")"
+if [[ "$(grep -Fc "uses: CodesWhat/.github/actions/changes-gate@$reviewed_gate_sha" "$ci_workflow" || true)" -ne 2 ]] ||
+   [[ "$(grep -Fc "uses: CodesWhat/.github/actions/tree-receipt/verify@$reviewed_gate_sha" "$ci_workflow" || true)" -ne 1 ]] ||
+   [[ "$(grep -Fc "uses: CodesWhat/.github/actions/tree-receipt/record@$reviewed_gate_sha" "$ci_workflow" || true)" -ne 1 ]] ||
+   [[ "$(grep -Fc "if: github.event_name == 'pull_request'" <<<"$ci_changes_block" || true)" -ne 2 ]] ||
+   ! grep -Fq 'pull-requests: read' <<<"$ci_changes_block" ||
+   ! grep -Fq 'native: ${{ steps.native.outputs.run == '"'false'"' && '"'false'"' || '"'true'"' }}' <<<"$ci_changes_block" ||
+   ! grep -Fq 'web: ${{ steps.web.outputs.run == '"'false'"' && '"'false'"' || '"'true'"' }}' <<<"$ci_changes_block" ||
+   ! grep -Fq '!website/**' <<<"$ci_changes_block" ||
+   ! grep -Fq 'scripts/verify-website-browsers.sh' <<<"$ci_changes_block" ||
+   ! grep -Fq 'fetch-depth: 2' <<<"$ci_receipt_check_block" ||
+   ! grep -Fq 'statuses: read' <<<"$ci_receipt_check_block" ||
+   ! grep -Fq 'actions: read' <<<"$ci_receipt_check_block" ||
+   ! grep -Fq "if: github.event_name == 'pull_request'" <<<"$ci_receipt_check_block" ||
+   grep -Fq 'statuses: write' <<<"$ci_receipt_check_block" ||
+   ! grep -Fq 'needs: [changes, receipt-check]' <<<"$ci_build_block" ||
+   ! grep -Fq '!cancelled()' <<<"$ci_build_block" ||
+   ! grep -Fq "needs.changes.result != 'success' || needs.changes.outputs.native != 'false'" <<<"$ci_build_block" ||
+   ! grep -Fq "github.event_name != 'pull_request'" <<<"$ci_build_block" ||
+   ! grep -Fq "needs.receipt-check.result != 'success'" <<<"$ci_build_block" ||
+   ! grep -Fq "needs.receipt-check.outputs.reuse != 'true'" <<<"$ci_build_block" ||
+   grep -Fq "outputs.native == 'true'" <<<"$ci_build_block" ||
+   ! grep -Fq "needs.changes.outputs.web != 'false'" <<<"$ci_website_block" ||
+   ! grep -Fq '!cancelled()' <<<"$ci_website_block" ||
+   ! grep -Fq './scripts/verify-website-browsers.sh' <<<"$ci_website_block" ||
+   [[ "$(grep -Fc './scripts/verify-website-browsers.sh' "$ci_workflow" || true)" -ne 1 ]] ||
+   ! grep -Fq "if: \${{ always() && github.event_name == 'push' }}" <<<"$ci_receipt_block" ||
+   ! grep -Fq 'needs: [changes, receipt-check, macos-verify, website, coverage, qlty, script-checks]' <<<"$ci_receipt_block" ||
+   ! grep -Fq 'cancel-in-progress: ${{ github.event_name == '"'pull_request'"' }}' "$ci_workflow" ||
+   ! grep -Fq 'needs: [changes, receipt-check, macos-verify, website, script-checks]' "$ci_workflow" ||
+   ! grep -Fq 'NEEDS: ${{ toJSON(needs) }}' "$ci_workflow" ||
+   ! grep -Fq '            CHANGELOG.md' <<<"$ci_changes_block" ||
+   ! grep -Fq './scripts/test-repository-layout.sh' <<<"$ci_script_checks_block" ||
+   grep -Fq 'needs:' <<<"$ci_script_checks_block" ||
+   grep -Fq 'if:' <<<"$ci_script_checks_block" ||
+   grep -Fq './scripts/test-repository-layout.sh' <<<"$ci_build_steps_block" ||
+   grep -Eq '^[[:space:]]+branches:.*paths' "$ci_workflow" ||
+   grep -Eq '^[[:space:]]+paths(-ignore)?:' "$ci_workflow"; then
+  echo "FAIL: CI must gate macOS work with the fail-open changes gate, keep required job names reporting, and record push-only tree receipts." >&2
+  exit 1
+fi
+if [[ "$(grep -Fc 'runs-on: macos-26' "$ci_workflow" || true)" -ne 2 ]] ||
+   grep -Fq 'runs-on: macos-26' <<<"$ci_changes_block" ||
+   grep -Fq 'runs-on: macos-26' <<<"$ci_receipt_check_block" ||
+   grep -Fq 'runs-on: macos-26' <<<"$ci_receipt_block"; then
+  echo "FAIL: only macos-verify and website may use macOS in ci-verify.yml." >&2
+  exit 1
+fi
+echo "PASS: CI gates macOS work on changed paths (fail open), keeps required checks reporting, and records receipts on push only."
 
 echo "PASS: CI pins and hardens actions; trusted-push Codecov uses explicit validated production LCOV, visible failures, and least-privilege OIDC."
 
@@ -239,7 +313,12 @@ if [[ -z "$agent_target_block" || -z "$control_tool_target_block" ]] ||
    [[ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.application-identifier' "$control_tool_entitlements" 2>/dev/null || true)" != 3524374A2S.com.idlescreen.ctl ]] ||
    [[ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$control_tool_entitlements" 2>/dev/null || true)" != group.com.idlescreen.shared ]] ||
    [[ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.team-identifier' "$control_tool_developer_id_entitlements" 2>/dev/null || true)" != 3524374A2S ]] ||
-   [[ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.application-identifier' "$control_tool_developer_id_entitlements" 2>/dev/null || true)" != 3524374A2S.com.idlescreen.ctl ]] ||
+   [[ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.application-identifier' "$control_tool_developer_id_entitlements" 2>/dev/null || true)" != 3524374A2S.com.idlescreen.app ]] ||
+   ! grep -Fq 'IdleScreenCtl.app' "$project_root/scripts/build-r1-release-candidate.sh" ||
+   ! grep -Fq 'com.idlescreen.app.ctl' "$project_root/scripts/build-r1-release-candidate.sh" ||
+   [[ ! -x "$project_root/scripts/build-idlescreenctl-shim.sh" ]] ||
+   [[ ! -f "$project_root/Products/IdleScreenCtlShim/main.swift" ]] ||
+   ! grep -Fq 'execv' "$project_root/Products/IdleScreenCtlShim/main.swift" ||
    /usr/libexec/PlistBuddy -c 'Print :com.apple.security.device.camera' "$control_tool_entitlements" >/dev/null 2>&1 ||
    grep -RqsE '(transcript_path|tool_input|tool_output|last_assistant_message|permission_suggestions|credential)' "$project_root/Sources/IdleScreenAgent" ||
    ! grep -Fq 'target: IdleScreenCtl' "$project_file" ||
@@ -1797,3 +1876,50 @@ if [[ -f "$generated_pbxproj" ]] &&
 fi
 
 echo "PASS: shipped targets are arm64-only."
+
+# Release attestation: Apple credentials stay on the controlled Mac, so this
+# workflow only verifies and attests uploaded assets with OIDC. Keep it
+# least-privilege, SHA-pinned and free of secrets.
+attest_workflow="$project_root/.github/workflows/release-attest.yml"
+[[ -f "$attest_workflow" ]] || {
+  echo "FAIL: .github/workflows/release-attest.yml is missing." >&2
+  exit 1
+}
+while IFS= read -r action_ref; do
+  if [[ ! "$action_ref" =~ ^[^@[:space:]]+@[0-9a-f]{40}$ ]]; then
+    echo "FAIL: release-attest.yml actions must use a full lowercase commit SHA: $action_ref" >&2
+    exit 1
+  fi
+done < <(awk '/uses:/ { print $2 }' "$attest_workflow")
+if ! grep -Eq '^permissions: \{\}$' "$attest_workflow" ||
+   [[ "$(grep -Ec '^[[:space:]]+id-token: write ' "$attest_workflow" || true)" -ne 1 ]] ||
+   [[ "$(grep -Ec '^[[:space:]]+attestations: write ' "$attest_workflow" || true)" -ne 1 ]] ||
+   [[ "$(grep -Ec '^[[:space:]]+contents: read ' "$attest_workflow" || true)" -ne 1 ]] ||
+   grep -Eq '^[[:space:]]+(actions|checks|contents|deployments|discussions|issues|models|packages|pages|pull-requests|security-events|statuses): write' "$attest_workflow" ||
+   grep -Eq 'permissions:[[:space:]]+(read-all|write-all)' "$attest_workflow" ||
+   grep -Fq 'secrets.' "$attest_workflow" ||
+   ! grep -Fq 'step-security/harden-runner@' "$attest_workflow" ||
+   ! grep -Fq 'persist-credentials: false' "$attest_workflow" ||
+   ! grep -Fq 'actions/attest-build-provenance@' "$attest_workflow" ||
+   ! grep -Fq 'actions/attest-sbom@' "$attest_workflow" ||
+   ! grep -Fq 'sha256sum --check --strict' "$attest_workflow" ||
+   ! grep -Fq 'field source_commit' "$attest_workflow" ||
+   ! grep -Fq 'SPDXRef-Package-idlescreen' "$attest_workflow" ||
+   ! grep -Fq 'workflow_dispatch:' "$attest_workflow" ||
+   ! grep -Fq 'types: [published]' "$attest_workflow"; then
+  echo "FAIL: release-attest.yml must be least-privilege, pinned, secret-free, and verify the manifest checksum before attesting provenance and the SBOM." >&2
+  exit 1
+fi
+
+echo "PASS: release attestation workflow is least-privilege, pinned and manifest-verified."
+
+# macOS 27 is untested, so every requirements surface says so in the same words.
+for platform_file in README.md docs-site/content/docs/getting-started.mdx docs-site/content/docs/index.mdx \
+  docs-site/content/docs/building.mdx docs-site/content/docs/troubleshooting.mdx docs/BUILDING.md docs/PROJECT_STATUS.md scripts/generate-homebrew-cask.sh; do
+  if ! grep -Fq 'macOS 27 has not been tested yet' "$platform_file"; then
+    echo "FAIL: $platform_file must state that macOS 27 has not been tested yet." >&2
+    exit 1
+  fi
+done
+
+echo "PASS: requirements surfaces state the macOS 27 compatibility position."

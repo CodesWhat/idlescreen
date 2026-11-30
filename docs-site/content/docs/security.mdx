@@ -22,13 +22,26 @@ description: What stays on your Mac, the security invariants and how to report a
 
 The active private screen-saver declarations live in `Products/IdleScreenScreenSaver/Private`, with attribution in `THIRD_PARTY_NOTICES.md`. Apple's private screen-saver extension declarations are a compatibility risk, not a security vulnerability by themselves.
 
+## Verifying a release
+
+Each release publishes the DMG, `IdleScreenR1ReleaseCandidateV1.txt` and an SPDX SBOM. Releases published after v0.4.0 also carry GitHub build provenance attestations for those three files, and `gh attestation verify` checks each one. v0.4.0 has none. `scripts/check-release-reproducibility.sh <tag>` rebuilds the unsigned app from a tag and compares its source and project digests with the published manifest. See [Building from source](/building).
+
+Verify each downloaded file separately. Substitute the real version and build in the file names:
+
+```sh
+gh attestation verify idlescreen-0.5.0-build68.dmg --repo CodesWhat/idlescreen
+gh attestation verify IdleScreenR1ReleaseCandidateV1.txt --repo CodesWhat/idlescreen
+gh attestation verify idlescreen-0.5.0-build68.spdx.json --repo CodesWhat/idlescreen
+```
+
 ## Supported versions
 
 Security fixes ship on the latest public release line only.
 
 | Version | Supported |
 | --- | --- |
-| 0.4.x | Yes |
+| 0.5.x | Yes |
+| 0.4.x | No |
 | 0.3.x | No |
 | 0.2.x | No |
 | 0.1.x | No |

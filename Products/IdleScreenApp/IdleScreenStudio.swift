@@ -684,7 +684,9 @@ struct StudioView: View {
       Spacer()
       if cameraSourceSelected {
         DesignStatus(kind: cameraPillStatus.kind, text: cameraPillStatus.label)
-      } else if model.configuration.creative.pattern != .pixelMaterials {
+      } else if model.configuration.creative.pattern != .pixelMaterials,
+        model.configuration.creative.pattern != .demoScroller
+      {
         Menu {
           Picker(
             "Framing",
@@ -1244,18 +1246,20 @@ struct StudioView: View {
             )
           }
 
-          Picker(
-            "Framing",
-            selection: Binding(
-              get: { model.configuration.creative.framing },
-              set: { model.updateCreativeFraming($0) }
-            )
-          ) {
-            ForEach(IdleScreenSceneFraming.allCases) { framing in
-              Text(framing.displayName).tag(framing)
+          if model.configuration.creative.pattern != .demoScroller {
+            Picker(
+              "Framing",
+              selection: Binding(
+                get: { model.configuration.creative.framing },
+                set: { model.updateCreativeFraming($0) }
+              )
+            ) {
+              ForEach(IdleScreenSceneFraming.allCases) { framing in
+                Text(framing.displayName).tag(framing)
+              }
             }
+            .pickerStyle(.segmented)
           }
-          .pickerStyle(.segmented)
         }
 
         appearanceSection
@@ -1812,6 +1816,11 @@ struct StudioView: View {
         range: 0...1,
         valueText: percentage(model.configuration.creative.settings.fireDecay),
         step: 0.01
+      )
+    case .demoScroller:
+      StudioScrollerPhraseField(
+        phrase: model.configuration.creative.settings.scrollerPhrase,
+        onChange: { model.updateCreativeScrollerPhrase($0) }
       )
     default:
       EmptyView()

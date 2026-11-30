@@ -60,6 +60,7 @@ override_names=(
   IDLESCREEN_R1_CODESIGN
   IDLESCREEN_R1_PRODUCT_VERIFIER
   IDLESCREEN_R1_SIGNING_VERIFIER
+  IDLESCREEN_R1_CONTROL_SHIM_BUILDER
   IDLESCREEN_R1_HDIUTIL
   IDLESCREEN_R1_NOTARYTOOL
   IDLESCREEN_R1_STAPLER
@@ -89,6 +90,7 @@ c3_verifier="${IDLESCREEN_R1_C3_VERIFIER:-$script_root/verify-release-archive-pr
 codesign_command="${IDLESCREEN_R1_CODESIGN:-/usr/bin/codesign}"
 product_verifier="${IDLESCREEN_R1_PRODUCT_VERIFIER:-$script_root/test-camera-agent-product.sh}"
 signing_verifier="${IDLESCREEN_R1_SIGNING_VERIFIER:-$script_root/verify-release-signing.sh}"
+control_shim_builder="${IDLESCREEN_R1_CONTROL_SHIM_BUILDER:-$script_root/build-idlescreenctl-shim.sh}"
 hdiutil_command="${IDLESCREEN_R1_HDIUTIL:-/usr/bin/hdiutil}"
 spctl_command="${IDLESCREEN_R1_SPCTL:-/usr/sbin/spctl}"
 if [[ -n "${IDLESCREEN_R1_NOTARYTOOL:-}" ]]; then
@@ -104,7 +106,7 @@ fi
 
 for command_path in \
   "$git_command" "$security_command" "$c3_builder" "$c3_verifier" "$codesign_command" \
-  "$product_verifier" "$signing_verifier" "$hdiutil_command" "$spctl_command" \
+  "$product_verifier" "$signing_verifier" "$control_shim_builder" "$hdiutil_command" "$spctl_command" \
   /usr/bin/xattr; do
   [[ -x "$command_path" ]] || {
     echo "FAIL: required release command is missing: $command_path" >&2
@@ -222,10 +224,14 @@ validate_profile_preflight \
   "$extension_profile" extension com.idlescreen.app.screensaver "$decoded_extension_profile"
 validate_profile_preflight "$helper_profile" helper com.idlescreen.camera-agent "$decoded_helper_profile"
 
+r1_notary_auth=()
+r1_resolve_notary_auth "$notary_profile" "$scratch_root" "${notary_command[@]}" && notary_auth_status=0 || notary_auth_status=$?
 notary_history="$scratch_root/notary-history.json"
-"${notary_command[@]}" history --keychain-profile "$notary_profile" --output-format json \
-  >"$notary_history" 2>/dev/null ||
-  blocked "the existing notarytool Keychain profile could not authenticate"
+case "$notary_auth_status" in
+  0) ;;
+  2) blocked "the existing notarytool Keychain profile could not authenticate" ;;
+  *) blocked "no notarytool credential is usable (Keychain profile missing, App Store Connect API key unavailable)" ;;
+esac
 /usr/bin/jq -e . "$notary_history" >/dev/null 2>&1 ||
   blocked "the existing notarytool Keychain profile returned malformed data"
 
@@ -275,6 +281,14 @@ for distribution_product in \
   [[ -e "$distribution_product" && ! -L "$distribution_product" ]] ||
     fail "distribution staging is missing a required nested product: $distribution_product"
 done
+
+# The archived idlescreenctl is a bare Mach-O that AMFI kills at launch; see the
+# packager for why. It becomes a profile-bearing helper bundle plus a launcher.
+distribution_control_bundle="$distribution_app/Contents/Helpers/IdleScreenCtl.app"
+"$script_root/package-idlescreenctl-helper.sh" \
+  "$distribution_app" "$app_profile" "$control_shim_builder" ||
+  fail "could not package the control tool helper bundle"
+
 /usr/bin/ditto "$app_profile" "$distribution_app/Contents/embedded.provisionprofile" ||
   fail "could not embed app Developer ID profile"
 /usr/bin/ditto "$extension_profile" "$distribution_extension/Contents/embedded.provisionprofile" ||
@@ -284,7 +298,8 @@ done
 for embedded_profile in \
   "$distribution_app/Contents/embedded.provisionprofile" \
   "$distribution_extension/Contents/embedded.provisionprofile" \
-  "$distribution_helper/Contents/embedded.provisionprofile"; do
+  "$distribution_helper/Contents/embedded.provisionprofile" \
+  "$distribution_control_bundle/Contents/embedded.provisionprofile"; do
   /usr/bin/xattr -c "$embedded_profile" ||
     fail "could not normalize embedded provisioning-profile metadata"
   external_xattrs="$(
@@ -346,9 +361,10 @@ sign_product "$distribution_extension" \
   "$project_root/Products/IdleScreenScreenSaver/IdleScreenScreenSaverDeveloperID.entitlements"
 sign_product "$distribution_helper" \
   "$project_root/Sources/IdleScreenCameraAgent/IdleScreenCameraAgentDeveloperID.entitlements"
-sign_product "$distribution_control_tool" \
+sign_product "$distribution_control_bundle" \
   "$project_root/Products/IdleScreenAgentExecutable/idlescreenctl-DeveloperID.entitlements" \
-  com.idlescreen.ctl
+  com.idlescreen.app.ctl
+sign_product "$distribution_control_tool" "" com.idlescreen.ctl
 sign_product "$distribution_app" "$project_root/Products/IdleScreenApp/IdleScreenDeveloperID.entitlements"
 
 extract_certificate() {
@@ -366,8 +382,10 @@ extension_certificate="$(extract_certificate "$distribution_extension" extension
 helper_certificate="$(extract_certificate "$distribution_helper" helper)"
 renderer_certificate="$(extract_certificate "$distribution_renderer" renderer)"
 control_tool_certificate="$(extract_certificate "$distribution_control_tool" control-tool)"
+control_bundle_certificate="$(extract_certificate "$distribution_control_bundle" control-bundle)"
 for nested_certificate in \
-  "$extension_certificate" "$helper_certificate" "$renderer_certificate" "$control_tool_certificate"; do
+  "$extension_certificate" "$helper_certificate" "$renderer_certificate" "$control_tool_certificate" \
+  "$control_bundle_certificate"; do
   /usr/bin/cmp -s "$app_certificate" "$nested_certificate" ||
     fail "nested products do not share one exact Developer ID signing certificate"
 done
@@ -404,13 +422,13 @@ dmg_path="$output_root/Distribution/idlescreen-$bundle_short_version-build$bundl
 submitted_dmg_sha="$(r1_sha256_file "$dmg_path")"
 
 notary_submit="$output_root/Evidence/notary-submit.json"
-"${notary_command[@]}" submit "$dmg_path" --keychain-profile "$notary_profile" \
+"${notary_command[@]}" submit "$dmg_path" "${r1_notary_auth[@]}" \
   --output-format json >"$notary_submit" || fail "notary submission failed"
 notary_submission_id="$(/usr/bin/jq -r '.id // empty' "$notary_submit")"
 [[ "$notary_submission_id" =~ ^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$ ]] ||
   fail "notary submission returned no valid identifier"
 notary_wait="$output_root/Evidence/notary-wait.json"
-"${notary_command[@]}" wait "$notary_submission_id" --keychain-profile "$notary_profile" \
+"${notary_command[@]}" wait "$notary_submission_id" "${r1_notary_auth[@]}" \
   --timeout 30m --output-format json >"$notary_wait" || fail "notary wait did not complete"
 wait_submission_id="$(/usr/bin/jq -r '.id // empty' "$notary_wait")"
 notary_status="$(/usr/bin/jq -r '.status // empty' "$notary_wait")"
@@ -420,7 +438,7 @@ normalized_notary_submission_id="$(/usr/bin/printf '%s' "$notary_submission_id" 
   fail "notary wait returned a different submission identifier"
 [[ "$notary_status" == Accepted ]] || fail "notary service did not accept the release DMG"
 notary_log="$output_root/Evidence/notary-log.json"
-"${notary_command[@]}" log "$notary_submission_id" --keychain-profile "$notary_profile" \
+"${notary_command[@]}" log "$notary_submission_id" "${r1_notary_auth[@]}" \
   "$notary_log" || fail "could not download the notarization log"
 /usr/bin/jq -e . "$notary_log" >/dev/null 2>&1 || fail "notarization log is malformed"
 log_submission_id="$(/usr/bin/jq -r '.jobId // empty' "$notary_log")"
@@ -465,7 +483,7 @@ manifest_temp="$output_root/.IdleScreenR1ReleaseCandidateV1.txt.tmp"
   echo 'dmg_signing_identifier=com.idlescreen.app.dmg'
   /usr/bin/printf 'distribution_app_tree_sha256=%s\n' "$distribution_app_tree_sha"
   /usr/bin/printf 'developer_id_certificate_sha256=%s\n' "$developer_id_certificate_sha"
-  for cdhash_key in app extension helper renderer control_tool; do
+  for cdhash_key in app extension helper renderer control_tool control_bundle; do
     /usr/bin/printf '%s_cdhash=%s\n' "$cdhash_key" \
       "$(r1_manifest_value "$product_verification" "${cdhash_key}_cdhash")"
   done

@@ -12,6 +12,7 @@
 
 <p align="center">
   <a href="https://github.com/CodesWhat/idlescreen/releases/latest"><strong>Download for Mac</strong></a>
+  · <a href="https://idlescreen.codeswhat.com">Website</a>
   · <a href="docs/BUILDING.md">Documentation</a>
   · <a href="https://github.com/CodesWhat/idlescreen">GitHub</a>
 </p>
@@ -25,6 +26,7 @@
   <a href="https://github.com/CodesWhat/idlescreen/actions/workflows/ci-verify.yml"><img src="https://github.com/CodesWhat/idlescreen/actions/workflows/ci-verify.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://securityscorecards.dev/viewer/?uri=github.com/CodesWhat/idlescreen"><img src="https://api.scorecard.dev/projects/github.com/CodesWhat/idlescreen/badge" alt="OpenSSF Scorecard"></a>
   <a href="https://codecov.io/gh/CodesWhat/idlescreen"><img src="https://codecov.io/gh/CodesWhat/idlescreen/graph/badge.svg" alt="Coverage"></a>
+  <a href="https://qlty.sh/gh/CodesWhat/projects/idlescreen"><img src="https://qlty.sh/gh/CodesWhat/projects/idlescreen/maintainability.svg" alt="Maintainability"></a>
   <br>
   <a href="https://github.com/CodesWhat/idlescreen/releases"><img src="https://img.shields.io/github/downloads/CodesWhat/idlescreen/total?logo=github&logoColor=white&label=downloads" alt="Release downloads"></a>
   <a href="https://github.com/sponsors/scttbnsn"><img src="https://img.shields.io/github/sponsors/scttbnsn?logo=githubsponsors&label=sponsor" alt="Sponsor CodesWhat"></a>
@@ -35,8 +37,8 @@ companion Studio. The companion controls the look, the embedded extension
 renders it, and a separately signed camera agent owns the complete camera
 lifecycle.
 
-Current release: [v0.3.0](https://github.com/CodesWhat/idlescreen/releases/tag/v0.3.0)
-(November 5, 2026).
+Current release: [v0.5.0](https://github.com/CodesWhat/idlescreen/releases/tag/v0.5.0)
+(build 68, November 29, 2026). Apple silicon only, macOS 26 (Tahoe); macOS 27 is untested.
 
 ## Contents
 
@@ -74,7 +76,7 @@ that copy and installs the new one.
 
 ## Not verified on a device
 
-Not verified on a device for 0.4.0:
+Not verified on a device for 0.5.0:
 
 - Sleep and wake.
 - Reboot and login.
@@ -98,10 +100,11 @@ The companion keeps the preview large, with compact scene controls and a visible
 library. More opens the full inspector. Scene, Displays, Agents and Settings
 share top navigation; Command-1 through Command-4 switches between them.
 
-Version 0.4.0 adds the Aquarium pattern, a planted pixel-art tank with shrimp,
-fish and crabs. You can edit the tank natively, run it on the desktop or in a
-window, and it honors reduced motion. IdleScreen now supports Apple silicon
-Macs only. See the [changelog](CHANGELOG.md) for the complete release notes.
+Version 0.5.0 adds the Scroller pattern, a demoscene-style text scroller in the
+16 standard VGA colours, native stock editing for the aquarium, and provenance
+and SBOM attestations for published releases. It also fixes the agent hook
+helper being killed at launch. See the [changelog](CHANGELOG.md) for the
+complete release notes.
 
 ## Screenshot
 
@@ -119,7 +122,7 @@ so ownership and teardown remain inspectable.
 
 ## Features
 
-- 19 procedural patterns, including Topograph, plus the Aquarium, Pixel Materials and live camera
+- 20 procedural patterns, including Topograph and the 16-colour Scroller, plus the Aquarium, Pixel Materials and live camera
 - Pixel Materials sand and water simulations with deterministic scene state
 - Panorama, Per Display, and Focus Display multi-screen layouts
 - Saved Looks and native controls for color, scale, contrast, motion, terrain,
@@ -127,11 +130,14 @@ so ownership and teardown remain inspectable.
 - Automatic camera fallback and recovery after permission or device changes
 - Optional expiring Codex and Claude status overlays with no prompt,
   transcript, command, or response ingestion
-- Apple silicon build (M1 or later) for macOS 26 Tahoe or newer
+- Apple silicon build (M1 or later) for macOS 26 (Tahoe). macOS 27 has not been tested yet. Reports are welcome as [GitHub issues](https://github.com/CodesWhat/idlescreen/issues).
 
 Camera frames stay inside the local App Group mailbox. They are not sent over
-the network, written to logs, or retained as test evidence. Capture stops after
-the last valid consumer lease ends.
+the network, written to logs, or retained as test evidence. The mailbox is one
+fixed-size file (`camera-frames-v1.mailbox`, about 25 MB, mode 0600) holding at
+most the three newest frames. Capture stops after the last valid consumer lease
+ends, and the agent then zeroes the header and every slot. The emptied file
+stays in the container and is reused on the next start.
 
 ## Supported Integrations
 
@@ -181,11 +187,16 @@ changing product topology, camera lifecycle, signing, or release tooling.
 
 ## CodesWhat Ecosystem
 
+- [dilated](https://dilated.app) keeps your Mac awake from the menu bar.
+- [mouthtype](https://mouthtype.app) is local dictation for Mac.
 - [drydock](https://github.com/CodesWhat/drydock) manages containerized app
   updates.
 - [sockguard](https://github.com/CodesWhat/sockguard) protects Docker sockets.
 - [portwing](https://github.com/CodesWhat/portwing) exposes local services
   through secure tunnels.
+
+[CodesWhat](https://codeswhat.com): small, sharp tools from one developer and
+a lot of agents.
 
 idlescreen is available under the [MIT License](LICENSE). Third-party notices
 are recorded in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

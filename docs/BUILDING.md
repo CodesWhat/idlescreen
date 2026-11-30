@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Apple silicon Mac (M1 or later), macOS 26 Tahoe or later
+- Apple silicon Mac (M1 or later), macOS 26 (Tahoe). macOS 27 has not been tested yet. Reports are welcome as [GitHub issues](https://github.com/CodesWhat/idlescreen/issues).
 - Xcode 26
 - XcodeGen 2.46.0
 - Python 3 for deterministic fixture tests
@@ -28,7 +28,9 @@ relying on a local pass:
 ./scripts/check-tool-versions.sh
 ```
 
-CI does not depend on any of this. It asserts `xcodegen --version` exactly and
+CI does not depend on any of this. It installs the sha256-pinned XcodeGen 2.46.0
+release with `scripts/install-xcodegen.sh` (not Homebrew), asserts
+`xcodegen --version` exactly, and
 installs Qlty from `qltysh/qlty-action/install` pinned to a full commit SHA, so
 a local version mismatch shows up as a disagreement with CI rather than as a
 silent pass.
@@ -77,6 +79,7 @@ python3 ./scripts/test_performance_r1_report.py
 ./scripts/test-synthetic-gate-product-fixtures.sh
 ./scripts/test-release-archive-provenance-fixtures.sh
 ./scripts/test-r1-release-candidate-fixtures.sh
+./scripts/test-release-reproducibility-fixtures.sh
 ./scripts/test-public-release-contract.sh
 ```
 
@@ -84,6 +87,73 @@ CI also runs the modern Xcode unit and integration schemes with Swift warnings
 treated as errors, CodeQL, workflow security, Qlty, and Codecov coverage. The
 companion compile gate prints the temporary directory
 containing its disposable build log.
+
+Pull requests run `ci-verify.yml` through the shared `changes-gate` action
+(`CodesWhat/.github/actions/changes-gate`). The macOS `macos-verify` job
+skips when only `website/`, `docs-site/`, `docs/`, Markdown, `LICENSE` or issue
+templates changed, and the macOS `website` job skips unless `website/`,
+`docs-site/`, the root `CHANGELOG.md` (the docs site syncs it),
+`scripts/verify-website-browsers.sh` or the workflow changed. The
+gate fails open: any API error, doubt or non-PR event runs everything, and the
+job conditions run on any result other than an explicit `false`. A skipped job
+still reports success. The required `build-and-test` check is an
+`ubuntu-24.04` aggregate that always runs and fails when `changes`,
+`receipt-check`, `macos-verify`, `website` or `script-checks` failed or was
+cancelled, so skipped macOS jobs
+never hide a failure; `qlty` keeps reporting on its own. Pushes to `main` and `dev/**` always run in full and finish without
+being cancelled. A final push-only `receipt` job writes a
+`tree-receipt/.github/workflows/ci-verify.yml` commit status once every job has
+passed, and a pull request with an identical tree (a promotion PR, for
+example) reuses that run instead of repeating the macOS work. CodeQL keeps its
+own Swift-change detection in `security-codeql.yml`.
+
+A `script-checks` job on `ubuntu-24.04` has no gate and no `needs`, so it runs on
+every pull request and push, docs-only ones included. It runs
+`test-repository-layout.sh`, `test-app-accessibility-labels.sh`,
+`test-coverage-floor.sh`, `test-release-reproducibility-fixtures.sh` and
+`test-check-promotion-codeql.sh`. The macOS `macos-verify` job keeps
+`test-project-contracts.sh` and the Xcode-dependent fixtures, and the `receipt`
+job waits on `script-checks` too. So a docs-only pull request runs `changes`,
+`receipt-check`, `script-checks` and `qlty`; the macOS jobs report skipped.
+
+The WebGL-dependent renderer suites (the aquarium runtime, web surface and
+context lifecycle suites) start with a one-time per-process probe that loads the
+bundled aquarium. Hosted macOS runners sometimes have no WebGL for a whole test
+process, and then those suites skip with one
+`WebGL unavailable on this host` line in the log instead of failing every test.
+Set `IDLESCREEN_REQUIRE_WEBGL=1` on a machine with a real GPU to turn an
+unavailable probe into failures. Only the specific WebGL context failure counts as
+unavailable; any other probe failure (such as a scene that doesn't initialize)
+leaves the suites enabled so it fails them instead of skipping.
+`IDLESCREEN_FORCE_NO_WEBGL=1` makes the probe report unavailable, for checking
+the skip path. The two many-surface stress tests
+(`repeatedLoadAndTeardownNeverExhaustsWebGLContexts`,
+`fiftySurfacesReleaseEveryWebViewAndContext`) take minutes on a hosted runner, so
+they skip when `GITHUB_ACTIONS=true` unless `IDLESCREEN_RUN_WEBGL_STRESS=1` or
+`IDLESCREEN_REQUIRE_WEBGL=1` is set.
+
+A hosted runner can also lose WebGL partway through a test process: after a number
+of good surfaces a load is refused, the single retry is refused too, and every later
+WebGL test would fail the same way. When that happens on hosted CI
+(`GITHUB_ACTIONS=true`) with `IDLESCREEN_REQUIRE_WEBGL` unset, the test that hit
+the second refusal is cancelled (Swift Testing reports it as skipped), the log
+gets one `IdleScreen test: WebGL lost for this process on hosted CI; skipping
+remaining WebGL tests` line, and each later WebGL test is skipped the moment it
+tries to load. Locally, or with `IDLESCREEN_REQUIRE_WEBGL=1`, the refusal fails the
+test as before. The logic lives in `Tests/IdleScreenRendererTests/WebGLProcessLoss.swift`,
+which the app compile-gate bundle also compiles for `PlantedTankEditorTests`. That
+bundle makes one attempt rather than a retry, so one refusal there counts as the
+loss.
+
+`xcodebuild test` doesn't pass its own environment to the test process, only
+variables named `TEST_RUNNER_<name>`, which arrive as `<name>`.
+`scripts/test-modern-schemes.sh` forwards those four variables that way. When you
+run `xcodebuild` directly, set `TEST_RUNNER_IDLESCREEN_REQUIRE_WEBGL=1` and so on.
+When a hosted runner refuses a WebGL context, the log line
+`IdleScreen test: WebGL context refused` now includes WebKit's own
+`webglcontextcreationerror` reason. Each surface the lifecycle suite creates and
+tears down must free its web view and its WebContent process, which is what
+`sequentialSurfacesReleaseTheirWebViewsAndWebContentProcesses` checks.
 
 On trusted pushes, the coverage job exports each tested scheme's Xcode archive
 line counts and converts them with `scripts/xccov_to_lcov.py` to one explicit
@@ -93,9 +163,14 @@ line keeps its highest execution count, so duplicate instrumentation does not
 inflate counts and an uncovered line stays visible until exercised elsewhere.
 Every input must contain executable production lines; malformed or empty data
 fails before uploading. Codecov receives only that report, with automatic Xcode
-rediscovery disabled and upload errors failing the job. This makes generation
-and upload failures visible without imposing a numeric coverage target or
-replacing provider-side project/patch settings.
+rediscovery disabled and upload errors failing the job, so generation and upload
+failures are visible.
+
+After the report is uploaded, `scripts/check_coverage_floor.py` enforces a fixed
+80% line-coverage floor on the same LCOV and fails the push job below it. The
+check is the last step of the `coverage` job, after the upload, so a miss
+still publishes the report and the build job's later checks still run. `codecov.yml`
+sets the same 80% project target.
 
 ## Physical checks
 
@@ -145,7 +220,8 @@ authority. A real run requires:
 - the exact Developer ID Application identity SHA-1;
 - separate Developer ID distribution profiles for the app, extension, and
   camera helper;
-- an existing `notarytool` Keychain profile; and
+- an existing `notarytool` Keychain profile (or the App Store Connect API key
+  fallback described below); and
 - `IDLESCREEN_ALLOW_REAL_DISTRIBUTION=YES`.
 
 The builder archives the app, verifies the development-signed provenance,
@@ -154,11 +230,58 @@ DMG, submits it for notarization, staples it, mounts it read-only, and asks
 Gatekeeper to assess both the DMG and mounted app. It never creates or stores
 credentials and never signs code after notarization.
 
+The control tool is the one nested product that is reshaped before signing. The
+archive holds `Contents/Helpers/idlescreenctl` as a bare Mach-O, and AMFI kills a
+bare binary that carries restricted entitlements (`Code=-413 No matching profile
+found`). The builder moves it into `Contents/Helpers/IdleScreenCtl.app`
+(`com.idlescreen.app.ctl`), embeds the app's Developer ID profile there, and
+signs it with the app's `application-identifier`. It then builds the launcher
+from `Products/IdleScreenCtlShim` and installs it at the original
+`Contents/Helpers/idlescreenctl` path, so hooks already written into agent
+settings keep working. The launcher carries no entitlements. Signing order is
+the control tool bundle, then the launcher, then the app. The product verifier
+launches the launcher and the hook command, so a tool that can't start fails the
+build.
+
+### Reproducibility from a tag
+
+`scripts/check-release-reproducibility.sh <tag>` needs no signing credentials.
+It checks the tag out into a temporary worktree, installs the pinned XcodeGen
+(`scripts/install-xcodegen.sh`, SHA-256 verified), regenerates the project,
+builds the unsigned Release app, and compares against the
+`IdleScreenR1ReleaseCandidateV1.txt` published on the GitHub release (fetched
+with `gh`). It compares source commit and tree, `project.yml` and regenerated
+`project.pbxproj` digests, and the bundle version and build. Signatures,
+cdhashes, the DMG and notarization are printed as `NOT-COMPARABLE`: the
+manifest records no unsigned per-binary digests, so binaries are not compared.
+The comparison logic is covered by `scripts/test-release-reproducibility-fixtures.sh`,
+which runs without a build.
+
+### Notarization credential fallback
+
+The builder tries `--keychain-profile $IDLESCREEN_NOTARY_KEYCHAIN_PROFILE`
+first. If `notarytool` reports that the profile is missing (the
+`idlescreen-notary-2026` profile has vanished from the login Keychain before),
+it retries with the App Store Connect API key from these variables:
+
+- `IDLESCREEN_ASC_KEY_PATH`: absolute path to the `AuthKey_<id>.p8` file;
+- `IDLESCREEN_ASC_KEY_ID`: the 10-character key ID; and
+- `IDLESCREEN_ASC_ISSUER_ID`: the issuer UUID.
+
+All three must be set, and `IDLESCREEN_NOTARY_KEYCHAIN_PROFILE` must still
+name a profile (it can be one whose Keychain item is absent). The builder copies
+the key into its private scratch directory once and uses that copy for every
+later `notarytool` call in the run. Any other profile failure (network, revoked credentials) stops the
+run without falling back, and if neither credential works the run exits with a
+`BLOCKED` message. Secret values are never printed.
+`scripts/test-notary-credential-fallback.sh` covers the three cases with a stub
+`notarytool`.
+
 Replay a completed candidate with:
 
 ```sh
 ./scripts/verify-r1-release-candidate.sh \
-  /absolute/candidate/Distribution/idlescreen-0.4.0-build67.dmg \
+  /absolute/candidate/Distribution/idlescreen-0.5.0-build68.dmg \
   /absolute/candidate/IdleScreenR1ReleaseCandidateV1.txt
 ```
 
@@ -184,7 +307,7 @@ Generate and publish the SPDX 2.3 SBOM from the same verified manifest:
 ```sh
 ./scripts/generate-release-sbom.sh \
   /absolute/candidate/IdleScreenR1ReleaseCandidateV1.txt \
-  /absolute/output/idlescreen-0.4.0-build67.spdx.json
+  /absolute/output/idlescreen-0.5.0-build68.spdx.json
 ```
 
 The SBOM generator replays the candidate verifier, binds the final DMG SHA-256,
@@ -197,9 +320,74 @@ Attach that file to the matching GitHub release under exactly the name
 download URL is derived from it, so a release whose SBOM is attached under any
 other name reads as having no SBOM at all.
 
+### Provenance attestations
+
+Publishing the GitHub release triggers `.github/workflows/release-attest.yml`.
+It downloads the DMG, `IdleScreenR1ReleaseCandidateV1.txt` and the SPDX SBOM,
+checks the DMG SHA-256 against the manifest's `stapled_dmg_sha256`, and then
+attaches GitHub build provenance attestations to all three plus an SBOM
+attestation for the DMG. It never signs, modifies or re-uploads anything and
+holds no secrets or Apple credentials. It also requires the manifest's
+`source_commit` to equal the tag's commit and the SBOM's `idlescreen` package to
+carry the DMG's SHA-256 as its checksum. To retry a release whose tag already
+contains the workflow, dispatch it from the tag. Releases cut before the
+workflow existed (v0.4.0 included) can't be backfilled this way, because
+`--ref` picks the workflow file at that tag:
+
+```sh
+gh workflow run release-attest.yml --ref v0.4.0 -f tag=v0.4.0
+```
+
+Verify each downloaded file with:
+
+```sh
+gh attestation verify idlescreen-0.5.0-build68.dmg --repo CodesWhat/idlescreen
+gh attestation verify IdleScreenR1ReleaseCandidateV1.txt --repo CodesWhat/idlescreen
+gh attestation verify idlescreen-0.5.0-build68.spdx.json --repo CodesWhat/idlescreen
+gh attestation verify idlescreen-0.5.0-build68.dmg --repo CodesWhat/idlescreen \
+  --predicate-type https://spdx.dev/Document/v2.3
+```
+
 Ordinary changes target the protected `dev/v0.1` branch. `main` advances only
 through a reviewed promotion pull request and must immediately receive the GA
 tag so `git describe --exact-match origin/main` succeeds.
+
+As an early warning before opening the promotion pull request, check `dev/v0.1`
+for open high CodeQL alerts. The `main` ruleset has a `code_scanning` rule (errors, high or
+higher) that blocks the promotion even when every dev pull request passed:
+
+```sh
+gh api --paginate "repos/CodesWhat/idlescreen/code-scanning/alerts?state=open&ref=refs/heads/dev/v0.1&per_page=100" \
+  -q '.[] | select(if .rule.security_severity_level then (.rule.security_severity_level == "high" or .rule.security_severity_level == "critical") else .rule.severity == "error" end) | {number, rule: .rule.id, severity: (.rule.security_severity_level // .rule.severity), path: .most_recent_instance.location.path}'
+```
+
+`--paginate` reads every page. Security alerts are judged by their security
+severity; error severity only counts for alerts without one, matching the
+ruleset's thresholds.
+
+Fix each alert, or dismiss it with a reason once it is verified as a false
+positive. Never change the ruleset to get past it.
+
+When rerunning CI, rerun all jobs, not only the failed ones. The quality report
+aggregate only counts artifacts from the current attempt.
+
+Before merging the promotion PR, run the CodeQL gate. `main`'s ruleset has a
+`code_scanning` rule (errors, high or higher) that is evaluated on the PR's
+merge commit, so check that exact ref:
+
+```sh
+./scripts/check-promotion-codeql.sh <pr-number>
+```
+
+It reads the PR's `merge_commit_sha`, requires a completed CodeQL analysis of
+`refs/pull/<n>/merge` for that commit in every category the workflow uploads
+(`/language:actions`, `/language:c-cpp`, `/language:python` and
+`/language:swift`). A missing category exits 2, so wait for `security-codeql`
+and rerun. After the alert lookup it re-reads `merge_commit_sha` and exits 2 if
+the merge commit moved while it ran. It fails with exit 1 if any open alert on that
+ref is high or critical by security severity, or `error` severity when it has
+none. This is the gate. The same alert query against `refs/heads/dev/v0.1` is
+only an early warning, since it doesn't see the merge result.
 
 ## Repository hygiene
 
