@@ -12,6 +12,43 @@ extension WebGLSurfaceSuites {
     .enabled("WebGL is unavailable on this runner") { await WebGLCapability.shouldRun() })
   @MainActor
   struct AquariumRuntimeBundleTests {
+    @Test func everyBuiltInLayoutLoadsRoundTripsAndKeepsItsAnimals() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      var snapshot = try await surface.beginEditing()
+      let ids = snapshot.layouts.map(\.id)
+      #expect(ids == ["driftwood-stone", "dutch-garden", "iwagumi", "moss-jungle"])
+      #expect(snapshot.layout == "driftwood-stone")
+      let stock = snapshot.animals.map(\.id)
+      for id in ids {
+        snapshot = try await surface.loadLayout(id: id)
+        #expect(snapshot.layout == id)
+        #expect(snapshot.animals.map(\.id) == stock)
+        let omitted =
+          try await surface.view.evaluateJavaScript(
+            "JSON.stringify(aquariumStudy.state.botanical.omitted)") as? String
+        #expect(omitted == "[]", "\(id) left plants out")
+        let checkpoint = try await surface.exportTank(id: "planted-tank", name: "Planted tank")
+        let restored = IdleScreenAquariumWebSurface()
+        defer { restored.releaseResources() }
+        try await restored.loadRetryingTransientWebGLFailure(
+          sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+        let reopened = try await restored.restoreTank(from: checkpoint)
+        #expect(reopened.layout == id)
+        let again = try await restored.exportTank(id: "planted-tank", name: "Planted tank")
+        let layout =
+          try #require(
+            JSONSerialization.jsonObject(with: again) as? [String: Any]
+          )["tank"] as? [String: Any]
+        let configuration = layout?["configuration"] as? [String: Any]
+        #expect(configuration?["layout"] as? String == id)
+      }
+      let unknown = try? await surface.loadLayout(id: "not-a-layout")
+      #expect(unknown == nil)
+    }
+
     @Test func premiumPlacementsKeepBodiesConnectionsAndGlassMountsTogether() async throws {
       let surface = IdleScreenAquariumWebSurface()
       defer { surface.releaseResources() }
