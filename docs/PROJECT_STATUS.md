@@ -27,7 +27,7 @@ pipeline, or web runtime.
 | Review automation | CodeRabbit on dev PRs; Greptile only by label | CodeRabbit reviewed and rechecked the corrected head; the label-gated Greptile path was exercised, but bot silence was not counted as review evidence | Pass |
 | README | Product shape, live badges, install path, community routing | Product shape adopted; Scorecard and Codecov badges require their first default-branch run | Verify after release |
 | Release engineering | Clean immutable candidate, Developer ID, notarization, Gatekeeper, manifest-derived cask | The clean development source, signing identity, and all three Developer ID profiles pass the builder preflight; the team-scoped App Store Connect API key authenticates against submission history, the stale Apple ID notary profile has been removed so one working credential remains (the builder also falls back to that API key when the profile is missing), and the Developer ID Application certificate is valid through 2027-02-01 | v0.5.0 build 68 published November 29, 2026; v0.5.0 asset digests recorded from the GitHub release |
-| Build provenance | SBOM and workflow identity for shipped artifacts | A manifest-bound SPDX 2.3 SBOM is generated for the shipped DMG. `release-attest.yml` attaches GitHub provenance and SBOM attestations to a published release's assets without holding Apple credentials; moving signing into Actions would require moving the signing and notary credentials | Local SBOM passes; `release-attest.yml` attested the v0.5.0 DMG, manifest and SBOM (`gh attestation verify` passes on the DMG). v0.4.0 has none |
+| Build provenance | SBOM and workflow identity for shipped artifacts | A manifest-bound SPDX 2.3 SBOM is generated for the shipped DMG. `release-attest.yml` attaches GitHub provenance and SBOM attestations to a published release's assets without holding Apple credentials; moving signing into Actions would require moving the signing and notary credentials | Local SBOM passes; `release-attest.yml` gave the v0.5.0 DMG, manifest and SBOM provenance attestations and the DMG an SBOM attestation (`gh attestation verify` passes on the DMG). v0.4.0 has none |
 | Repository metadata | Public product description, topics, Discussions, detected MIT license | Description, topics, Discussions, and MIT license detection are live | Pass |
 
 ## App review status
@@ -60,8 +60,9 @@ records these asset digests:
 `scripts/check-release-reproducibility.sh v0.5.0` reproduces all six
 comparable fields (source commit and tree, `project.yml` and `project.pbxproj`
 digests, bundle version and build). Signatures, cdhashes, the DMG and
-notarization are not comparable from the manifest. The DMG, manifest and SBOM
-carry GitHub provenance and SBOM attestations from `release-attest.yml`.
+notarization are not comparable from the manifest. `release-attest.yml` gave
+the DMG, manifest and SBOM provenance attestations, and an SBOM attestation
+whose subject is the DMG.
 
 Physical camera lifecycle and broader multi-display coverage remain explicitly
 unverified in the README; release publication does not close those rows.
