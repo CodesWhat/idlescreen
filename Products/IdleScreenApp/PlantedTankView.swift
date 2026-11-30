@@ -71,7 +71,14 @@ struct IdleScreenAquariumWorkspaceView: View {
         .frame(minWidth: 220, idealWidth: 260, maxWidth: 340)
       }
       if let error = editor.errorMessage {
-        Text(error).font(.callout).foregroundStyle(.red).padding()
+        HStack {
+          Text(error).font(.callout).foregroundStyle(.red)
+          Spacer()
+          Button("Reopen tank") { Task { await editor.reloadCheckpoint() } }
+            .disabled(!editor.canReopen)
+            .help("Reloads the saved tank so changes can save again.")
+        }
+        .padding()
       }
     }
     .task { await editor.activate() }

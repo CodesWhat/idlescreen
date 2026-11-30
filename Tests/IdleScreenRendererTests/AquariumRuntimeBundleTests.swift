@@ -197,6 +197,29 @@ extension WebGLSurfaceSuites {
       }
     }
 
+    @Test func aLowFrameRateCapStillSimulatesTheFullElapsedInterval() async throws {
+      let resource = try #require(IdleScreenAquariumRuntime.sceneURL)
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      surface.view.frame = NSRect(x: 0, y: 0, width: 640, height: 360)
+      surface.view.configuration.userContentController.addUserScript(
+        WKUserScript(
+          source: Self.frameClock(emulatingVisibleDocument: true), injectionTime: .atDocumentStart,
+          forMainFrameOnly: true))
+      try await surface.loadRetryingTransientWebGLFailure(sceneURL: resource)
+      let initial = try await snapshot(surface)
+      // 10 fps is 100 ms per simulated step, above the 80 ms substep bound. The test clock
+      // advances 50 ms a frame, so every second draw owes 100 ms.
+      try await surface.setFrameRateCap(10)
+      try await surface.resume()
+      let running = try await snapshot(surface, frames: 40)
+      let clockAdvance = running.scene.clock - initial.scene.clock
+      let simulated = running.scene.ecology.seconds - initial.scene.ecology.seconds
+      #expect(clockAdvance > 1.5)
+      #expect(abs(clockAdvance - simulated) <= 0.11)
+      try await surface.shutdown()
+    }
+
     @Test func presentationSettingsPreserveTheCurrentEcosystemCheckpoint() async throws {
       let surface = IdleScreenAquariumWebSurface()
       defer { surface.releaseResources() }

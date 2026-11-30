@@ -47,7 +47,8 @@ struct IdleScreenSaverAquarium3DHostTests {
   private func makeHost(
     script: FakeAquarium3DSurface.Script = .succeed,
     sceneURL: URL? = URL(fileURLWithPath: "/tmp/idlescreen-test-scene.html"),
-    performance: IdleScreenSaverAquarium3DPerformance = .plugged,
+    performance: @escaping () -> IdleScreenSaverAquarium3DPerformance = { .plugged },
+    power: PowerBox = PowerBox(),
     surfaces: SurfaceBox
   ) -> IdleScreenSaverAquarium3DHost {
     IdleScreenSaverAquarium3DHost(
@@ -58,7 +59,18 @@ struct IdleScreenSaverAquarium3DHostTests {
         return surface
       },
       sceneURL: { sceneURL },
-      performance: { performance })
+      performance: performance,
+      observePower: { handler in
+        power.handler = handler
+        power.observerCount += 1
+        return { power.handler = nil }
+      })
+  }
+
+  @MainActor
+  final class PowerBox {
+    var handler: (@MainActor () -> Void)?
+    var observerCount = 0
   }
 
   @MainActor
@@ -73,7 +85,7 @@ struct IdleScreenSaverAquarium3DHostTests {
   @Test("engage loads, applies the performance budget, resumes, and reaches running")
   func engageRuns() async throws {
     let boxes = SurfaceBox()
-    let host = makeHost(performance: .conserving, surfaces: boxes)
+    let host = makeHost(performance: { .conserving }, surfaces: boxes)
     let container = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
 
     host.engage(in: container, checkpointURL: missingCheckpoint)
@@ -91,6 +103,28 @@ struct IdleScreenSaverAquarium3DHostTests {
     host.engage(in: container, checkpointURL: missingCheckpoint)
     #expect(boxes.all.count == 1)
     host.teardown()
+  }
+
+  @Test("a power change while running re-applies the budget, and teardown stops observing")
+  func powerChangeReappliesBudget() async throws {
+    let boxes = SurfaceBox()
+    let power = PowerBox()
+    var current = IdleScreenSaverAquarium3DPerformance.plugged
+    let host = makeHost(performance: { current }, power: power, surfaces: boxes)
+    let container = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
+    host.engage(in: container, checkpointURL: missingCheckpoint)
+    await settle(host)
+    let surface = try #require(boxes.all.first)
+    #expect(surface.appliedPerformance == .plugged)
+
+    current = .conserving
+    let handler = try #require(power.handler)
+    handler()
+    for _ in 0..<200 where surface.appliedPerformance != .conserving { await Task.yield() }
+    #expect(surface.appliedPerformance == .conserving)
+
+    host.teardown()
+    #expect(power.handler == nil)
   }
 
   @Test("a failed load falls back to the pixel tank and stays failed until teardown")

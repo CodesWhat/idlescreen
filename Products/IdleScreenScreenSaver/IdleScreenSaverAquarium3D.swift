@@ -45,6 +45,38 @@ struct IdleScreenSaverAquarium3DPerformance: Equatable {
   }
 }
 
+/// Calls `handler` on the main run loop whenever the power source or Low Power Mode changes.
+/// Returns the function that stops observing.
+@MainActor
+func observeIdleScreenSaverPowerChanges(
+  _ handler: @escaping @MainActor () -> Void
+) -> () -> Void {
+  final class Box {
+    let handler: @MainActor () -> Void
+    init(_ h: @escaping @MainActor () -> Void) { handler = h }
+  }
+  let observer = NotificationCenter.default.addObserver(
+    forName: NSNotification.Name.NSProcessInfoPowerStateDidChange, object: nil, queue: .main
+  ) { _ in MainActor.assumeIsolated { handler() } }
+  let box = Unmanaged.passRetained(Box(handler))
+  let source = IOPSNotificationCreateRunLoopSource(
+    { context in
+      guard let context else { return }
+      let box = Unmanaged<Box>.fromOpaque(context).takeUnretainedValue()
+      MainActor.assumeIsolated { box.handler() }
+    }, box.toOpaque()
+  )?.takeRetainedValue()
+  if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes) }
+  return {
+    NotificationCenter.default.removeObserver(observer)
+    if let source {
+      CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
+      CFRunLoopSourceInvalidate(source)
+    }
+    box.release()
+  }
+}
+
 /// Hosts the planted-tank web scene inside a saver view. Read-only: it loads the saved
 /// checkpoint if there is one, resumes the scene, and never edits. Any load or process
 /// failure leaves the pixel tank drawing for the rest of the start/stop cycle.
@@ -66,6 +98,8 @@ final class IdleScreenSaverAquarium3DHost {
   private let makeSurface: () -> any IdleScreenSaverAquarium3DSurface
   private let sceneURL: () -> URL?
   private let performance: () -> IdleScreenSaverAquarium3DPerformance
+  private let observePower: (@escaping @MainActor () -> Void) -> () -> Void
+  private var stopObservingPower: (() -> Void)?
 
   init(
     makeSurface: @escaping () -> any IdleScreenSaverAquarium3DSurface = {
@@ -74,8 +108,12 @@ final class IdleScreenSaverAquarium3DHost {
     sceneURL: @escaping () -> URL? = { IdleScreenAquariumRuntime.sceneURL },
     performance: @escaping () -> IdleScreenSaverAquarium3DPerformance = {
       IdleScreenSaverAquarium3DPerformance.current()
+    },
+    observePower: @escaping (@escaping @MainActor () -> Void) -> () -> Void = {
+      observeIdleScreenSaverPowerChanges($0)
     }
   ) {
+    self.observePower = observePower
     self.makeSurface = makeSurface
     self.sceneURL = sceneURL
     self.performance = performance
@@ -128,9 +166,26 @@ final class IdleScreenSaverAquarium3DHost {
         guard self.generation == token else { return }
         web.alphaValue = 1
         self.phase = .running
+        self.stopObservingPower = self.observePower { [weak self] in
+          self?.reapplyPerformance(generation: token)
+        }
         aquarium3DLogger.info(
           "3D aquarium running fps=\(budget.framesPerSecond, privacy: .public) rasterCeiling=\(budget.rasterCeiling, privacy: .public)"
         )
+      } catch {
+        guard let self, self.generation == token else { return }
+        self.fail(error)
+      }
+    }
+  }
+
+  /// Power source or Low Power Mode changed while running: re-apply the frame and raster budget.
+  private func reapplyPerformance(generation token: Int) {
+    guard phase == .running, generation == token, let surface else { return }
+    let budget = performance()
+    Task { [weak self] in
+      do {
+        try await surface.applyPerformance(budget)
       } catch {
         guard let self, self.generation == token else { return }
         self.fail(error)
@@ -186,6 +241,8 @@ final class IdleScreenSaverAquarium3DHost {
   }
 
   private func release() {
+    stopObservingPower?()
+    stopObservingPower = nil
     surface?.onProcessTerminated = nil
     surface?.releaseResources()
     surface = nil

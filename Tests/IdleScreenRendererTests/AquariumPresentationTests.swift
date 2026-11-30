@@ -31,17 +31,32 @@ struct AquariumPresentationTests {
   }
 
   @MainActor
-  @Test func reducedMotionHoldsTheTankStill() throws {
+  private func drawnFrameCounts(reduceMotion: Bool) throws -> (first: Int, second: Int) {
     let view = MTKView(frame: .init(x: 0, y: 0, width: 384, height: 216))
     var configuration = IdleScreenRendererConfiguration.default
     configuration.patternRawValue = "aquarium"
-    configuration.reduceMotion = true
+    configuration.reduceMotion = reduceMotion
     let renderer = try IdleScreenRenderer(
       metalView: view, configuration: configuration, automaticallyDraws: false)
     defer { renderer.shutdown() }
+    let cache = IdleScreenAquariumFrameCache.shared
     #expect(renderer.draw(at: 0))
+    let first = cache.generatedFrameCount
     #expect(renderer.draw(at: 500))
     #expect(renderer.proceduralDebugState?.instanceCount == 384 * 216)
+    return (first, cache.generatedFrameCount)
+  }
+
+  @MainActor
+  @Test func reducedMotionHoldsTheTankStill() throws {
+    let counts = try drawnFrameCounts(reduceMotion: true)
+    #expect(counts.second == counts.first)
+  }
+
+  @MainActor
+  @Test func animatedTankAdvancesBetweenDraws() throws {
+    let counts = try drawnFrameCounts(reduceMotion: false)
+    #expect(counts.second > counts.first)
   }
 
   @Test(arguments: [

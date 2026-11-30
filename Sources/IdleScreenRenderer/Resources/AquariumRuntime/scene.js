@@ -1488,7 +1488,8 @@ function animate(stamp){
  clock+=Math.min(.08,(stamp-last)/1000);last=stamp;
  if(clock>=nextFeedDue)feed({automatic:true});
  if(stamp-lastDraw>=frameMs-.75){
-  const elapsed=Math.min(.08,Math.max(0,clock-lastSimulation));lastSimulation=clock;
+  const owed=Math.min(.4,Math.max(0,clock-lastSimulation)),substeps=Math.max(1,Math.ceil(owed/.08)),elapsed=owed/substeps;lastSimulation=clock;
+  for(let step=0;step<substeps;step++){
   updateEcology(elapsed);
   const activeFish=fish.filter(f=>f.life.alive&&!f.surfaceMotion);for(const f of activeFish)f.motion.hungry=f.life.hunger>.15&&!breeding.stateFor(f.life.id)?.target;
   AquariumFishMotion.step(THREE,activeFish.map(f=>f.motion),elapsed,clock,{halfWidth:tankHalf,bedLevel,waterLevel,backZ:backBound,frontZ:frontBound,glassInset:.004},collisionWorld,pellets.filter(p=>p.o.visible&&!p.settled&&p.food.amount>.001).map(p=>p.o.position),{illumination:THREE.MathUtils.clamp((preset==='off'?0:preset==='moonlight'?.08:.70*lightOutput)+roomLevel*.15,0,1),shelters:[{x:-visibleWidth*.26,y:bedLevel+1.5,z:.7},{x:visibleWidth*.22,y:bedLevel+1.5,z:1.2}]});
@@ -1521,6 +1522,7 @@ function animate(stamp){
     if(pose.active){const center=animalOffset(s,'bodyCenter'),from=s.o.position.clone().add(center),gain=s.metric.lengthWorld/.8,to=from.clone().add(new THREE.Vector3(pose.x*s.surfaceMotion.facing*gain,pose.y*gain,0));s.o.position.copy(collisionWorld.moveSphere(from,to,s.metric.movementCollisionRadius).position).sub(center);s.o.rotateZ(pose.rotation*s.surfaceMotion.facing);}
    }
    s.o.userData.walking=s.surfaceMotion.walking;const cadence=s.frames[0].secondsPerFrame;const frame=cadence?Math.floor(clock/cadence+s.phase)%s.frames.length:s.surfaceMotion.walking?Math.floor(clock*(s.kind==='shrimp'?6:.4)+s.phase)%s.frames.length:0;s.material.map=s.frames[frame].tex;
+  }
   }
   for(const b of bubbles){
    b.o.visible=sceneStyle==='basic'&&pumpOutput>0;if(!b.o.visible)continue;

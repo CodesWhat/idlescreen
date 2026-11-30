@@ -96,6 +96,34 @@ struct IdleScreenSaverViewTests {
     #expect(clock.consumerCount == 0)
   }
 
+  @Test("the saver reads the planted tank from the app-group root when the shared container is on")
+  func checkpointURLUsesSharedContainerRoot() throws {
+    let view = try #require(
+      IdleScreenSaverView(frame: NSRect(x: 0, y: 0, width: 640, height: 360), isPreview: false))
+    let root = URL(fileURLWithPath: "/tmp/idlescreen-test-group", isDirectory: true)
+    view.sharedPaths = IdleScreenSharedPaths(rootURL: root)
+    #expect(
+      view.aquariumCheckpointURL()
+        == root.appendingPathComponent(IdleScreenSaverAquarium3DHost.checkpointFileName))
+  }
+
+  @Test("the 3D tank needs a generative source, a full-screen view and the aquarium pattern")
+  func aquarium3DPresentationGate() {
+    var configuration = IdleScreenConfiguration.default
+    configuration.creative.pattern = .aquarium
+    configuration.source = .generative
+    #expect(
+      IdleScreenSaverView.shouldPresentAquarium3D(
+        isPreview: false, configuration: configuration, showsAquarium3D: true))
+    #expect(
+      !IdleScreenSaverView.shouldPresentAquarium3D(
+        isPreview: true, configuration: configuration, showsAquarium3D: true))
+    configuration.source = .camera
+    #expect(
+      !IdleScreenSaverView.shouldPresentAquarium3D(
+        isPreview: false, configuration: configuration, showsAquarium3D: true))
+  }
+
   @Test("initialization produces a visible attached preview frame")
   func initialPreviewFrame() throws {
     let view = try #require(

@@ -223,8 +223,10 @@ final class IdleScreenSaverView: ScreenSaverView {
   private var displayHostToken: DisplaySceneHostToken?
   private let injectedDisplayHostFrame: DisplayTopology.Rect?
   private var displayResolutionWorkItem: DispatchWorkItem?
-  private var sharedPaths: IdleScreenSharedPaths?
-  var aquariumStoreDirectory: () -> URL = { IdleScreenAquariumProduct.storeDirectory() }
+  var sharedPaths: IdleScreenSharedPaths?
+  /// Test seam. Production resolves the tank file from the extension's own bundle and
+  /// app-group container, never `Bundle.main`, which is the saver host process.
+  var aquariumStoreDirectory: (() -> URL)?
   /// Shared by every saver view in the process so displays sample one instant.
   var aquariumSceneClock = IdleScreenAquariumSceneClock.shared
   private var aquariumClockToken: UUID?
@@ -519,7 +521,8 @@ final class IdleScreenSaverView: ScreenSaverView {
   /// quiet displays stay blank or subdued, and each panorama display shows its own tank.
   /// Returns true while the web scene owns the view.
   private func reconcileAquarium3D() -> Bool {
-    let wants = !isPreviewMode && configuration.creative.pattern == .aquarium && showsAquarium3D
+    let wants = Self.shouldPresentAquarium3D(
+      isPreview: isPreviewMode, configuration: configuration, showsAquarium3D: showsAquarium3D)
     guard wants else {
       if aquarium3D.phase != .idle {
         aquarium3D.teardown()
@@ -527,17 +530,50 @@ final class IdleScreenSaverView: ScreenSaverView {
       }
       return false
     }
-    aquarium3D.engage(
-      in: self,
-      checkpointURL: aquariumStoreDirectory()
-        .appendingPathComponent(IdleScreenSaverAquarium3DHost.checkpointFileName))
+    aquarium3D.engage(in: self, checkpointURL: aquariumCheckpointURL())
     guard aquarium3D.isPresenting else {
       rendererView.isHidden = false
       return false
     }
     rendererView.isHidden = true
+    refreshAgentStatusOverWebScene()
     if abs(animationTimeInterval - 0.25) > 0.0005 { animationTimeInterval = 0.25 }
     return true
+  }
+
+  /// A camera source keeps the pixel tank: the 3D scene has no camera path, and the camera
+  /// would keep running unseen underneath it.
+  static func shouldPresentAquarium3D(
+    isPreview: Bool, configuration: IdleScreenConfiguration, showsAquarium3D: Bool
+  ) -> Bool {
+    !isPreview && configuration.source == .generative
+      && configuration.creative.pattern == .aquarium && showsAquarium3D
+  }
+
+  /// Where the saver reads the planted tank the app saved: the app-group root when the shared
+  /// container is enabled, else the default store for the extension's bundle.
+  func aquariumCheckpointURL() -> URL {
+    let directory =
+      aquariumStoreDirectory?()
+      ?? sharedPaths?.rootURL
+      ?? IdleScreenAquariumProduct.storeDirectory(bundle: Bundle(for: IdleScreenSaverView.self))
+    return directory.appendingPathComponent(IdleScreenSaverAquarium3DHost.checkpointFileName)
+  }
+
+  /// The web scene replaces `renderFrame`, so the agent status line is kept on the layer
+  /// above it, refreshed on the saver tick.
+  private func refreshAgentStatusOverWebScene() {
+    let text = IdleScreenAgentPresentationPolicy.accessibilityLabel(for: agentSpritePresentations)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    agentFallbackLayer.isHidden = text == nil
+    if let text {
+      agentFallbackLayer.string = text
+      agentFallbackLayer.foregroundColor =
+        NSColor.white.withAlphaComponent(0.85 * rendererConfiguration.sceneBrightness).cgColor
+      refreshLayerContentsScale()
+    }
+    CATransaction.commit()
   }
 
   /// Each pattern declares how many presents a second it needs; slow fields
