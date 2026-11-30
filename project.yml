@@ -1207,6 +1207,7 @@ targets:
       - path: Products/IdleScreenApp/Assets.xcassets
         buildPhase: resources
       - path: Tests/IdleScreenAppCompileGateTests
+      - path: Tests/IdleScreenRendererTests/WebGLProcessLoss.swift
       - path: Sources/IdleScreenProduct/RendererConfigurationBridge.swift
       - path: Sources/IdleScreenProduct/AquariumProductBridge.swift
     settings:
