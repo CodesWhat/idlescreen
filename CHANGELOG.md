@@ -9,6 +9,9 @@ All notable changes to idlescreen are documented here. The project follows
 
 - `release-attest.yml` runs harden-runner in block mode with an egress allowlist
   for GitHub and Sigstore, instead of audit mode.
+- The release builder uses the App Store Connect API key by default when it's
+  configured, and falls back to the notarytool Keychain profile only when it
+  isn't.
 
 ## [0.5.0] - 2026-11-29
 

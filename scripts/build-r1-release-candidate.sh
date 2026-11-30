@@ -229,11 +229,11 @@ r1_resolve_notary_auth "$notary_profile" "$scratch_root" "${notary_command[@]}" 
 notary_history="$scratch_root/notary-history.json"
 case "$notary_auth_status" in
   0) ;;
-  2) blocked "the existing notarytool Keychain profile could not authenticate" ;;
-  *) blocked "no notarytool credential is usable (Keychain profile missing, App Store Connect API key unavailable)" ;;
+  2) blocked "the notarytool Keychain profile could not authenticate" ;;
+  *) blocked "no notarytool credential is usable (App Store Connect API key unusable or rejected, or Keychain profile missing)" ;;
 esac
 /usr/bin/jq -e . "$notary_history" >/dev/null 2>&1 ||
-  blocked "the existing notarytool Keychain profile returned malformed data"
+  blocked "notarytool returned malformed history data"
 
 umask 077
 /bin/mkdir "$output_root"
