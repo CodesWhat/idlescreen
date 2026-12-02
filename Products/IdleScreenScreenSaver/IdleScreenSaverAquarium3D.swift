@@ -96,7 +96,8 @@ func observeIdleScreenSaverReduceMotionChanges(
 }
 
 /// Hosts the planted-tank web scene inside a saver view. Read-only: it loads the saved
-/// checkpoint if there is one, resumes the scene, and never edits. Any load or process
+/// checkpoint if there is one, resumes the scene (or holds a still frame when Reduce Motion
+/// is on), and never edits. Any load or process
 /// failure leaves the pixel tank drawing for the rest of the start/stop cycle.
 @MainActor
 final class IdleScreenSaverAquarium3DHost {

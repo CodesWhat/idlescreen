@@ -55,7 +55,7 @@ extension WebGLSurfaceSuites {
       }
     }
 
-    @Test func renderStillFrameDrawsOnceAndStaysPaused() async throws {
+    @Test func renderStillFrameNeedsPausedAndStaysPaused() async throws {
       let surface = IdleScreenAquariumWebSurface()
       defer { surface.releaseResources() }
       let resource = try #require(
