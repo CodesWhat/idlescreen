@@ -47,12 +47,16 @@ test.describe('content', () => {
     await expect(page.locator('#brew-command')).toHaveText('brew install --cask codeswhat/tap/idlescreen');
   });
 
-  test('lists the 20 procedural patterns by name and Pixel Materials', async ({ page }) => {
+  test('lists the 20 procedural patterns by name, Pixel Materials and the aquarium', async ({ page }) => {
     await page.goto('/');
     const chips = page.locator('.chips li');
     await expect(chips).toHaveCount(20);
     expect(await chips.allTextContents()).toEqual(patterns);
     await expect(page.getByRole('heading', { name: 'Pixel Materials' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Aquarium', level: 3 })).toBeVisible();
+    for (const layout of ['Driftwood and Stone', 'Dutch Garden', 'Iwagumi', 'Moss Jungle']) {
+      await expect(page.locator('#patterns')).toContainText(layout);
+    }
   });
 
   test('covers camera privacy, the display layouts and requirements', async ({ page }) => {
