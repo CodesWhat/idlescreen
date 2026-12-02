@@ -175,6 +175,15 @@ for required_text in \
   fi
 done
 
+# brew style (Cask/StanzaOrder) sorts depends_on stanzas by key, so arch comes
+# before macos.
+arch_line="$(grep -n '^  depends_on arch:' "$cask" | head -n 1 | cut -d: -f1 || true)"
+macos_line="$(grep -n '^  depends_on macos:' "$cask" | head -n 1 | cut -d: -f1 || true)"
+if [[ -z "$arch_line" || -z "$macos_line" ]] || ((arch_line >= macos_line)); then
+  echo "FAIL: generated cask must list depends_on arch before depends_on macos" >&2
+  exit 1
+fi
+
 # The app installs as /Applications/IdleScreen.app. A target: would rename it
 # away from the product name again.
 if grep -Eq '^  app .*target:' "$cask"; then

@@ -1,6 +1,6 @@
 # IdleScreen
 
-> IdleScreen is a free, MIT-licensed, signed and notarized macOS screen saver with a native companion app. It turns procedural scenes or a live camera into a Metal-rendered field of animated characters. It supports macOS 26 (Tahoe), macOS 27 has not been tested yet, and it is built for Apple silicon Macs only, from CodesWhat.
+> IdleScreen is a free, MIT-licensed, signed and notarized macOS screen saver with a native companion app. It turns procedural scenes or a live camera into a Metal-rendered field of animated characters. The Aquarium pattern is a 3D planted tank on a table with four built-in layouts and fish, shrimp and snails you can add or remove. It supports macOS 26 (Tahoe), macOS 27 has not been tested yet, and it is built for Apple silicon Macs only, from CodesWhat.
 
 Install the signed DMG from the latest release or with Homebrew: `brew install --cask codeswhat/tap/idlescreen`. Camera access is requested only when you choose a camera effect. A separately signed, sandboxed camera agent owns the camera. Frames stay in a local mailbox and aren't sent over the network or written to logs.
 
@@ -11,7 +11,7 @@ Install the signed DMG from the latest release or with Homebrew: `brew install -
 
 ## Learn more
 
-- [Product page](https://idlescreen.codeswhat.com/): patterns, camera mode, multiple displays, agent signals
+- [Product page](https://idlescreen.codeswhat.com/): patterns, aquarium, camera mode, multiple displays, agent signals
 - [Documentation](https://idlescreen.codeswhat.com/docs): getting started, using IdleScreen, troubleshooting, building, architecture, security, changelog
 - [README](https://github.com/CodesWhat/idlescreen#readme): quick start and what hasn't been verified on a device
 - [Architecture](https://github.com/CodesWhat/idlescreen/blob/main/docs/ARCHITECTURE.md): camera lifecycle, display scenes, local agent signals, security invariants
