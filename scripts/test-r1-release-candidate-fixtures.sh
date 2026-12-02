@@ -287,6 +287,10 @@ mock_codesign_main() {
 
 mock_product_verifier_main() {
   [[ $# -eq 2 && "$1" == */IdleScreen.app && "$2" == Release ]] || return 1
+  if [[ "${IDLESCREEN_FIXTURE_PRODUCT_VERIFIER_FAIL:-}" == YES ]]; then
+    echo 'FAIL: fixture inner product contract' >&2
+    return 1
+  fi
   append_event product-contracts
 }
 
@@ -299,6 +303,10 @@ mock_control_shim_builder_main() {
 
 mock_signing_verifier_main() {
   [[ $# -eq 2 && "$1" == */IdleScreen.app && "$2" == 3524374A2S ]] || return 1
+  if [[ "${IDLESCREEN_FIXTURE_SIGNING_VERIFIER_FAIL:-}" == YES ]]; then
+    echo 'FAIL: fixture inner signing contract' >&2
+    return 1
+  fi
   append_event provisioning-contracts
 }
 
@@ -636,6 +644,19 @@ expect_builder_failure dmg-signer-mismatch 'DMG signer does not match the app si
   /usr/bin/env IDLESCREEN_FIXTURE_SIGNER_MISMATCH=dmg
 expect_builder_failure missing-secure-timestamp 'secure timestamp' \
   /usr/bin/env IDLESCREEN_FIXTURE_NO_TIMESTAMP=helper
+# The inner verifier's own FAIL line has to reach the terminal and stay in
+# Evidence/, not vanish behind the outer verifier's generic message.
+expect_builder_failure inner-product-verifier-failure 'FAIL: fixture inner product contract' \
+  /usr/bin/env IDLESCREEN_FIXTURE_PRODUCT_VERIFIER_FAIL=YES
+/usr/bin/grep -Fq 'FAIL: fixture inner product contract' \
+  "$fixture_root/inner-product-verifier-failure/Evidence/developer-id-product.stderr.txt" ||
+  fail "builder did not keep the inner product verifier stderr in Evidence"
+expect_builder_failure inner-signing-verifier-failure 'FAIL: fixture inner signing contract' \
+  /usr/bin/env IDLESCREEN_FIXTURE_SIGNING_VERIFIER_FAIL=YES
+/usr/bin/grep -Fq 'FAIL: fixture inner signing contract' \
+  "$fixture_root/inner-signing-verifier-failure/Evidence/developer-id-product.stderr.txt" ||
+  fail "builder did not keep the inner signing verifier stderr in Evidence"
+
 expect_builder_failure missing-hardened-runtime 'hardened runtime' \
   /usr/bin/env IDLESCREEN_FIXTURE_NO_RUNTIME=renderer
 expect_builder_failure get-task-allow-entitlement 'signed entitlements are not exact' \
