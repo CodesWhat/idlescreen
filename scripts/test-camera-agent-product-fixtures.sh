@@ -192,6 +192,9 @@ expect_pass() {
 
   output="$($verifier "$app_path" Debug 2>&1)" ||
     fail "$description should pass, got: $output"
+  if grep -Fq 'unexpected error' <<<"$output"; then
+    fail "$description printed a spurious 'unexpected error': $output"
+  fi
   grep -Fq 'signature identity is ad-hoc' <<<"$output" ||
     fail "$description did not explicitly report its ad-hoc identity"
   echo "PASS: $description"
@@ -401,6 +404,23 @@ missing_inner_app="$scratch_root/missing-inner/IdleScreen.app"
 /bin/rm "$missing_inner_app/Contents/Helpers/IdleScreenCtl.app/Contents/MacOS/idlescreenctl"
 expect_fail 'missing control-tool inner executable' "$missing_inner_app" \
   'production product does not contain exactly'
+
+# A command the verifier does not wrap in fail() has to name itself instead of
+# dying silently. An unreadable directory makes the Mach-O enumeration's find
+# exit non-zero inside the pipeline, which fail() never sees. Root ignores
+# directory modes, so the case needs a non-root user.
+if [[ "$(/usr/bin/id -u)" -ne 0 ]]; then
+  unguarded_error_app="$scratch_root/unguarded-error/IdleScreen.app"
+  /usr/bin/ditto "$base_app" "$unguarded_error_app"
+  /bin/mkdir "$unguarded_error_app/Contents/Unreadable"
+  /bin/chmod 000 "$unguarded_error_app/Contents/Unreadable"
+  expect_fail 'unguarded command error' "$unguarded_error_app" 'unexpected error at line'
+  /bin/chmod 755 "$unguarded_error_app/Contents/Unreadable"
+else
+  grep -Fq "trap 'report_unexpected_error" "$verifier" ||
+    fail "verifier does not install its ERR trap"
+  echo 'PASS: ERR trap is installed (root cannot build an unreadable fixture)'
+fi
 
 # Release verification decodes an Apple-signed CMS provisioning profile and
 # matches its DeveloperCertificates against the actual code-signing leaf.
