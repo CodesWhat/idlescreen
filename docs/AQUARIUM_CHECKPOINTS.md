@@ -77,8 +77,8 @@ remain unfinished work.
 
 ## Native storage
 
-The native store keeps the UTF-8 checkpoint in the shared container, in
-`planted-tank-v1.json`. Its file size is limited to 4 MiB. The renderer
+The native store keeps the UTF-8 checkpoint in the shared App Group container (development builds without it use
+Application Support/IdleScreen Development), in `planted-tank-v1.json`. Its file size is limited to 4 MiB. The renderer
 validates the complete domain state; the store additionally checks the outer
 format and size.
 
