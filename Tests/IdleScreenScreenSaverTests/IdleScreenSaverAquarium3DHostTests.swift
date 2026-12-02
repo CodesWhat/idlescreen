@@ -6,6 +6,7 @@ import Testing
 @MainActor
 private final class FakeAquarium3DSurface: IdleScreenSaverAquarium3DSurface {
   enum Script { case succeed, failLoad, hang }
+  struct HoldStillFailure: Error {}
 
   let hostView = NSView(frame: .zero)
   var onProcessTerminated: (@MainActor () -> Void)?
@@ -14,6 +15,12 @@ private final class FakeAquarium3DSurface: IdleScreenSaverAquarium3DSurface {
   private(set) var appliedPerformance: IdleScreenSaverAquarium3DPerformance?
   private(set) var resumed = false
   private(set) var restoredBytes: Int?
+  private(set) var holdStillCalls = 0
+  private(set) var pauseCalls = 0
+  private(set) var resumeCalls = 0
+  private(set) var events: [String] = []
+  var failsHoldStill = false
+  var onResume: (@MainActor () -> Void)?
 
   func load(sceneURL: URL) async throws {
     switch script {
@@ -29,9 +36,26 @@ private final class FakeAquarium3DSurface: IdleScreenSaverAquarium3DSurface {
 
   func applyPerformance(_ performance: IdleScreenSaverAquarium3DPerformance) async throws {
     appliedPerformance = performance
+    events.append("apply")
   }
 
-  func resume() async throws { resumed = true }
+  func resume() async throws {
+    resumed = true
+    resumeCalls += 1
+    events.append("resume")
+    onResume?()
+  }
+
+  func pause() async throws {
+    pauseCalls += 1
+    events.append("pause")
+  }
+
+  func holdStill() async throws {
+    holdStillCalls += 1
+    events.append("holdStill")
+    if failsHoldStill { throw HoldStillFailure() }
+  }
 
   func releaseResources() {
     released = true
@@ -49,12 +73,17 @@ struct IdleScreenSaverAquarium3DHostTests {
     sceneURL: URL? = URL(fileURLWithPath: "/tmp/idlescreen-test-scene.html"),
     performance: @escaping () -> IdleScreenSaverAquarium3DPerformance = { .plugged },
     power: PowerBox = PowerBox(),
+    motion: MotionBox = MotionBox(),
+    failsHoldStill: Bool = false,
+    flipsMotionDuringResume: Bool = false,
     surfaces: SurfaceBox
   ) -> IdleScreenSaverAquarium3DHost {
     IdleScreenSaverAquarium3DHost(
       makeSurface: {
         let surface = FakeAquarium3DSurface()
         surface.script = script
+        surface.failsHoldStill = failsHoldStill
+        if flipsMotionDuringResume { surface.onResume = { motion.enabled = true } }
         surfaces.all.append(surface)
         return surface
       },
@@ -64,7 +93,24 @@ struct IdleScreenSaverAquarium3DHostTests {
         power.handler = handler
         power.observerCount += 1
         return { power.handler = nil }
+      },
+      reduceMotion: { motion.enabled },
+      observeReduceMotion: { handler in
+        motion.handler = handler
+        motion.observerCount += 1
+        return {
+          motion.handler = nil
+          motion.stopCount += 1
+        }
       })
+  }
+
+  @MainActor
+  final class MotionBox {
+    var enabled = false
+    var handler: (@MainActor () -> Void)?
+    var observerCount = 0
+    var stopCount = 0
   }
 
   @MainActor
@@ -76,6 +122,11 @@ struct IdleScreenSaverAquarium3DHostTests {
   @MainActor
   final class SurfaceBox {
     fileprivate var all: [FakeAquarium3DSurface] = []
+  }
+
+  private func fire(_ handler: (@MainActor () -> Void)?) throws {
+    let handler = try #require(handler)
+    handler()
   }
 
   private func settle(_ host: IdleScreenSaverAquarium3DHost) async {
@@ -125,6 +176,141 @@ struct IdleScreenSaverAquarium3DHostTests {
 
     host.teardown()
     #expect(power.handler == nil)
+  }
+
+  @Test("Reduce Motion on holds one still frame after the budget and never resumes")
+  func reduceMotionHoldsStill() async throws {
+    let boxes = SurfaceBox()
+    let motion = MotionBox()
+    motion.enabled = true
+    let host = makeHost(performance: { .conserving }, motion: motion, surfaces: boxes)
+    let container = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
+
+    host.engage(in: container, checkpointURL: missingCheckpoint)
+    await settle(host)
+    let surface = try #require(boxes.all.first)
+    #expect(host.phase == .running)
+    #expect(!surface.resumed)
+    #expect(surface.holdStillCalls == 1)
+    #expect(surface.appliedPerformance == .conserving)
+    #expect(surface.events == ["apply", "holdStill"])
+    #expect(surface.hostView.alphaValue == 1)
+    host.teardown()
+  }
+
+  @Test("turning Reduce Motion off while running resumes the scene")
+  func reduceMotionOffResumes() async throws {
+    let boxes = SurfaceBox()
+    let motion = MotionBox()
+    motion.enabled = true
+    let host = makeHost(motion: motion, surfaces: boxes)
+    host.engage(in: NSView(frame: .zero), checkpointURL: missingCheckpoint)
+    await settle(host)
+    let surface = try #require(boxes.all.first)
+
+    motion.enabled = false
+    try fire(motion.handler)
+    for _ in 0..<200 where surface.resumeCalls == 0 { await Task.yield() }
+    #expect(surface.resumeCalls == 1)
+    #expect(surface.pauseCalls == 0)
+    #expect(host.phase == .running)
+
+    try fire(motion.handler)
+    for _ in 0..<20 { await Task.yield() }
+    #expect(surface.resumeCalls == 1)
+    host.teardown()
+  }
+
+  @Test("Reduce Motion turning on while startup is still resuming is picked up once running")
+  func reduceMotionChangedDuringStartupIsReconciled() async throws {
+    let boxes = SurfaceBox()
+    let motion = MotionBox()
+    let host = makeHost(motion: motion, flipsMotionDuringResume: true, surfaces: boxes)
+    host.engage(in: NSView(frame: .zero), checkpointURL: missingCheckpoint)
+    await settle(host)
+    let surface = try #require(boxes.all.first)
+    for _ in 0..<200 where surface.pauseCalls == 0 { await Task.yield() }
+    #expect(surface.pauseCalls == 1)
+    #expect(host.phase == .running)
+    host.teardown()
+  }
+
+  @Test("turning Reduce Motion on while running pauses once, and repeats are no-ops")
+  func reduceMotionOnPauses() async throws {
+    let boxes = SurfaceBox()
+    let motion = MotionBox()
+    let host = makeHost(motion: motion, surfaces: boxes)
+    host.engage(in: NSView(frame: .zero), checkpointURL: missingCheckpoint)
+    await settle(host)
+    let surface = try #require(boxes.all.first)
+    #expect(surface.resumeCalls == 1)
+
+    motion.enabled = true
+    try fire(motion.handler)
+    for _ in 0..<200 where surface.pauseCalls == 0 { await Task.yield() }
+    #expect(surface.pauseCalls == 1)
+
+    try fire(motion.handler)
+    for _ in 0..<20 { await Task.yield() }
+    #expect(surface.pauseCalls == 1)
+    #expect(surface.resumeCalls == 1)
+    #expect(host.phase == .running)
+    host.teardown()
+  }
+
+  @Test("a power change while holding still re-applies the budget, then holds still again")
+  func powerChangeWhileStillRedraws() async throws {
+    let boxes = SurfaceBox()
+    let power = PowerBox()
+    let motion = MotionBox()
+    motion.enabled = true
+    var current = IdleScreenSaverAquarium3DPerformance.plugged
+    let host = makeHost(
+      performance: { current }, power: power, motion: motion, surfaces: boxes)
+    host.engage(in: NSView(frame: .zero), checkpointURL: missingCheckpoint)
+    await settle(host)
+    let surface = try #require(boxes.all.first)
+    #expect(surface.holdStillCalls == 1)
+
+    current = .conserving
+    try fire(power.handler)
+    for _ in 0..<200 where surface.holdStillCalls < 2 { await Task.yield() }
+    #expect(surface.holdStillCalls == 2)
+    #expect(surface.appliedPerformance == .conserving)
+    #expect(surface.events == ["apply", "holdStill", "apply", "holdStill"])
+    #expect(!surface.resumed)
+    host.teardown()
+  }
+
+  @Test("teardown stops the Reduce Motion observer exactly once")
+  func teardownStopsReduceMotionObserver() async throws {
+    let boxes = SurfaceBox()
+    let motion = MotionBox()
+    let host = makeHost(motion: motion, surfaces: boxes)
+    host.engage(in: NSView(frame: .zero), checkpointURL: missingCheckpoint)
+    await settle(host)
+    #expect(motion.observerCount == 1)
+
+    host.teardown()
+    host.teardown()
+    #expect(motion.stopCount == 1)
+    #expect(motion.handler == nil)
+  }
+
+  @Test("a still frame that fails falls back to the pixel tank")
+  func holdStillFailureFallsBack() async throws {
+    let boxes = SurfaceBox()
+    let motion = MotionBox()
+    motion.enabled = true
+    let host = makeHost(motion: motion, failsHoldStill: true, surfaces: boxes)
+    let container = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
+    host.engage(in: container, checkpointURL: missingCheckpoint)
+    await settle(host)
+    let surface = try #require(boxes.all.first)
+    #expect(host.phase == .failed)
+    #expect(surface.released)
+    #expect(container.subviews.isEmpty)
+    #expect(motion.observerCount == 0)
   }
 
   @Test("a failed load falls back to the pixel tank and stays failed until teardown")
