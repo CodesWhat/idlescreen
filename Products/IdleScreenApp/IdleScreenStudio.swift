@@ -285,6 +285,7 @@ struct StudioView: View {
   @State private var isLoupeEnabled = false
   @State private var loupePointerLocation: CGPoint?
   @State private var studioClockStartedAt = Date()
+  @State private var aquariumPreview = IdleScreenStudioAquariumPreview()
   @State private var isSaveLookPresented = false
   @State private var lookNameDraft = ""
   @State private var lookBeingRenamed: IdleScreenSavedLook?
@@ -445,7 +446,17 @@ struct StudioView: View {
             }
             .background(.black)
 
+            if wantsAquarium3DPreview, aquariumPreview.isPresenting,
+              let hostView = aquariumPreview.hostView
+            {
+              IdleScreenStudioAquariumPreviewHost(hostView: hostView)
+                .frame(width: canvasSize.width, height: canvasSize.height)
+                .opacity(aquariumPreview.phase == .running ? 1 : 0)
+                .allowsHitTesting(false)
+            }
+
             if isLoupeEnabled,
+              !(wantsAquarium3DPreview && aquariumPreview.phase == .running),
               let loupePointerLocation
             {
               TimelineView(
@@ -485,6 +496,29 @@ struct StudioView: View {
       }
       .frame(width: geometry.size.width, height: geometry.size.height)
     }
+    .task(id: wantsAquarium3DPreview) {
+      if wantsAquarium3DPreview {
+        aquariumPreview.start()
+      } else {
+        aquariumPreview.stop()
+      }
+    }
+    .onDisappear { aquariumPreview.stop() }
+  }
+
+  /// The Scene tab previews the saver's 3D tank for the Aquarium scene. It stays off while
+  /// another tab is showing, so the Aquarium tab's editor and this preview never both hold a
+  /// WebGL context.
+  private var wantsAquarium3DPreview: Bool {
+    var isQuietDisplay = false
+    if case .quiet? = previewAssignment?.role { isQuietDisplay = true }
+    return navigation.destination == .studio
+      && cameraClient.isMainWindowPresentationActive
+      && IdleScreenStudioAquariumPreview.shouldPresent(
+        patternRawValue: previewRendererConfiguration(at: Date()).patternRawValue,
+        mode: previewRendererMode,
+        isQuietDisplay: isQuietDisplay,
+        reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
   }
 
   private var rendererMode: IdleScreenRendererMode {
