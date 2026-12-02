@@ -15,12 +15,16 @@ protocol IdleScreenSaverAquarium3DSurface: AnyObject {
   func restoreCheckpoint(_ data: Data) async throws
   func applyPerformance(_ performance: IdleScreenSaverAquarium3DPerformance) async throws
   func resume() async throws
+  func pause() async throws
+  /// Draws one frame and leaves the scene stopped (Reduce Motion).
+  func holdStill() async throws
   func releaseResources()
 }
 
 extension IdleScreenAquariumWebSurface: IdleScreenSaverAquarium3DSurface {
   var hostView: NSView { view }
   func restoreCheckpoint(_ data: Data) async throws { _ = try await restoreTank(from: data) }
+  func holdStill() async throws { try await renderStillFrame() }
   func applyPerformance(_ performance: IdleScreenSaverAquarium3DPerformance) async throws {
     try await setRasterCeiling(performance.rasterCeiling)
     try await setFrameRateCap(performance.framesPerSecond)
@@ -77,6 +81,20 @@ func observeIdleScreenSaverPowerChanges(
   }
 }
 
+/// Calls `handler` on the main queue whenever the Reduce Motion setting changes.
+/// Returns the function that stops observing.
+@MainActor
+func observeIdleScreenSaverReduceMotionChanges(
+  _ handler: @escaping @MainActor () -> Void
+) -> () -> Void {
+  let center = NSWorkspace.shared.notificationCenter
+  let observer = center.addObserver(
+    forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil,
+    queue: .main
+  ) { _ in MainActor.assumeIsolated { handler() } }
+  return { center.removeObserver(observer) }
+}
+
 /// Hosts the planted-tank web scene inside a saver view. Read-only: it loads the saved
 /// checkpoint if there is one, resumes the scene, and never edits. Any load or process
 /// failure leaves the pixel tank drawing for the rest of the start/stop cycle.
@@ -100,6 +118,10 @@ final class IdleScreenSaverAquarium3DHost {
   private let performance: () -> IdleScreenSaverAquarium3DPerformance
   private let observePower: (@escaping @MainActor () -> Void) -> () -> Void
   private var stopObservingPower: (() -> Void)?
+  private let reduceMotion: () -> Bool
+  private let observeReduceMotion: (@escaping @MainActor () -> Void) -> () -> Void
+  private var stopObservingReduceMotion: (() -> Void)?
+  private var isHoldingStill = false
 
   init(
     makeSurface: @escaping () -> any IdleScreenSaverAquarium3DSurface = {
@@ -111,9 +133,17 @@ final class IdleScreenSaverAquarium3DHost {
     },
     observePower: @escaping (@escaping @MainActor () -> Void) -> () -> Void = {
       observeIdleScreenSaverPowerChanges($0)
+    },
+    reduceMotion: @escaping () -> Bool = {
+      NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    },
+    observeReduceMotion: @escaping (@escaping @MainActor () -> Void) -> () -> Void = {
+      observeIdleScreenSaverReduceMotionChanges($0)
     }
   ) {
     self.observePower = observePower
+    self.reduceMotion = reduceMotion
+    self.observeReduceMotion = observeReduceMotion
     self.makeSurface = makeSurface
     self.sceneURL = sceneURL
     self.performance = performance
@@ -162,15 +192,24 @@ final class IdleScreenSaverAquarium3DHost {
         let budget = self.performance()
         try await surface.applyPerformance(budget)
         guard self.generation == token else { return }
-        try await surface.resume()
+        let still = self.reduceMotion()
+        if still {
+          try await surface.holdStill()
+        } else {
+          try await surface.resume()
+        }
         guard self.generation == token else { return }
+        self.isHoldingStill = still
         web.alphaValue = 1
         self.phase = .running
         self.stopObservingPower = self.observePower { [weak self] in
           self?.reapplyPerformance(generation: token)
         }
+        self.stopObservingReduceMotion = self.observeReduceMotion { [weak self] in
+          self?.applyReduceMotion(generation: token)
+        }
         aquarium3DLogger.info(
-          "3D aquarium running fps=\(budget.framesPerSecond, privacy: .public) rasterCeiling=\(budget.rasterCeiling, privacy: .public)"
+          "3D aquarium running fps=\(budget.framesPerSecond, privacy: .public) rasterCeiling=\(budget.rasterCeiling, privacy: .public) still=\(still, privacy: .public)"
         )
       } catch {
         guard let self, self.generation == token else { return }
@@ -186,6 +225,30 @@ final class IdleScreenSaverAquarium3DHost {
     Task { [weak self] in
       do {
         try await surface.applyPerformance(budget)
+        // A raster ceiling change resizes and clears the canvas, so redraw the held frame.
+        if self?.generation == token, self?.isHoldingStill == true {
+          try await surface.holdStill()
+        }
+      } catch {
+        guard let self, self.generation == token else { return }
+        self.fail(error)
+      }
+    }
+  }
+
+  /// Reduce Motion changed while running: hold a still frame, or start animating again.
+  private func applyReduceMotion(generation token: Int) {
+    guard phase == .running, generation == token, let surface else { return }
+    let still = reduceMotion()
+    guard still != isHoldingStill else { return }
+    isHoldingStill = still
+    Task { [weak self] in
+      do {
+        if still {
+          try await surface.pause()
+        } else {
+          try await surface.resume()
+        }
       } catch {
         guard let self, self.generation == token else { return }
         self.fail(error)
@@ -243,6 +306,9 @@ final class IdleScreenSaverAquarium3DHost {
   private func release() {
     stopObservingPower?()
     stopObservingPower = nil
+    stopObservingReduceMotion?()
+    stopObservingReduceMotion = nil
+    isHoldingStill = false
     surface?.onProcessTerminated = nil
     surface?.releaseResources()
     surface = nil
