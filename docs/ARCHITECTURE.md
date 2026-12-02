@@ -73,6 +73,20 @@ compute pass. The CPU procedural implementation remains the deterministic
 reference and fallback. Parity tests cover every pattern, viewport, seed,
 brightness, contrast, and glyph choice.
 
+## Aquarium
+
+The Aquarium scene is a 3D planted tank. The saver hosts a WebKit view that
+loads the aquarium page from the app bundle
+(`Sources/IdleScreenRenderer/Resources/AquariumRuntime/index.html`) and restores
+the checkpoint the Aquarium tab saved. The flat pixel renderer remains for the
+System Settings preview, quiet displays and as the fallback when the 3D tank
+can't start. See [Aquarium runtime](AQUARIUM_RUNTIME.md).
+
+The screen saver extension carries the sandbox outgoing-connections entitlement
+(`com.apple.security.network.client`) because WebKit's GPU process won't start
+without it. Nothing in the saver uses it to connect out. The aquarium page's
+Content-Security-Policy is `default-src 'none'` with `connect-src 'none'`.
+
 ## Local agent signals
 
 Codex and Claude integrations are opt-in. Their hook adapters accept bounded
@@ -95,6 +109,10 @@ priority, and display-destination rules.
 - Release builds reject `get-task-allow` and require hardened runtime.
 - App Group files are validated without following attacker-controlled symlinks.
 - Shared snapshots are private from creation and published atomically.
+- The screen saver extension's `com.apple.security.network.client` entitlement
+  exists only for WebKit's GPU process. The aquarium page loads from the app
+  bundle and its Content-Security-Policy blocks all connections
+  (`connect-src 'none'`).
 - No camera pixels or private agent content enter diagnostics or retained
   evidence.
 - Distribution verification covers every nested signature, entitlement,

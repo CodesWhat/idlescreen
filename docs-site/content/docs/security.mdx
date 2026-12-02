@@ -7,6 +7,7 @@ description: What stays on your Mac, the security invariants and how to report a
 
 - Camera frames stay inside the local App Group mailbox. They are not sent over the network, written to logs or retained as test evidence.
 - Camera access is requested only when you explicitly choose a camera effect.
+- The aquarium doesn't send anything anywhere. The screen saver extension carries the sandbox outgoing-connections entitlement (`com.apple.security.network.client`) only because WebKit's GPU process won't start without it. The aquarium page loads from the app bundle, and its Content-Security-Policy is `default-src 'none'` with `connect-src 'none'`, so the page can't open a connection. The saver and the aquarium runtime contain no network client code.
 - Agent signals never include prompt text, transcripts, commands, tool payloads, assistant responses, credentials or raw hook payloads, and there is no network listener.
 - No camera pixels or private agent content enter diagnostics or retained evidence.
 
@@ -14,6 +15,7 @@ description: What stays on your Mac, the security invariants and how to report a
 
 - The companion and the camera agent carry the camera entitlement, but only the camera agent links AVFoundation or calls camera APIs.
 - The screen saver can request camera demand only after the checked-in generated activation decision and shipping policy accept the observed host surface.
+- The screen saver's `com.apple.security.network.client` entitlement exists for WebKit's GPU process and nothing else. The aquarium page loads from the app bundle and can't make connections (`connect-src 'none'`).
 - The camera agent admits only the expected Team ID and bundle identities.
 - Release builds reject `get-task-allow` and require hardened runtime.
 - App Group files are validated without following attacker-controlled symlinks.

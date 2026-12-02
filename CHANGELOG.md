@@ -11,6 +11,11 @@ All notable changes to idlescreen are documented here. The project follows
   built-in layouts and lets you add and remove animals. The flat pixel tank is
   only the System Settings preview, the quiet displays and the fallback when the
   3D tank can't start.
+- The screen saver extension now carries the sandbox outgoing-connections
+  entitlement (`com.apple.security.network.client`). WebKit's GPU process won't
+  start in the sandbox without it, and the 3D aquarium needs WebKit. Nothing
+  connects out: the aquarium page loads from the app bundle and its
+  Content-Security-Policy is `default-src 'none'` with `connect-src 'none'`.
 - The iwagumi layout is stones only, with no driftwood.
 - The saver shows the 3D tank when the Camera scene has no camera frame and
   falls back to the aquarium. Before, that fallback drew the pixel tank.
