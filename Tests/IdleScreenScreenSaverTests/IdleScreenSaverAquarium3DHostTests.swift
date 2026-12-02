@@ -20,6 +20,7 @@ private final class FakeAquarium3DSurface: IdleScreenSaverAquarium3DSurface {
   private(set) var resumeCalls = 0
   private(set) var events: [String] = []
   var failsHoldStill = false
+  var onResume: (@MainActor () -> Void)?
 
   func load(sceneURL: URL) async throws {
     switch script {
@@ -42,6 +43,7 @@ private final class FakeAquarium3DSurface: IdleScreenSaverAquarium3DSurface {
     resumed = true
     resumeCalls += 1
     events.append("resume")
+    onResume?()
   }
 
   func pause() async throws {
@@ -73,6 +75,7 @@ struct IdleScreenSaverAquarium3DHostTests {
     power: PowerBox = PowerBox(),
     motion: MotionBox = MotionBox(),
     failsHoldStill: Bool = false,
+    flipsMotionDuringResume: Bool = false,
     surfaces: SurfaceBox
   ) -> IdleScreenSaverAquarium3DHost {
     IdleScreenSaverAquarium3DHost(
@@ -80,6 +83,7 @@ struct IdleScreenSaverAquarium3DHostTests {
         let surface = FakeAquarium3DSurface()
         surface.script = script
         surface.failsHoldStill = failsHoldStill
+        if flipsMotionDuringResume { surface.onResume = { motion.enabled = true } }
         surfaces.all.append(surface)
         return surface
       },
@@ -214,6 +218,20 @@ struct IdleScreenSaverAquarium3DHostTests {
     try fire(motion.handler)
     for _ in 0..<20 { await Task.yield() }
     #expect(surface.resumeCalls == 1)
+    host.teardown()
+  }
+
+  @Test("Reduce Motion turning on while startup is still resuming is picked up once running")
+  func reduceMotionChangedDuringStartupIsReconciled() async throws {
+    let boxes = SurfaceBox()
+    let motion = MotionBox()
+    let host = makeHost(motion: motion, flipsMotionDuringResume: true, surfaces: boxes)
+    host.engage(in: NSView(frame: .zero), checkpointURL: missingCheckpoint)
+    await settle(host)
+    let surface = try #require(boxes.all.first)
+    for _ in 0..<200 where surface.pauseCalls == 0 { await Task.yield() }
+    #expect(surface.pauseCalls == 1)
+    #expect(host.phase == .running)
     host.teardown()
   }
 

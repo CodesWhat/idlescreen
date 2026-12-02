@@ -209,6 +209,8 @@ final class IdleScreenSaverAquarium3DHost {
         self.stopObservingReduceMotion = self.observeReduceMotion { [weak self] in
           self?.applyReduceMotion(generation: token)
         }
+        // The setting may have changed while startup was awaiting, before the observer existed.
+        self.applyReduceMotion(generation: token)
         aquarium3DLogger.info(
           "3D aquarium running fps=\(budget.framesPerSecond, privacy: .public) rasterCeiling=\(budget.rasterCeiling, privacy: .public) still=\(still, privacy: .public)"
         )
