@@ -518,10 +518,11 @@ validate_exact_entitlements() {
         elif $kind == "extension" then
           $root["com.apple.security.app-sandbox"] == true
           and $root["com.apple.security.cs.disable-library-validation"] == true
+          and $root["com.apple.security.network.client"] == true
           and $root["com.apple.security.temporary-exception.mach-lookup.global-name"] ==
             ["com.apple.CARenderServer", "com.apple.CoreDisplay.master", "com.apple.ViewBridgeAuxiliary"]
           and (($root | keys) - ["com.apple.security.get-task-allow"] | sort) ==
-            (["com.apple.application-identifier", "com.apple.developer.team-identifier", "com.apple.security.app-sandbox", "com.apple.security.application-groups", "com.apple.security.cs.disable-library-validation", "com.apple.security.temporary-exception.mach-lookup.global-name"] | sort)
+            (["com.apple.application-identifier", "com.apple.developer.team-identifier", "com.apple.security.app-sandbox", "com.apple.security.application-groups", "com.apple.security.cs.disable-library-validation", "com.apple.security.network.client", "com.apple.security.temporary-exception.mach-lookup.global-name"] | sort)
         elif $kind == "helper" then
           $root["com.apple.security.app-sandbox"] == true
           and $root["com.apple.security.device.camera"] == true
