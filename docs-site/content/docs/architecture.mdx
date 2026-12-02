@@ -52,7 +52,7 @@ One coordinator per process converts the current display topology into an immuta
 
 The companion preview and the screen saver consume the same planner output. Pixel Materials uses the same topology boundary so shared terrain and world edges stay stable across view recreation and display changes.
 
-The Aquarium scene is different. The saver hosts a WebKit view that loads the 3D aquarium page from the app bundle (`Sources/IdleScreenRenderer/Resources/AquariumRuntime`). The page's Content-Security-Policy is `default-src 'none'` with `connect-src 'none'`. The screen saver extension carries the sandbox outgoing-connections entitlement (`com.apple.security.network.client`) because WebKit's GPU process won't start without it. Nothing in the saver uses it to connect out. The flat pixel tank stays for the System Settings preview, quiet displays and as the fallback when the 3D tank can't start.
+The Aquarium scene is different. The saver hosts a WebKit view that loads the 3D aquarium page from the app bundle (`Sources/IdleScreenRenderer/Resources/AquariumRuntime`). The page's Content-Security-Policy is `default-src 'none'` with `connect-src 'none'`. The screen saver extension carries the sandbox outgoing-connections entitlement (`com.apple.security.network.client`) because WebKit's GPU process won't start without it. Nothing in the saver uses it to connect out. The flat pixel tank stays for the System Settings preview, the Subdued quiet display and as the fallback when the 3D tank can't start.
 
 Procedural modes generate their glyph instances through a bounded Metal compute pass. The CPU implementation remains the deterministic reference and fallback, and parity tests cover every pattern, viewport, seed, brightness, contrast and glyph choice.
 

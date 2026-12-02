@@ -79,7 +79,7 @@ The Aquarium scene is a 3D planted tank. The saver hosts a WebKit view that
 loads the aquarium page from the app bundle
 (`Sources/IdleScreenRenderer/Resources/AquariumRuntime/index.html`) and restores
 the checkpoint the Aquarium tab saved. The flat pixel renderer remains for the
-System Settings preview, quiet displays and as the fallback when the 3D tank
+System Settings preview, the Subdued quiet display and as the fallback when the 3D tank
 can't start. See [Aquarium runtime](AQUARIUM_RUNTIME.md).
 
 The screen saver extension carries the sandbox outgoing-connections entitlement

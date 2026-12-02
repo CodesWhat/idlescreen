@@ -12,7 +12,7 @@ All notable changes to idlescreen are documented here. The project follows
 
 - The aquarium is now the 3D planted tank on a table. The Aquarium tab has four
   built-in layouts and lets you add and remove animals. The flat pixel tank is
-  only the System Settings preview, the quiet displays and the fallback when the
+  only the System Settings preview, the Subdued quiet display and the fallback when the
   3D tank can't start.
 - The screen saver extension now carries the sandbox outgoing-connections
   entitlement (`com.apple.security.network.client`). WebKit's GPU process won't
@@ -27,9 +27,10 @@ All notable changes to idlescreen are documented here. The project follows
 - The release builder uses the App Store Connect API key by default when it's
   configured, and falls back to the notarytool Keychain profile only when it
   isn't.
-- The pre-push Debug build runs only when the pushed commits touch or delete
+- The pre-push Debug build runs when the pushed commits touch or delete
   files in `Sources`, `Products`, `Support` or `Tests`, `project.yml` or the
-  Xcode project. CI still builds every PR that changes them.
+  Xcode project. It also runs when no base branch is found or the merge-base
+  or diff lookup fails. CI still builds every PR that changes them.
 
 ### Removed
 
