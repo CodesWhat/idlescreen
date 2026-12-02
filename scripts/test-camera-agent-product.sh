@@ -1,6 +1,6 @@
 #!/bin/bash
 
-set -euo pipefail
+set -Eeuo pipefail
 
 script_root="$(cd "$(dirname "$0")" && pwd)"
 profile_policy="$script_root/camera-agent-profile-policy.sh"
@@ -76,7 +76,28 @@ opposite_agent_plist="$launch_agents_path/$opposite_mach_service.plist"
 scratch_root="$(mktemp -d /tmp/idlescreen-camera-agent-product.XXXXXX)"
 trap '/bin/rm -rf "$scratch_root"' EXIT
 
+# A command that dies under set -e without going through fail() used to leave no
+# FAIL line at all. The marker file keeps this to one report: fail() writes it
+# before exiting (a fail() inside $(...) still makes the outer assignment error),
+# and the first unexpected error writes it so inherited traps in nested
+# subshells do not repeat the line.
+failure_marker="$scratch_root/failure-reported"
+
+report_unexpected_error() {
+  local status="$1"
+  local line="$2"
+  local command="$3"
+
+  if [[ ! -e "$failure_marker" ]]; then
+    : >"$failure_marker"
+    echo "FAIL: unexpected error at line $line: $command (exit $status)" >&2
+  fi
+  return 0
+}
+trap 'report_unexpected_error "$?" "$LINENO" "$BASH_COMMAND"' ERR
+
 fail() {
+  : >"$failure_marker"
   echo "FAIL: $*" >&2
   exit 1
 }
@@ -405,11 +426,9 @@ control_tool_signature="$(signed_value "$control_tool_executable" Signature)"
 # Release build, such as Apple Development, still ships the bare entitled tool,
 # which AMFI kills, so it is not launch-tested here and remains unlaunchable.
 if [[ -n "$control_tool_shim" && "$control_tool_signature" != adhoc ]]; then
-  set +e
+  control_tool_status=0
   "$control_tool_launcher" status --provider codex --session product-smoke \
-    --state invalid >/dev/null 2>&1
-  control_tool_status=$?
-  set -e
+    --state invalid >/dev/null 2>&1 || control_tool_status=$?
   [[ "$control_tool_status" -eq 64 ]] ||
     fail "signed control tool did not launch and reject a bad state with exit 64 (got $control_tool_status)"
   if [[ "$configuration" == Release ]]; then
@@ -417,11 +436,10 @@ if [[ -n "$control_tool_shim" && "$control_tool_signature" != adhoc ]]; then
     # with no event is rejected as malformed (65) once the container resolves, or
     # accepted (0) when the provider is disabled. 69 means the sandboxed tool could
     # not resolve its App Group and 137 means AMFI killed it.
-    set +e
+    control_tool_hook_status=0
     /usr/bin/printf '{}' | "$control_tool_launcher" hook --provider claude \
-      --app-group "$expected_app_group" --installation idlescreen-v1 >/dev/null 2>&1
-    control_tool_hook_status=$?
-    set -e
+      --app-group "$expected_app_group" --installation idlescreen-v1 >/dev/null 2>&1 ||
+      control_tool_hook_status=$?
     [[ "$control_tool_hook_status" -eq 65 || "$control_tool_hook_status" -eq 0 ]] ||
       fail "signed control tool hook command did not reach the shared container (got $control_tool_hook_status)"
   fi
