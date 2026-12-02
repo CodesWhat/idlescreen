@@ -14,7 +14,6 @@ struct IdleScreenAquariumAnimal: Equatable {
   let activity: IdleScreenAquariumActivity
   let animationPhase: Int
   let strikeProgress: Double
-  var shelterIndex: Int? = nil
 }
 
 /// Samples presentation behavior without coupling animal motion to frame rate

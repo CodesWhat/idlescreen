@@ -1,8 +1,9 @@
 # Planted tank checkpoints
 
 The planted-tank workbench saves its layout, scene configuration and ecosystem
-as one checkpoint. It uses a separate file from the existing native tank
-library. Existing tank selections and files are not migrated or replaced.
+as one checkpoint. The Aquarium tab writes it and the screen saver restores it.
+Pixel tanks saved by 0.5.0 are not migrated. Their files stay on disk untouched
+and nothing reads them.
 
 The renderer restores only into a fresh, paused runtime. It validates the
 checkpoint before reconstructing the scene, then binds visuals to the saved
@@ -76,8 +77,8 @@ remain unfinished work.
 
 ## Native storage
 
-The native store keeps the UTF-8 checkpoint beside the existing aquarium
-library, in `planted-tank-v1.json`. Its file size is limited to 4 MiB. The renderer
+The native store keeps the UTF-8 checkpoint in the shared App Group container (development builds without it use
+Application Support/IdleScreen Development), in `planted-tank-v1.json`. Its file size is limited to 4 MiB. The renderer
 validates the complete domain state; the store additionally checks the outer
 format and size.
 
@@ -91,9 +92,9 @@ Successful layout edits, explicit saves and leaving the workspace save a
 checkpoint. Reopening a saved tank prepares a fresh surface before replacing
 the current one. A failed reload keeps the current tank and its undo history.
 The checkpoint resumes its saved simulation time; offline advancement is not
-implemented in this workbench. Final app-termination synchronization and desktop/screensaver
-ownership remain integration work. A successful unit test or unsigned WebKit
-restore is not evidence of installed screen-saver behavior.
+implemented in this workbench. Final app-termination synchronization remains
+integration work. A successful unit test or unsigned WebKit restore is not
+evidence of installed screen-saver behavior.
 
 The compile-gate workspace uses an in-memory editor. Storage tests explicitly
 inject temporary file URLs, so offscreen UI tests cannot write the user's tank.

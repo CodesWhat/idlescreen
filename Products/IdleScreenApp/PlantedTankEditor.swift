@@ -16,7 +16,7 @@ final class IdleScreenPlantedTankEditor {
     #else
       return IdleScreenPlantedTankEditor(
         store: IdleScreenPlantedTankStore(
-          fileURL: IdleScreenAquariumProduct.storeURL().deletingLastPathComponent()
+          fileURL: IdleScreenAquariumProduct.storeDirectory()
             .appendingPathComponent("planted-tank-v1.json")))
     #endif
   }
@@ -270,6 +270,7 @@ final class IdleScreenPlantedTankEditor {
     case add(assetID: String, id: String)
     case restore(archive: Data, id: String)
     case settings(IdleScreenAquariumWebSurface.TankSettings)
+    case layout(String)
   }
   private var animalUndoStack: [ReplacementEdit] = []
   private var animalRedoStack: [ReplacementEdit] = []
@@ -279,6 +280,13 @@ final class IdleScreenPlantedTankEditor {
   func applySettings(_ settings: IdleScreenAquariumWebSurface.TankSettings) async {
     guard settings != snapshot?.settings else { return }
     _ = await replaceTank(.settings(settings))
+  }
+
+  /// Rebuilds the tank in a built-in layout and saves it. The animals already in the tank stay.
+  func selectLayout(id: String) async {
+    guard let snapshot, snapshot.layout != id, snapshot.layouts.contains(where: { $0.id == id })
+    else { return }
+    _ = await replaceTank(.layout(id))
   }
 
   func addAnimal(assetID: String) async {
@@ -331,6 +339,8 @@ final class IdleScreenPlantedTankEditor {
       if previous.state == .running { try await previous.pause() }
       var data: Data
       switch edit {
+      case .layout:
+        data = try await previous.exportTank(id: "planted-tank", name: "Planted tank")
       case .settings(let settings):
         data = try await previous.prepareSettings(
           settings, id: "planted-tank", name: "Planted tank")
@@ -353,6 +363,10 @@ final class IdleScreenPlantedTankEditor {
       var restored = try await candidate.beginEditing()
       var returnedID: String?
       switch edit {
+      case .layout(let id):
+        restored = try await candidate.loadLayout(id: id)
+        data = try await candidate.exportTank(id: "planted-tank", name: "Planted tank")
+        inverse = snapshot?.layout.map { .layout($0) }
       case .add(let assetID, let id):
         restored = try await candidate.stageStockAddition(assetID: assetID, id: id)
         data = try await candidate.exportTank(id: "planted-tank", name: "Planted tank")

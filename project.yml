@@ -974,6 +974,7 @@ targets:
     platform: macOS
     sources:
       - path: Products/IdleScreenScreenSaver/IdleScreenSaverView.swift
+      - path: Products/IdleScreenScreenSaver/IdleScreenSaverAquarium3D.swift
       - path: Products/IdleScreenScreenSaver/IdleScreenSaverCameraClient.swift
       - path: Products/IdleScreenScreenSaver/Private/IdleScreenSaverHostActivity.m
       - path: Sources/IdleScreenProduct/RendererConfigurationBridge.swift

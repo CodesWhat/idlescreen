@@ -167,9 +167,6 @@ struct ContentView: View {
     .onChange(of: model.configuration.revision, initial: true) {
       _, _ in updateDisplayPresentation()
     }
-    .onChange(of: IdleScreenAquariumController.shared.library.revision) { _, _ in
-      updateDisplayPresentation()
-    }
     .onChange(of: displayCoordinator.latestSnapshot?.generation, initial: true) { _, _ in
       synchronizePreviewDisplay()
     }
@@ -197,12 +194,9 @@ struct ContentView: View {
   }
 
   private func updateDisplayPresentation() {
-    let library = IdleScreenAquariumController.shared.library
     _ = displayCoordinator.update(
-      settings: IdleScreenAquariumProduct.displaySettings(
-        configuration: model.configuration, library: library),
-      configurationRevision: IdleScreenAquariumProduct.presentationRevision(
-        configuration: model.configuration, library: library))
+      settings: model.configuration.display,
+      configurationRevision: model.configuration.revision)
   }
 
   private var showsSetup: Bool { !(setupCompleted || navigation.isSetupDeferred) }
@@ -525,7 +519,6 @@ struct StudioView: View {
     model.agentIntegration.configurationApplyingActiveAgentSignal(at: date)
       .rendererConfiguration(
         for: previewAssignment,
-        aquarium: IdleScreenAquariumController.shared.library,
         agentPresentations: model.agentIntegration.agentPresentations(at: date),
         reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
       )
@@ -2155,14 +2148,15 @@ private struct IdleScreenMetalViewHost: NSViewRepresentable {
 
   private var presentedConfiguration: IdleScreenRendererConfiguration {
     var value = configuration
-    value.aquariumSettings?.reduceMotion =
-      reduceMotion || configuration.aquariumSettings?.reduceMotion == true
+    if configuration.patternRawValue == "aquarium" {
+      value.reduceMotion = value.reduceMotion || reduceMotion
+    }
     return value
   }
 
   private var staticAquarium: Bool {
     configuration.patternRawValue == "aquarium" && mode != .camera
-      && presentedConfiguration.aquariumSettings?.reduceMotion == true
+      && presentedConfiguration.reduceMotion
   }
 
   @MainActor
@@ -2713,14 +2707,12 @@ extension IdleScreenConfiguration {
 
   func rendererConfiguration(
     for assignment: DisplaySceneAssignment?,
-    aquarium: IdleScreenAquariumLibrary? = nil,
     agentPresentations: [IdleScreenAgentOverlayPresentation] = [],
     reduceMotion: Bool = false
   ) -> IdleScreenRendererConfiguration {
     IdleScreenRendererConfigurationBridge.configuration(
       for: self,
       assignment: assignment,
-      aquarium: aquarium,
       agentPresentations: agentPresentations,
       reduceMotion: reduceMotion
     )
