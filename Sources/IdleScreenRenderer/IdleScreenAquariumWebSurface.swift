@@ -547,6 +547,13 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     try await command("window.idleScreenScene.setAnimating(false)")
   }
 
+  /// Draws one frame and leaves the scene stopped. Needs a paused surface; the page's own
+  /// motion-off path renders once, so this never starts the loop. State stays `.paused`.
+  public func renderStillFrame() async throws {
+    guard state == .paused else { throw SurfaceError.invalidState }
+    try await command("window.idleScreenScene.setAnimating(false)")
+  }
+
   public func shutdown() async throws {
     if state == .stopped { return }
     let wasRunning = state == .running
