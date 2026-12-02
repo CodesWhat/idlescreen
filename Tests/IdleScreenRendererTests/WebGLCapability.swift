@@ -76,7 +76,10 @@ enum WebGLCapability {
         (() => {
           const original = HTMLCanvasElement.prototype.getContext;
           HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
-            return /webgl/i.test(String(type)) ? null : original.call(this, type, ...rest);
+            if (!/webgl/i.test(String(type))) return original.call(this, type, ...rest);
+            // Hiding WebGL must not blind the refusal recorder when it is the outer wrapper.
+            window.__idleScreenWatchWebGLCanvas?.(this);
+            return null;
           };
         })();
         """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
@@ -84,12 +87,42 @@ enum WebGLCapability {
 
   /// Records why WebKit refused a context. The scene only shows a generic "could not start", so the
   /// load helper reads this list to log the real reason when a hosted runner fails.
+  ///
+  /// `webglcontextcreationerror` fires on the canvas and doesn't bubble, so a canvas that isn't in
+  /// the document (the scene creates detached ones) never reaches a `window` listener. The script
+  /// wraps `getContext` on `HTMLCanvasElement` and `OffscreenCanvas` and listens on each canvas
+  /// that asks for WebGL. The `window` capture listener still covers attached canvases; a
+  /// `WeakSet` of seen events records an event once when both listeners see it.
+  /// `window.__idleScreenWatchWebGLCanvas` lets `hideWebGLScript` attach the same listener when it
+  /// is the outer wrapper and never calls through.
   @MainActor static var creationErrorScript: WKUserScript {
     WKUserScript(
       source: """
-        window.addEventListener('webglcontextcreationerror', (event) => {
-          (window.__idleScreenWebGLCreationErrors ||= []).push(String(event.statusMessage || ''));
-        }, true);
+        (() => {
+          const record = (event) => {
+            if (seenEvents.has(event)) return;
+            seenEvents.add(event);
+            (window.__idleScreenWebGLCreationErrors ||= []).push(String(event.statusMessage || ''));
+          };
+          const seenEvents = new WeakSet();
+          const watched = new WeakSet();
+          const watch = (canvas) => {
+            if (watched.has(canvas)) return;
+            watched.add(canvas);
+            canvas.addEventListener('webglcontextcreationerror', record);
+          };
+          window.__idleScreenWatchWebGLCanvas = watch;
+          window.addEventListener('webglcontextcreationerror', record, true);
+          const wrap = (Canvas) => {
+            const original = Canvas.prototype.getContext;
+            Canvas.prototype.getContext = function (type, ...rest) {
+              if (/webgl/i.test(String(type))) watch(this);
+              return original.call(this, type, ...rest);
+            };
+          };
+          wrap(HTMLCanvasElement);
+          if (typeof OffscreenCanvas !== 'undefined') wrap(OffscreenCanvas);
+        })();
         """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
   }
 
@@ -126,5 +159,144 @@ struct WebGLCapabilityClassificationTests {
     #expect(
       !WebGLCapability.isWebGLUnavailable(Failure.runtimeUnavailable("scene did not initialize")))
     #expect(!WebGLCapability.isWebGLUnavailable(URLError(.badURL)))
+  }
+}
+
+/// Loads a fixture page with the diagnostic scripts installed and runs JavaScript against it, so
+/// the recorder is tested without needing a real WebGL context.
+@MainActor
+private final class CreationErrorFixture: NSObject, WKNavigationDelegate {
+  private let webView: WKWebView
+  private var loaded: CheckedContinuation<Void, any Error>?
+
+  init(scripts: [WKUserScript]) {
+    let configuration = WKWebViewConfiguration()
+    for script in scripts { configuration.userContentController.addUserScript(script) }
+    webView = WKWebView(frame: .zero, configuration: configuration)
+    super.init()
+    webView.navigationDelegate = self
+  }
+
+  func load() async throws {
+    try await withCheckedThrowingContinuation { continuation in
+      loaded = continuation
+      webView.loadHTMLString("<!doctype html><html><body></body></html>", baseURL: nil)
+    }
+  }
+
+  /// Runs `script` (a function body returning a JSON-encodable value) and returns its JSON text.
+  func json(_ script: String) async throws -> String {
+    let wrapped = "JSON.stringify((() => { \(script) })())"
+    let value = try await webView.evaluateJavaScript(wrapped)
+    return try #require(value as? String)
+  }
+
+  func release() {
+    webView.navigationDelegate = nil
+    webView.stopLoading()
+    webView.configuration.userContentController.removeAllUserScripts()
+  }
+
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    loaded?.resume()
+    loaded = nil
+  }
+
+  func webView(
+    _ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error
+  ) {
+    loaded?.resume(throwing: error)
+    loaded = nil
+  }
+}
+
+@Suite("WebGL creation error script")
+@MainActor
+struct WebGLCreationErrorScriptTests {
+  /// An unknown context type that still matches `/webgl/i`: the script treats it as WebGL, but the
+  /// browser returns null without trying a real context, so a runner's own refusal can't add an
+  /// entry that these exact-match checks would trip over.
+  private static let fixtureType = "webgl-fixture"
+
+  private static let dispatchRefusal = """
+    const refuse = (target) => target.dispatchEvent(
+      new WebGLContextEvent('webglcontextcreationerror', { statusMessage: 'fixture refusal' }));
+    """
+
+  private func makeFixture(
+    hidingWebGL: Bool = false, hideFirst: Bool = false
+  ) async throws -> CreationErrorFixture {
+    var scripts = [WebGLCapability.creationErrorScript]
+    if hidingWebGL {
+      if hideFirst {
+        scripts.insert(WebGLCapability.hideWebGLScript, at: 0)
+      } else {
+        scripts.append(WebGLCapability.hideWebGLScript)
+      }
+    }
+    let fixture = CreationErrorFixture(scripts: scripts)
+    try await fixture.load()
+    return fixture
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func recordsARefusalFromADetachedCanvas() async throws {
+    let fixture = try await makeFixture()
+    defer { fixture.release() }
+    let recorded = try await fixture.json(
+      """
+      \(Self.dispatchRefusal)
+      const canvas = document.createElement('canvas');
+      canvas.getContext('\(Self.fixtureType)');
+      refuse(canvas);
+      return window.__idleScreenWebGLCreationErrors;
+      """)
+    #expect(recorded == #"["fixture refusal"]"#)
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func recordsAnAttachedCanvasEventOnce() async throws {
+    let fixture = try await makeFixture()
+    defer { fixture.release() }
+    let recorded = try await fixture.json(
+      """
+      \(Self.dispatchRefusal)
+      const canvas = document.createElement('canvas');
+      document.body.appendChild(canvas);
+      canvas.getContext('\(Self.fixtureType)');
+      refuse(canvas);
+      return window.__idleScreenWebGLCreationErrors;
+      """)
+    #expect(recorded == #"["fixture refusal"]"#)
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func aTwoDimensionalContextAttachesNoListener() async throws {
+    let fixture = try await makeFixture()
+    defer { fixture.release() }
+    let recorded = try await fixture.json(
+      """
+      \(Self.dispatchRefusal)
+      const canvas = document.createElement('canvas');
+      canvas.getContext('2d');
+      refuse(canvas);
+      return window.__idleScreenWebGLCreationErrors || [];
+      """)
+    #expect(recorded == "[]")
+  }
+
+  @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+  func stillRecordsWhenWebGLIsHidden(hideFirst: Bool) async throws {
+    let fixture = try await makeFixture(hidingWebGL: true, hideFirst: hideFirst)
+    defer { fixture.release() }
+    let result = try await fixture.json(
+      """
+      \(Self.dispatchRefusal)
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('webgl');
+      refuse(canvas);
+      return { context, errors: window.__idleScreenWebGLCreationErrors };
+      """)
+    #expect(result == #"{"context":null,"errors":["fixture refusal"]}"#)
   }
 }
