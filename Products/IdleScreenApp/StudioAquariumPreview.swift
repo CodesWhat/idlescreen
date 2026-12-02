@@ -154,6 +154,7 @@ final class IdleScreenStudioAquariumPreview {
     studioAquariumPreviewLogger.error(
       "3D aquarium preview failed: \(error.localizedDescription, privacy: .public); showing the pixel tank"
     )
+    generation &+= 1
     release()
     phase = .failed
   }
@@ -166,13 +167,21 @@ final class IdleScreenStudioAquariumPreview {
   }
 }
 
+/// Container that never claims a hit, so the read-only preview's web view gets no clicks,
+/// context menu or scroll whatever SwiftUI does with `.allowsHitTesting`.
+final class IdleScreenStudioAquariumPreviewContainer: NSView {
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
+
 /// Hosts the preview's web view. A container keeps SwiftUI's view stable if the web view is
-/// replaced by a later start.
+/// replaced by a later start. `visible` drives the hosted view's alpha directly, the way the
+/// saver does, so the web view's white background never flashes over the Metal frame.
 struct IdleScreenStudioAquariumPreviewHost: NSViewRepresentable {
   let hostView: NSView
+  let visible: Bool
 
   func makeNSView(context: Context) -> NSView {
-    let container = NSView()
+    let container = IdleScreenStudioAquariumPreviewContainer()
     attach(hostView, to: container)
     return container
   }
@@ -182,6 +191,7 @@ struct IdleScreenStudioAquariumPreviewHost: NSViewRepresentable {
   }
 
   private func attach(_ web: NSView, to container: NSView) {
+    web.alphaValue = visible ? 1 : 0
     guard web.superview !== container else { return }
     container.subviews.forEach { $0.removeFromSuperview() }
     web.frame = container.bounds

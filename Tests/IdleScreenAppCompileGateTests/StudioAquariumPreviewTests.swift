@@ -14,7 +14,8 @@ private final class FakePreviewSurface: IdleScreenStudioAquariumPreviewSurface {
   private(set) var events: [String] = []
   private(set) var restored: [Data] = []
   private(set) var budgets: [(fps: Double, ceiling: Int)] = []
-  private(set) var released = false
+  private(set) var releaseCount = 0
+  var released: Bool { releaseCount > 0 }
 
   func load(sceneURL: URL) async throws {
     events.append("load")
@@ -40,7 +41,7 @@ private final class FakePreviewSurface: IdleScreenStudioAquariumPreviewSurface {
 
   func resume() async throws { events.append("resume") }
 
-  func releaseResources() { released = true }
+  func releaseResources() { releaseCount += 1 }
 }
 
 @Suite("Studio aquarium preview", .serialized, .timeLimit(.minutes(1)))
@@ -157,6 +158,22 @@ struct StudioAquariumPreviewTests {
     for _ in 0..<50 { await Task.yield() }
     #expect(preview.phase == .idle)
     #expect(surface.restored.isEmpty && !surface.events.contains("resume"))
+  }
+
+  @Test func terminationDuringLoadFailsOnceAndALateLoadErrorIsDropped() async {
+    let surface = FakePreviewSurface()
+    surface.holdLoad = true
+    surface.loadError = IdleScreenAquariumWebSurface.SurfaceError.runtimeUnavailable("late")
+    let preview = IdleScreenStudioAquariumPreview(
+      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil })
+    preview.start()
+    await Task.yield()
+    surface.onProcessTerminated?()
+    #expect(preview.phase == .failed && surface.releaseCount == 1)
+    surface.finishLoad()
+    for _ in 0..<50 { await Task.yield() }
+    #expect(preview.phase == .failed && surface.releaseCount == 1)
+    preview.stop()
   }
 
   @Test func aLateFailureAfterStopDoesNotChangeThePhase() async {
