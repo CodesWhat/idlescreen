@@ -71,12 +71,14 @@ struct PlantedTankEditorTests {
     try await withCheckpointHarness { harness in
       let editor = harness.makeEditor()
       try await editor.activateSkippingOnWebGLLoss()
+      let originalIDs = try #require(editor.snapshot).animals.map(\.id)
       await editor.addAnimal(assetID: "shrimp/blue-dream")
       let settings = Self.changedSettings(from: try #require(editor.snapshot).settings)
       await editor.applySettings(settings)
       #expect(editor.snapshot?.settings == settings && editor.canUndoAnimals)
       await editor.undoAnimals()
       #expect(editor.errorMessage == nil && editor.snapshot?.settings == settings)
+      #expect(editor.snapshot?.animals.map(\.id) == originalIDs)
     }
   }
 
