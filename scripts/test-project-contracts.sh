@@ -210,6 +210,27 @@ if [[ "$(grep -Fc 'runs-on: macos-26' "$ci_workflow" || true)" -ne 2 ]] ||
   echo "FAIL: only macos-verify and website may use macOS in ci-verify.yml." >&2
   exit 1
 fi
+# Exercise the required check with the runner result GitHub reports when no host takes a job.
+aggregate_step="$(ruby -ryaml -e '
+  steps = YAML.load_file(ARGV.fetch(0)).fetch("jobs").fetch("build-and-test").fetch("steps")
+  puts steps.find { |step| step.fetch("env", {}).key?("NEEDS") }.fetch("run")
+' "$ci_workflow")"
+for result in success skipped failure cancelled abandoned; do
+  needs="$(jq -cn --arg result "$result" '{"macos-verify": {result: "success"}, website: {result: $result}}')"
+  if NEEDS="$needs" bash -e -o pipefail -c "$aggregate_step" >/dev/null; then
+    case "$result" in
+      success|skipped) ;;
+      *) echo "FAIL: build-and-test accepted job result $result." >&2; exit 1 ;;
+    esac
+  elif [[ "$result" == success || "$result" == skipped ]]; then
+    echo "FAIL: build-and-test rejected job result $result." >&2
+    exit 1
+  fi
+done
+if NEEDS='{}' bash -e -o pipefail -c "$aggregate_step" >/dev/null; then
+  echo "FAIL: build-and-test accepted an empty dependency list." >&2
+  exit 1
+fi
 echo "PASS: CI gates macOS work on changed paths (fail open), keeps required checks reporting, and records receipts on push only."
 
 echo "PASS: CI pins and hardens actions; trusted-push Codecov uses explicit validated production LCOV, visible failures, and least-privilege OIDC."
