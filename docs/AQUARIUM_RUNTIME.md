@@ -36,11 +36,24 @@ This is unsigned
 test-host evidence. Signed screensaver-host compositing, WebKit subprocess
 sandbox behavior and real idle lifecycle remain separate verification gates.
 
-The companion app's Aquarium workspace embeds this runtime in its Planted tank
-view. The Existing tanks view retains the earlier aquarium implementation. The
-planted-tank checkpoint is separate from that library and is not yet shared with
-the pop-out or screensaver presentation. Signed host integration remains
-unverified.
+The companion app's Aquarium workspace embeds this runtime. It offers the
+built-in layouts below and animal add/remove, and saves every change to the
+planted-tank checkpoint the screen saver restores. The saver loads the same
+runtime from its bundle and caps it at 30 fps, or 20 on battery or in Low Power
+Mode. The flat pixel tank is a single fixed scene that remains for the System
+Settings preview, quiet displays and as the fallback when the 3D tank can't
+start. The earlier pixel aquarium editor, window and desktop aquarium are gone.
+Signed host integration remains unverified.
+
+## Built-in layouts
+
+`AquariumTankConfiguration.layouts` defines four curated tanks from existing
+assets: `driftwood-stone` (default), `dutch-garden`, `iwagumi` and
+`moss-jungle`. Each fixes the scene setup, hardscape, plants and opening stock.
+`idleScreenScene.loadLayout(id)` rebuilds the tank in a layout and keeps the
+animals already in it. The optional `layout` field of the scene configuration
+carries the id in exported checkpoints; checkpoints without it infer a layout
+from their setup and look.
 
 ## Editing existing preset objects
 
@@ -141,8 +154,8 @@ change. Native visual acceptance and signed-host checks remain separate gates.
 ## Isolated native QA
 
 A Debug QA bundle with an identifier under `com.idlescreen.aquarium-qa.` can
-provide an absolute private legacy-tank path in `IdleScreenAquariumQAStorePath`.
-The planted-tank checkpoint uses the same directory. Normal app bundles ignore
+provide an absolute private store path in `IdleScreenAquariumQAStorePath`. The
+planted-tank checkpoint is written to that path's directory. Normal app bundles ignore
 this profile, and Release builds do not read it. This lets native automation
 launch the actual app executable without a command-line wrapper. The existing
 Debug `--aquarium-store-path` argument takes precedence.

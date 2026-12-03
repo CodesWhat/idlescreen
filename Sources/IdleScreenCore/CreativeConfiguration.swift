@@ -56,7 +56,7 @@ public enum IdleScreenCreativePattern: String, Codable, CaseIterable,
     case .terrain: return "Terrain"
     case .rainOnGlass: return "Rain on Glass"
     case .aurora: return "Aurora"
-    case .aquarium: return "Shrimp Tank"
+    case .aquarium: return "Aquarium"
     case .pixelMaterials: return "Pixel Materials"
     case .demoScroller: return "Scroller"
     }

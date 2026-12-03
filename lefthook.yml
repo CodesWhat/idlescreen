@@ -31,5 +31,12 @@ pre-push:
         else
           echo "SKIP: shellcheck is not installed (brew install shellcheck)."
         fi
+    # Only pushes that touch the app's sources, resources or project build it.
+    # Deletions count, so this can't be a glob (push_files drops deleted paths).
     - name: debug-build
-      run: xcodebuild build -quiet -project IdleScreen.xcodeproj -scheme IdleScreenApp -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
+      run: |
+        if ! ./scripts/pre-push-needs-app-build.sh; then
+          echo "SKIP: no app sources, resources or project files in this push."
+          exit 0
+        fi
+        xcodebuild build -quiet -project IdleScreen.xcodeproj -scheme IdleScreenApp -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO SWIFT_TREAT_WARNINGS_AS_ERRORS=YES

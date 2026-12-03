@@ -1810,6 +1810,26 @@ for r1_entitlements in \
   fi
 done
 
+saver_entitlements_dir="$project_root/Products/IdleScreenScreenSaver"
+for saver_entitlements in \
+  "$saver_entitlements_dir/IdleScreenScreenSaver.entitlements" \
+  "$saver_entitlements_dir/IdleScreenScreenSaver-Debug.entitlements" \
+  "$saver_entitlements_dir/IdleScreenScreenSaverDeveloperID.entitlements"; do
+  if [[ "$(plutil -convert json -o - "$saver_entitlements" | jq -r '.["com.apple.security.network.client"]')" != "true" ]]; then
+    echo "FAIL: $(basename "$saver_entitlements") must carry com.apple.security.network.client (WebKit's GPU process exits at launch without it)." >&2
+    exit 1
+  fi
+done
+
+saver_release_keys="$(plutil -convert json -o - "$saver_entitlements_dir/IdleScreenScreenSaver.entitlements" | jq -c 'keys')"
+saver_developer_id_keys="$(plutil -convert json -o - "$saver_entitlements_dir/IdleScreenScreenSaverDeveloperID.entitlements" | jq -c 'keys')"
+saver_expected_developer_id_keys="$(jq -cn --argjson release "$saver_release_keys" \
+  '$release + ["com.apple.application-identifier", "com.apple.developer.team-identifier"] | sort')"
+if [[ "$saver_developer_id_keys" != "$saver_expected_developer_id_keys" ]]; then
+  echo "FAIL: IdleScreenScreenSaverDeveloperID.entitlements keys must equal IdleScreenScreenSaver.entitlements keys plus application-identifier and team-identifier ($saver_developer_id_keys vs $saver_expected_developer_id_keys)." >&2
+  exit 1
+fi
+
 r1_renderer_sign_line="$(grep -nF 'sign_product "$distribution_renderer"' "$r1_builder" | head -1 | cut -d: -f1)"
 r1_extension_sign_line="$(grep -nF 'sign_product "$distribution_extension"' "$r1_builder" | head -1 | cut -d: -f1)"
 r1_helper_sign_line="$(grep -nF 'sign_product "$distribution_helper"' "$r1_builder" | head -1 | cut -d: -f1)"
@@ -1899,6 +1919,8 @@ if ! grep -Eq '^permissions: \{\}$' "$attest_workflow" ||
    grep -Eq 'permissions:[[:space:]]+(read-all|write-all)' "$attest_workflow" ||
    grep -Fq 'secrets.' "$attest_workflow" ||
    ! grep -Fq 'step-security/harden-runner@' "$attest_workflow" ||
+   ! grep -Fq 'egress-policy: block' "$attest_workflow" ||
+   grep -Fq 'egress-policy: audit' "$attest_workflow" ||
    ! grep -Fq 'persist-credentials: false' "$attest_workflow" ||
    ! grep -Fq 'actions/attest-build-provenance@' "$attest_workflow" ||
    ! grep -Fq 'actions/attest-sbom@' "$attest_workflow" ||
