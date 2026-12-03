@@ -10,15 +10,31 @@ private final class FakePreviewSurface: IdleScreenStudioAquariumPreviewSurface {
   var loadError: (any Error)?
   var restoreError: (any Error)?
   var holdLoad = false
+  var failsHoldStill = false
+  var failsPause = false
+  var onResume: (@MainActor () -> Void)?
   private var loadContinuation: CheckedContinuation<Void, Never>?
+  private var loadDidEnter = false
+  private var loadEnteredWaiter: CheckedContinuation<Void, Never>?
   private(set) var events: [String] = []
   private(set) var restored: [Data] = []
   private(set) var budgets: [(fps: Double, ceiling: Int)] = []
   private(set) var releaseCount = 0
   var released: Bool { releaseCount > 0 }
 
+  struct StubFailure: Error {}
+
+  /// Returns once `load` has been entered, including when that happened before the call.
+  func waitForLoadEntered() async {
+    if loadDidEnter { return }
+    await withCheckedContinuation { loadEnteredWaiter = $0 }
+  }
+
   func load(sceneURL: URL) async throws {
     events.append("load")
+    loadDidEnter = true
+    loadEnteredWaiter?.resume()
+    loadEnteredWaiter = nil
     if holdLoad { await withCheckedContinuation { loadContinuation = $0 } }
     if let loadError { throw loadError }
   }
@@ -39,7 +55,20 @@ private final class FakePreviewSurface: IdleScreenStudioAquariumPreviewSurface {
     budgets.append((framesPerSecond, rasterCeiling))
   }
 
-  func resume() async throws { events.append("resume") }
+  func resume() async throws {
+    events.append("resume")
+    onResume?()
+  }
+
+  func pause() async throws {
+    events.append("pause")
+    if failsPause { throw StubFailure() }
+  }
+
+  func holdStill() async throws {
+    events.append("holdStill")
+    if failsHoldStill { throw StubFailure() }
+  }
 
   func releaseResources() { releaseCount += 1 }
 }
@@ -150,7 +179,7 @@ struct StudioAquariumPreviewTests {
     let preview = IdleScreenStudioAquariumPreview(
       makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { Data("x".utf8) })
     preview.start()
-    await Task.yield()
+    await surface.waitForLoadEntered()
     #expect(preview.phase == .loading)
     preview.stop()
     #expect(preview.phase == .idle && surface.released && preview.hostView == nil)
@@ -167,7 +196,7 @@ struct StudioAquariumPreviewTests {
     let preview = IdleScreenStudioAquariumPreview(
       makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil })
     preview.start()
-    await Task.yield()
+    await surface.waitForLoadEntered()
     surface.onProcessTerminated?()
     #expect(preview.phase == .failed && surface.releaseCount == 1)
     surface.finishLoad()
@@ -183,7 +212,7 @@ struct StudioAquariumPreviewTests {
     let preview = IdleScreenStudioAquariumPreview(
       makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil })
     preview.start()
-    await Task.yield()
+    await surface.waitForLoadEntered()
     preview.stop()
     surface.finishLoad()
     for _ in 0..<50 { await Task.yield() }
@@ -207,20 +236,164 @@ struct StudioAquariumPreviewTests {
 
   @Test(
     arguments: [
-      ("aquarium", IdleScreenRendererMode.generative, false, false, true),
-      ("aquarium", .camera, false, false, false),
-      ("pixelMaterials", .generative, false, false, false),
-      ("aquarium", .generative, true, false, false),
-      ("aquarium", .generative, false, true, false),
+      ("aquarium", IdleScreenRendererMode.generative, false, true),
+      ("aquarium", .camera, false, false),
+      ("pixelMaterials", .generative, false, false),
+      ("aquarium", .generative, true, false),
     ])
-  func shouldPresentOnlyForTheMotionAquariumOnANonQuietDisplay(
-    pattern: String, mode: IdleScreenRendererMode, quiet: Bool, reduceMotion: Bool,
-    expected: Bool
+  func shouldPresentOnlyForTheAquariumOnANonQuietDisplay(
+    pattern: String, mode: IdleScreenRendererMode, quiet: Bool, expected: Bool
   ) {
     #expect(
       IdleScreenStudioAquariumPreview.shouldPresent(
-        patternRawValue: pattern, mode: mode, isQuietDisplay: quiet, reduceMotion: reduceMotion)
-        == expected)
+        patternRawValue: pattern, mode: mode, isQuietDisplay: quiet) == expected)
+  }
+
+  // MARK: Reduce Motion
+
+  @MainActor
+  private final class MotionBox {
+    var enabled = false
+    var handler: (@MainActor () -> Void)?
+    var observerCount = 0
+    var stopCount = 0
+  }
+
+  private func makeMotionPreview(
+    _ surface: FakePreviewSurface, motion: MotionBox
+  ) -> IdleScreenStudioAquariumPreview {
+    IdleScreenStudioAquariumPreview(
+      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil },
+      reduceMotion: { motion.enabled },
+      observeReduceMotion: { handler in
+        motion.handler = handler
+        motion.observerCount += 1
+        return {
+          motion.handler = nil
+          motion.stopCount += 1
+        }
+      })
+  }
+
+  private func fire(_ handler: (@MainActor () -> Void)?) throws {
+    let handler = try #require(handler)
+    handler()
+  }
+
+  private func waitUntil(_ condition: () -> Bool) async {
+    for _ in 0..<500 where !condition() { await Task.yield() }
+  }
+
+  /// Lets any follow-up the handler started run, for the assertions that nothing happened.
+  private func drain() async {
+    for _ in 0..<50 { await Task.yield() }
+  }
+
+  @Test func reduceMotionOnHoldsOneStillFrameAndNeverResumes() async {
+    let surface = FakePreviewSurface()
+    let motion = MotionBox()
+    motion.enabled = true
+    let preview = makeMotionPreview(surface, motion: motion)
+    preview.start()
+    await waitFor(preview, .running)
+    #expect(preview.phase == .running)
+    #expect(surface.events == ["load", "budget", "holdStill"])
+    #expect(motion.observerCount == 1)
+    preview.stop()
+  }
+
+  @Test func turningReduceMotionOffWhileRunningResumesOnceAndRepeatsAreNoOps() async throws {
+    let surface = FakePreviewSurface()
+    let motion = MotionBox()
+    motion.enabled = true
+    let preview = makeMotionPreview(surface, motion: motion)
+    preview.start()
+    await waitFor(preview, .running)
+
+    motion.enabled = false
+    try fire(motion.handler)
+    await waitUntil { surface.events.contains("resume") }
+    #expect(surface.events == ["load", "budget", "holdStill", "resume"])
+    #expect(preview.phase == .running)
+
+    try fire(motion.handler)
+    await drain()
+    #expect(surface.events == ["load", "budget", "holdStill", "resume"])
+    preview.stop()
+  }
+
+  @Test func turningReduceMotionOnWhileRunningPausesOnceAndRepeatsAreNoOps() async throws {
+    let surface = FakePreviewSurface()
+    let motion = MotionBox()
+    let preview = makeMotionPreview(surface, motion: motion)
+    preview.start()
+    await waitFor(preview, .running)
+    #expect(surface.events == ["load", "budget", "resume"])
+
+    motion.enabled = true
+    try fire(motion.handler)
+    await waitUntil { surface.events.contains("pause") }
+    #expect(surface.events == ["load", "budget", "resume", "pause"])
+
+    try fire(motion.handler)
+    await drain()
+    #expect(surface.events == ["load", "budget", "resume", "pause"])
+    #expect(preview.phase == .running)
+    preview.stop()
+  }
+
+  @Test func reduceMotionTurningOnDuringStartupIsPickedUpOnceRunning() async {
+    let surface = FakePreviewSurface()
+    let motion = MotionBox()
+    surface.onResume = { motion.enabled = true }
+    let preview = makeMotionPreview(surface, motion: motion)
+    preview.start()
+    await waitFor(preview, .running)
+    await waitUntil { surface.events.contains("pause") }
+    #expect(surface.events == ["load", "budget", "resume", "pause"])
+    #expect(preview.phase == .running)
+    preview.stop()
+  }
+
+  @Test func stopStopsTheReduceMotionObserverExactlyOnce() async {
+    let surface = FakePreviewSurface()
+    let motion = MotionBox()
+    let preview = makeMotionPreview(surface, motion: motion)
+    preview.start()
+    await waitFor(preview, .running)
+    #expect(motion.observerCount == 1)
+    preview.stop()
+    preview.stop()
+    #expect(motion.stopCount == 1 && motion.handler == nil)
+  }
+
+  @Test func aStillFrameThatFailsFallsBackAndNeverRegistersTheObserver() async {
+    let surface = FakePreviewSurface()
+    surface.failsHoldStill = true
+    let motion = MotionBox()
+    motion.enabled = true
+    let preview = makeMotionPreview(surface, motion: motion)
+    preview.start()
+    await waitFor(preview, .failed)
+    #expect(preview.phase == .failed && surface.released && preview.hostView == nil)
+    #expect(motion.observerCount == 0)
+    preview.stop()
+  }
+
+  @Test func aPauseThatFailsAfterReduceMotionTurnsOnFailsThePreviewAndStopsObserving() async throws
+  {
+    let surface = FakePreviewSurface()
+    surface.failsPause = true
+    let motion = MotionBox()
+    let preview = makeMotionPreview(surface, motion: motion)
+    preview.start()
+    await waitFor(preview, .running)
+    motion.enabled = true
+    try fire(motion.handler)
+    await waitFor(preview, .failed)
+    #expect(preview.phase == .failed && surface.released)
+    #expect(motion.stopCount == 1)
+    preview.stop()
   }
 
   @Test func theDefaultCheckpointReaderIsEmptyInTheCompileGate() async {

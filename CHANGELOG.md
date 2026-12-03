@@ -5,6 +5,13 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+### Changed
+
+- With Reduce Motion on, the 3D tank holds one still frame in the screen saver,
+  the Scene tab preview and the Aquarium tab editor, and animates again as soon
+  as you turn the setting off. The Scene tab preview used to fall back to the
+  flat Metal frame under Reduce Motion.
+
 ## [0.6.0] - 2026-12-02
 
 ### Changed

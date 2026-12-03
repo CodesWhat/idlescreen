@@ -80,6 +80,67 @@ struct PlantedTankEditorTests {
     }
   }
 
+  @MainActor
+  private final class MotionBox {
+    var enabled = false
+    var handler: (@MainActor () -> Void)?
+    var observerCount = 0
+    var stopCount = 0
+  }
+
+  private func fireMotion(_ handler: (@MainActor () -> Void)?) throws {
+    let handler = try #require(handler)
+    handler()
+  }
+
+  private func isAnimating(_ editor: IdleScreenPlantedTankEditor) async throws -> Bool {
+    let value = try await editor.surface.view.evaluateJavaScript("aquariumStudy.state.motion")
+    return try #require(value as? Bool)
+  }
+
+  @Test func reduceMotionHoldsOneStillFrameFollowsTheSettingAndStaysStillAfterAnEdit() async throws
+  {
+    let motion = MotionBox()
+    motion.enabled = true
+    let editor = IdleScreenPlantedTankEditor(
+      reduceMotion: { motion.enabled },
+      observeReduceMotion: { handler in
+        motion.handler = handler
+        motion.observerCount += 1
+        return {
+          motion.handler = nil
+          motion.stopCount += 1
+        }
+      })
+    try await editor.activateSkippingOnWebGLLoss()
+    #expect(editor.errorMessage == nil && motion.observerCount == 1)
+    #expect(editor.surface.state == .paused)
+    #expect(try await isAnimating(editor) == false)
+
+    motion.enabled = false
+    try fireMotion(motion.handler)
+    for _ in 0..<500 where editor.surface.state != .running { await Task.yield() }
+    #expect(editor.surface.state == .running)
+    #expect(try await isAnimating(editor) == true)
+
+    motion.enabled = true
+    try fireMotion(motion.handler)
+    for _ in 0..<500 where editor.surface.state != .paused { await Task.yield() }
+    #expect(editor.surface.state == .paused)
+    #expect(try await isAnimating(editor) == false)
+
+    // A tank swap loads a fresh surface, which has to start still too.
+    let previous = editor.surface
+    await editor.addAnimal(assetID: "fish/guppy-blue")
+    #expect(editor.errorMessage == nil && editor.surface !== previous)
+    #expect(editor.surface.state == .paused)
+    #expect(try await isAnimating(editor) == false)
+
+    await editor.deactivate()
+    #expect(motion.stopCount == 1 && motion.handler == nil)
+    try await editor.surface.shutdown()
+  }
+
   // Each layout or stock edit loads a fresh WebGL surface, so the checkpoint tests below stay at
   // three loads or fewer to fit the suite's one-minute limit on a congested hosted runner.
   @Test(arguments: ["dutch-garden", "iwagumi"])

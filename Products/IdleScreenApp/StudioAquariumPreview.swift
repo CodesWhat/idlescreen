@@ -18,21 +18,39 @@ protocol IdleScreenStudioAquariumPreviewSurface: AnyObject {
   func restoreCheckpoint(_ data: Data) async throws
   func applyBudget(framesPerSecond: Double, rasterCeiling: Int) async throws
   func resume() async throws
+  func pause() async throws
+  /// Draws one frame and leaves the scene stopped (Reduce Motion).
+  func holdStill() async throws
   func releaseResources()
 }
 
 extension IdleScreenAquariumWebSurface: IdleScreenStudioAquariumPreviewSurface {
   var hostView: NSView { view }
   func restoreCheckpoint(_ data: Data) async throws { _ = try await restoreTank(from: data) }
+  func holdStill() async throws { try await renderStillFrame() }
   func applyBudget(framesPerSecond: Double, rasterCeiling: Int) async throws {
     try await setRasterCeiling(rasterCeiling)
     try await setFrameRateCap(framesPerSecond)
   }
 }
 
+/// Calls `handler` on the main queue whenever the Reduce Motion setting changes.
+/// Returns the function that stops observing.
+@MainActor
+func observeIdleScreenAppReduceMotionChanges(
+  _ handler: @escaping @MainActor () -> Void
+) -> () -> Void {
+  let center = NSWorkspace.shared.notificationCenter
+  let observer = center.addObserver(
+    forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil,
+    queue: .main
+  ) { _ in MainActor.assumeIsolated { handler() } }
+  return { center.removeObserver(observer) }
+}
+
 /// Shows the saver's 3D tank inside the Scene tab's preview when the Aquarium scene is selected.
-/// Read-only: it loads the checkpoint the Aquarium tab saved, resumes the scene, and never
-/// edits or writes. A load or web-process failure leaves the Metal pixel tank showing.
+/// Read-only: it loads the checkpoint the Aquarium tab saved, resumes the scene (or holds one
+/// still frame when Reduce Motion is on), and never edits or writes. A load or web-process failure leaves the Metal pixel tank showing.
 @MainActor
 @Observable
 final class IdleScreenStudioAquariumPreview {
@@ -54,6 +72,11 @@ final class IdleScreenStudioAquariumPreview {
   @ObservationIgnored private let makeSurface: () -> any IdleScreenStudioAquariumPreviewSurface
   @ObservationIgnored private let sceneURL: () -> URL?
   @ObservationIgnored private let readCheckpoint: () async -> Data?
+  @ObservationIgnored private let reduceMotion: () -> Bool
+  @ObservationIgnored private let observeReduceMotion:
+    (@escaping @MainActor () -> Void) -> () -> Void
+  @ObservationIgnored private var stopObservingReduceMotion: (() -> Void)?
+  @ObservationIgnored private var isHoldingStill = false
 
   init(
     makeSurface: @escaping () -> any IdleScreenStudioAquariumPreviewSurface = {
@@ -61,8 +84,16 @@ final class IdleScreenStudioAquariumPreview {
     },
     sceneURL: @escaping () -> URL? = { IdleScreenAquariumRuntime.sceneURL },
     readCheckpoint: @escaping () async -> Data? = IdleScreenStudioAquariumPreview
-      .readEditorCheckpoint
+      .readEditorCheckpoint,
+    reduceMotion: @escaping () -> Bool = {
+      NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    },
+    observeReduceMotion: @escaping (@escaping @MainActor () -> Void) -> () -> Void = {
+      observeIdleScreenAppReduceMotionChanges($0)
+    }
   ) {
+    self.reduceMotion = reduceMotion
+    self.observeReduceMotion = observeReduceMotion
     self.makeSurface = makeSurface
     self.sceneURL = sceneURL
     self.readCheckpoint = readCheckpoint
@@ -83,12 +114,11 @@ final class IdleScreenStudioAquariumPreview {
   }
 
   /// Whether the Scene preview shows the 3D tank instead of the Metal frame. The saver keeps
-  /// the pixel tank on quiet displays, and Reduce Motion keeps the static Metal frame.
+  /// the pixel tank on quiet displays. Reduce Motion still shows it, as one held frame.
   static func shouldPresent(
-    patternRawValue: String, mode: IdleScreenRendererMode, isQuietDisplay: Bool,
-    reduceMotion: Bool
+    patternRawValue: String, mode: IdleScreenRendererMode, isQuietDisplay: Bool
   ) -> Bool {
-    patternRawValue == "aquarium" && mode != .camera && !isQuietDisplay && !reduceMotion
+    patternRawValue == "aquarium" && mode != .camera && !isQuietDisplay
   }
 
   /// True while the 3D view is loading or showing, so the loupe has nothing to magnify.
@@ -133,9 +163,40 @@ final class IdleScreenStudioAquariumPreview {
         try await surface.applyBudget(
           framesPerSecond: Self.framesPerSecond, rasterCeiling: Self.rasterCeiling)
         guard self.generation == token else { return }
-        try await surface.resume()
+        let still = self.reduceMotion()
+        if still {
+          try await surface.holdStill()
+        } else {
+          try await surface.resume()
+        }
         guard self.generation == token else { return }
+        self.isHoldingStill = still
         self.phase = .running
+        self.stopObservingReduceMotion = self.observeReduceMotion { [weak self] in
+          self?.applyReduceMotion(generation: token)
+        }
+        // The setting may have changed while startup was awaiting, before the observer existed.
+        self.applyReduceMotion(generation: token)
+      } catch {
+        guard let self, self.generation == token else { return }
+        self.fail(error)
+      }
+    }
+  }
+
+  /// Reduce Motion changed while running: hold a still frame, or start animating again.
+  private func applyReduceMotion(generation token: Int) {
+    guard phase == .running, generation == token, let surface else { return }
+    let still = reduceMotion()
+    guard still != isHoldingStill else { return }
+    isHoldingStill = still
+    Task { [weak self] in
+      do {
+        if still {
+          try await surface.pause()
+        } else {
+          try await surface.resume()
+        }
       } catch {
         guard let self, self.generation == token else { return }
         self.fail(error)
@@ -160,6 +221,9 @@ final class IdleScreenStudioAquariumPreview {
   }
 
   private func release() {
+    stopObservingReduceMotion?()
+    stopObservingReduceMotion = nil
+    isHoldingStill = false
     surface?.onProcessTerminated = nil
     surface?.releaseResources()
     surface = nil
