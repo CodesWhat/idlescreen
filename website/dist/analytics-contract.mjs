@@ -25,6 +25,7 @@ export const DOCS_ROOT = '/docs';
 export const DOCS_OTHER_PATH = '/docs/_other';
 export const DOCS_SLUGS = [
   'agent-signals',
+  'aquarium',
   'architecture',
   'building',
   'camera',

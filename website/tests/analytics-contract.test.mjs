@@ -39,6 +39,7 @@ test('docs routes canonicalize to the docs surface and a known-slug allowlist', 
   assert.deepEqual(canonicalizeAnalyticsRoute('/docs'), { normalizedPath: '/docs', path: '/docs', surface: 'docs' });
   assert.equal(canonicalizeAnalyticsRoute('/docs/').path, '/docs');
   assert.equal(canonicalizeAnalyticsRoute('/docs/studio').path, '/docs/studio');
+  assert.equal(canonicalizeAnalyticsRoute('/docs/aquarium').path, '/docs/aquarium');
   assert.equal(canonicalizeAnalyticsRoute('/docs/studio/').path, '/docs/studio');
   assert.equal(canonicalizeAnalyticsRoute('/docs/studio.html?a=1#frag').path, '/docs/studio');
   assert.equal(canonicalizeAnalyticsRoute('/docs/getting-started').surface, 'docs');

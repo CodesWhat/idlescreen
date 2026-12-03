@@ -563,6 +563,18 @@ enum AgentSpriteLayout {
 
   // MARK: Layer
 
+  /// A grid whose cells are not `width / columns`: the Scroller cuts cells to
+  /// whole device pixels, so its last column and row run past the view's edge
+  /// and its first cell starts `offsetX` and `offsetY` points before it.
+  struct CellGrid: Equatable {
+    var cellWidth: Double
+    var cellHeight: Double
+    var offsetX: Double
+    var offsetY: Double
+    var sceneColumns: Int
+    var originColumn: Int
+  }
+
   /// Where one drawn view sits in the scene, in view points.
   struct Geometry: Equatable {
     var columns: Int
@@ -575,15 +587,20 @@ enum AgentSpriteLayout {
     var height: Double
     /// Distance from the top of the view to the sprites' feet.
     var groundY: Double
+    /// Set when the cells are not the view divided evenly.
+    var cellGrid: CellGrid? = nil
 
-    var cellWidth: Double { width / Double(max(1, columns)) }
-    var cellHeight: Double { height / Double(max(1, rows)) }
+    var cellWidth: Double { cellGrid?.cellWidth ?? width / Double(max(1, columns)) }
+    var cellHeight: Double { cellGrid?.cellHeight ?? height / Double(max(1, rows)) }
+    /// Points the first cell starts before the view's left and top edges.
+    var offsetX: Double { cellGrid?.offsetX ?? 0 }
+    var offsetY: Double { cellGrid?.offsetY ?? 0 }
     var scale: Double { AgentSpriteLayout.scale(sceneColumns: sceneColumns) }
     /// Side of one lattice pixel, in points.
     var pixel: Double { scale * cellWidth }
 
     func x(edge column: Int) -> Float {
-      Float((Double(column) * scale - Double(originColumn)) * cellWidth)
+      Float((Double(column) * scale - Double(originColumn)) * cellWidth - offsetX)
     }
 
     func y(edge level: Int) -> Float {
@@ -651,10 +668,12 @@ enum AgentSpriteLayout {
       for pixel in pixels {
         let rect = edges(pixel)
         guard nearby(rect) else { continue }
-        let c0 = Int((rect.x / Float(geometry.cellWidth)).rounded(.down))
-        let c1 = Int(((rect.z - epsilon) / Float(geometry.cellWidth)).rounded(.down))
-        let r0 = Int((rect.y / Float(geometry.cellHeight)).rounded(.down))
-        let r1 = Int(((rect.w - epsilon) / Float(geometry.cellHeight)).rounded(.down))
+        let offsetX = Float(geometry.offsetX)
+        let offsetY = Float(geometry.offsetY)
+        let c0 = Int(((rect.x + offsetX) / Float(geometry.cellWidth)).rounded(.down))
+        let c1 = Int(((rect.z + offsetX - epsilon) / Float(geometry.cellWidth)).rounded(.down))
+        let r0 = Int(((rect.y + offsetY) / Float(geometry.cellHeight)).rounded(.down))
+        let r1 = Int(((rect.w + offsetY - epsilon) / Float(geometry.cellHeight)).rounded(.down))
         guard c0 <= c1, r0 <= r1 else { continue }
         for row in r0...r1 {
           for column in c0...c1 {
@@ -741,10 +760,13 @@ enum AgentSpriteLayout {
     seed: UInt64,
     viewport: IdleScreenRendererViewport = .full,
     sceneBrightness: Double = 1,
-    background: SIMD3<Float> = .zero
+    background: SIMD3<Float> = .zero,
+    cells: CellGrid? = nil
   ) -> AgentSpriteLayer {
     guard !sprites.isEmpty, sceneBrightness > 0 else { return AgentSpriteLayer() }
-    let (sceneColumns, origin) = sceneSpan(columns: columns, viewport: viewport)
+    let (sceneColumns, origin) =
+      cells.map { ($0.sceneColumns, $0.originColumn) }
+      ?? sceneSpan(columns: columns, viewport: viewport)
     let entries = sprites.prefix(IdleScreenAgentSprite.maximumCount).map {
       Entry(
         kind: $0.kind, state: $0.state,
@@ -756,7 +778,7 @@ enum AgentSpriteLayout {
     let geometry = Geometry(
       columns: columns, rows: rows, sceneColumns: sceneColumns, originColumn: origin,
       width: viewSize.width, height: viewSize.height,
-      groundY: groundRow * viewSize.height / Double(max(1, rows)))
+      groundY: groundRow * viewSize.height / Double(max(1, rows)), cellGrid: cells)
     return layer(
       poses: poses, geometry: geometry, sceneBrightness: Float(sceneBrightness),
       background: background)

@@ -3,7 +3,7 @@ title: Scene and looks
 description: Pick a pattern, tune it, and keep your favorites as Saved Looks.
 ---
 
-The companion window has five pages in its top navigation: Scene, Aquarium, Displays, Agents and Settings. This page covers Scene and Aquarium. Scene gives most of the window to the screen saver preview, with a visible scene library on the left and a compact control row along the bottom.
+The companion window has five pages in its top navigation: Scene, Aquarium, Displays, Agents and Settings. This page covers Scene. The Aquarium page is covered in [Aquarium](/aquarium). Scene gives most of the window to the screen saver preview, with a visible scene library on the left and a compact control row along the bottom.
 
 The window resizes freely. The preview keeps the selected display’s proportions, including portrait and ultrawide screens. Use the display picker above the preview to choose a screen. Browse the scene thumbnails and names in the library. Hide library gives the preview more room; Show library brings the choices back. More, or the inspector button, opens every adjustment on the right. IdleScreen remembers your inspector choices and selected display between launches.
 
@@ -35,7 +35,7 @@ Each pattern is a Metal-rendered field of animated characters. The library lists
 | Aurora | Soft ribbons |
 | Scroller | A 16-colour demoscene text scroller |
 | Pixel Materials | Sand and water worlds |
-| Aquarium | A 3D planted tank on a table, edited on the [Aquarium page](#aquarium) |
+| Aquarium | A 3D planted tank on a table, covered on the [Aquarium page](/aquarium) |
 
 Scroller is drawn in the 16 standard VGA colours as sharp pixels rather than a field of characters. It scrolls the time of day right to left on a sine wave, and Reduce Motion holds it still, shrinking the type or using a finer pixel grid so a long phrase fits on screen. The Text field in Scene sets your own phrase instead: A-Z, 0-9, space and `: . ! -`, up to 32 characters, and an empty field shows the time. Framing doesn't apply to it. Auto Cycle rotates through the other styles, except Scroller.
 
@@ -55,18 +55,6 @@ Pixel Materials runs sand and water simulations. Scene state is deterministic: t
 - **Flow**: cell scale, gravity, lateral flow, equalization, water pressure, spill rate, drain rate, evaporation rate, obstacle density and persistence.
 
 Pixel Materials uses the same display boundary as every other pattern, so terrain and world edges stay stable across view recreation and display changes. Edge behavior for several screens is set on the [Displays](/displays) page.
-
-## Aquarium
-
-The Aquarium page edits the 3D planted tank: a 60 x 36 x 36 cm tank on a table. This is the tank the Aquarium scene shows on your displays.
-
-- **Layouts**: four built-in layouts, Driftwood and Stone, Dutch Garden, Iwagumi and Moss Jungle. Iwagumi is stones only, with no driftwood. Switching layouts keeps the animals already in the tank.
-- **Animals**: add and remove animals, with undo and redo.
-- **Saving**: changes save automatically, and the screen saver restores your tank.
-
-The screen saver caps the tank at 30 fps, or 20 fps on battery or in Low Power Mode.
-
-The flat pixel tank is still there for the System Settings preview, for quiet displays and as the fallback when the 3D tank can't start. It's a single fixed scene with no editor. Pixel tanks you saved in 0.5.0 aren't carried over, because their species don't exist in the 3D tank. The files stay on disk untouched and nothing reads them. If the saver shows the flat tank when you expected the 3D one, see [Troubleshooting](/troubleshooting#the-aquarium-shows-the-flat-pixel-tank).
 
 ## Saved Looks
 

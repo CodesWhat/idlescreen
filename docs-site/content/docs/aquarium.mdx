@@ -1,0 +1,47 @@
+---
+title: Aquarium
+description: The 3D planted tank, its four layouts, the animals you can add, where the flat pixel tank still shows up, and what the saver does and doesn't connect to.
+---
+
+Aquarium is a 3D planted tank, 60 x 36 x 36 cm, sitting on a table. It's the tank the Aquarium scene shows on your displays and in the Scene preview. The Aquarium page in the companion window (Command-2) is where you edit it. For the other scenes, see [Scene and looks](/studio).
+
+## Layouts
+
+There are four built-in layouts:
+
+- **Driftwood and Stone**
+- **Dutch Garden**
+- **Iwagumi**: stones only, with no driftwood.
+- **Moss Jungle**
+
+Switching layouts keeps the animals already in the tank.
+
+## Animals
+
+Add and remove fish, shrimp and snails on the Aquarium page. Undo and redo cover your changes. Changes save automatically, and the screen saver restores your tank.
+
+## Frame rate
+
+The screen saver caps the tank at 30 fps, or 20 fps on battery or in Low Power Mode. The cap changes while the saver is running if the power source or Low Power Mode changes.
+
+## Reduce Motion
+
+With Reduce Motion on in macOS, the 3D tank holds one still frame and doesn't resume while it stays on. Turn Reduce Motion off while the saver is running and the tank starts moving again. Turn it on and the tank pauses. The flat pixel tank holds still too.
+
+## Where the flat pixel tank still shows up
+
+The flat pixel tank is a single fixed scene with no editor. You see it in three places:
+
+- the System Settings preview, which always uses the flat tank;
+- a quiet display set to Subdued (a Black quiet display stays black);
+- as the fallback when the 3D tank can't start, or its web view is lost while running.
+
+If you see the flat tank on a full-screen display that isn't quiet, the 3D tank didn't start. See [Troubleshooting](/troubleshooting#the-aquarium-shows-the-flat-pixel-tank).
+
+Pixel tanks you saved in 0.5.0 aren't carried over, because their species don't exist in the 3D tank. The files stay on disk untouched and nothing reads them. When the Camera scene has no camera frame and its fallback pattern is Aquarium, the saver shows the 3D tank, not the flat one.
+
+## Network entitlement
+
+The screen saver extension carries the sandbox outgoing-connections entitlement (`com.apple.security.network.client`). WebKit's GPU process won't start in the sandbox without it, and the 3D tank runs in a WebKit view.
+
+Nothing connects out. The tank page loads from the app bundle, and its Content-Security-Policy is `default-src 'none'` with `connect-src 'none'`, so the page can't open a connection. The saver has no networking code of its own. See [Security and privacy](/security) for the full list.

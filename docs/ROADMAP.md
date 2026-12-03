@@ -1,6 +1,6 @@
 # IdleScreen roadmap
 
-Last updated: December 2, 2026
+Last updated: December 3, 2026
 
 IdleScreen 0.1 is a released public product. The companion app, modern
 screen-saver extension, Metal renderer, camera agent, multi-display planner,
@@ -10,8 +10,8 @@ useful after it ships.
 
 ## v0.6.0
 
-Status: in progress. The last GA is `v0.5.0` (build 68, November 29, 2026).
-This release is prepared as `0.6.0` build 69. The
+Build 69 shipped on December 3, 2026. See the
+[GitHub release](https://github.com/CodesWhat/idlescreen/releases/tag/v0.6.0). The
 [changelog](../CHANGELOG.md) has the user-facing detail.
 
 - Make the 3D planted tank on a table the aquarium everywhere, with four
