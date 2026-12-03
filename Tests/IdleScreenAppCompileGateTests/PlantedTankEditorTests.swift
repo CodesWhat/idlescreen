@@ -7,22 +7,12 @@ import WebKit
 @Suite("Planted tank editor", .serialized, .timeLimit(.minutes(1)))
 @MainActor
 struct PlantedTankEditorTests {
-  @Test func tankSettingsSaveAndReopenWithoutResettingTheEcosystemOrHistory() async throws {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    defer { try? FileManager.default.removeItem(at: directory) }
-    let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
-    let editor = IdleScreenPlantedTankEditor(store: store)
-    try await editor.activateSkippingOnWebGLLoss()
-    await editor.addAnimal(assetID: "shrimp/blue-dream")
-    await editor.deactivate()
-    _ = try await editor.surface.view.evaluateJavaScript(
-      "aquariumStudy.feed(); aquariumStudy.previewLifeEvent('molt'); aquariumStudy.previewLifeEvent('death'); true"
-    )
-    let stateQuery =
-      "(()=>{const s=aquariumStudy.exportTank({id:'planted-tank',name:'Planted tank'});return JSON.stringify({domain:s.tank.document.checkpoint.data,runtime:s.runtime});})()"
-    let before = try await editor.surface.view.evaluateJavaScript(stateQuery) as? String
-    let previous = editor.surface
-    var settings = try #require(editor.snapshot).settings
+  /// A full settings change used to be one test with five loads. Each case below keeps to the
+  /// loads it needs: the settings swap, the reopened checkpoint, and the animal history.
+  private static func changedSettings(
+    from settings: IdleScreenAquariumWebSurface.TankSettings
+  ) -> IdleScreenAquariumWebSurface.TankSettings {
+    var settings = settings
     settings.light.preset = "warm"
     settings.light.count = 1
     settings.light.output = 0.6
@@ -33,19 +23,61 @@ struct PlantedTankEditorTests {
     settings.surface = "lively"
     settings.pump = 1.2
     settings.rasterHeight = 1080
-    await editor.applySettings(settings)
-    #expect(editor.errorMessage == nil)
-    #expect(editor.snapshot?.settings == settings)
-    #expect(editor.surface !== previous && previous.state == .stopped)
-    #expect(editor.surface.state == .paused && editor.canUndoAnimals)
-    #expect(try await editor.surface.view.evaluateJavaScript(stateQuery) as? String == before)
-    let reopened = IdleScreenPlantedTankEditor(store: store)
-    try await reopened.activateSkippingOnWebGLLoss()
-    #expect(reopened.errorMessage == nil && reopened.snapshot?.settings == settings)
-    try await reopened.surface.shutdown()
-    await editor.undoAnimals()
-    #expect(editor.errorMessage == nil && editor.snapshot?.settings == settings)
-    try await editor.surface.shutdown()
+    return settings
+  }
+
+  @Test func tankSettingsReplaceTheSurfaceWithoutResettingTheEcosystemOrHistory() async throws {
+    try await withCheckpointHarness { harness in
+      let editor = harness.makeEditor()
+      try await editor.activateSkippingOnWebGLLoss()
+      await editor.addAnimal(assetID: "shrimp/blue-dream")
+      await editor.deactivate()
+      _ = try await editor.surface.view.evaluateJavaScript(
+        "aquariumStudy.feed(); aquariumStudy.previewLifeEvent('molt'); aquariumStudy.previewLifeEvent('death'); true"
+      )
+      let stateQuery =
+        "(()=>{const s=aquariumStudy.exportTank({id:'planted-tank',name:'Planted tank'});return JSON.stringify({domain:s.tank.document.checkpoint.data,runtime:s.runtime});})()"
+      let before = try await editor.surface.view.evaluateJavaScript(stateQuery) as? String
+      let previous = editor.surface
+      let settings = Self.changedSettings(from: try #require(editor.snapshot).settings)
+      await editor.applySettings(settings)
+      #expect(editor.errorMessage == nil)
+      #expect(editor.snapshot?.settings == settings)
+      #expect(editor.surface !== previous && previous.state == .stopped)
+      #expect(editor.surface.state == .paused && editor.canUndoAnimals)
+      #expect(try await editor.surface.view.evaluateJavaScript(stateQuery) as? String == before)
+    }
+  }
+
+  @Test func savedTankSettingsAreRestoredByAReopenedEditor() async throws {
+    try await withCheckpointHarness { harness in
+      let editor = harness.makeEditor()
+      try await editor.activateSkippingOnWebGLLoss()
+      let settings = Self.changedSettings(from: try #require(editor.snapshot).settings)
+      await editor.applySettings(settings)
+      #expect(editor.errorMessage == nil)
+      #expect(editor.snapshot?.settings == settings)
+      // No deactivate() here: it saves, which would mask a settings change that never wrote the
+      // checkpoint. The reopened editor reads what applySettings itself persisted.
+      let reopened = harness.makeEditor()
+      try await reopened.activateSkippingOnWebGLLoss()
+      #expect(reopened.errorMessage == nil && reopened.snapshot?.settings == settings)
+    }
+  }
+
+  // This case takes four loads (open, add, settings, undo) because the animal history it checks
+  // only exists after a stock edit.
+  @Test func undoingAnAnimalAfterASettingsChangeKeepsTheNewSettings() async throws {
+    try await withCheckpointHarness { harness in
+      let editor = harness.makeEditor()
+      try await editor.activateSkippingOnWebGLLoss()
+      await editor.addAnimal(assetID: "shrimp/blue-dream")
+      let settings = Self.changedSettings(from: try #require(editor.snapshot).settings)
+      await editor.applySettings(settings)
+      #expect(editor.snapshot?.settings == settings && editor.canUndoAnimals)
+      await editor.undoAnimals()
+      #expect(editor.errorMessage == nil && editor.snapshot?.settings == settings)
+    }
   }
 
   // Each layout or stock edit loads a fresh WebGL surface, so the checkpoint tests below stay at
@@ -213,30 +245,67 @@ struct PlantedTankEditorTests {
     try await editor.surface.shutdown()
   }
 
-  @Test func animalUndoAndRedoKeepIdentityAndIndependentLayoutHistory() async throws {
-    let editor = IdleScreenPlantedTankEditor()
-    try await editor.activateSkippingOnWebGLLoss()
-    await editor.add(assetID: "rotala", positionCm: .init(x: -22, y: 5, z: 12))
-    let plant = try #require(editor.snapshot?.placedObjects.first)
-    let originalIDs = try #require(editor.snapshot).animals.map(\.id)
-    await editor.addAnimal(assetID: "shrimp/blue-dream")
-    let added = try #require(editor.snapshot?.animals.first { !originalIDs.contains($0.id) })
-    #expect(editor.canUndoAnimals && editor.canUndo)
-    await editor.undoAnimals()
-    #expect(editor.errorMessage == nil)
-    #expect(editor.snapshot?.animals.map(\.id) == originalIDs)
-    #expect(editor.snapshot?.placedObjects == [plant])
-    #expect(editor.canRedoAnimals && editor.canUndo)
-    await editor.redoAnimals()
-    #expect(editor.errorMessage == nil)
-    #expect(editor.snapshot?.animals.contains { $0.id == added.id } == true)
-    await editor.removeAnimal(id: added.id)
-    await editor.undoAnimals()
-    #expect(editor.snapshot?.animals.contains { $0.id == added.id } == true)
-    await editor.undo()
-    #expect(editor.snapshot?.placedObjects.isEmpty == true)
-    #expect(editor.snapshot?.animals.contains { $0.id == added.id } == true)
-    try await editor.surface.shutdown()
+  @Test func animalUndoRestoresTheOriginalAnimalsAndLeavesLayoutHistory() async throws {
+    try await withCheckpointHarness { harness in
+      let editor = harness.makeEditor()
+      try await editor.activateSkippingOnWebGLLoss()
+      await editor.add(assetID: "rotala", positionCm: .init(x: -22, y: 5, z: 12))
+      let plant = try #require(editor.snapshot?.placedObjects.first)
+      let originalIDs = try #require(editor.snapshot).animals.map(\.id)
+      await editor.addAnimal(assetID: "shrimp/blue-dream")
+      #expect(editor.canUndoAnimals && editor.canUndo)
+      await editor.undoAnimals()
+      #expect(editor.errorMessage == nil)
+      #expect(editor.snapshot?.animals.map(\.id) == originalIDs)
+      #expect(editor.snapshot?.placedObjects == [plant])
+      #expect(editor.canRedoAnimals && editor.canUndo)
+    }
+  }
+
+  // Redo needs an edit, an undo and the redo itself, so this case takes four loads.
+  @Test func animalRedoRestoresTheSameAddedAnimal() async throws {
+    try await withCheckpointHarness { harness in
+      let editor = harness.makeEditor()
+      try await editor.activateSkippingOnWebGLLoss()
+      let originalIDs = try #require(editor.snapshot).animals.map(\.id)
+      await editor.addAnimal(assetID: "shrimp/blue-dream")
+      let added = try #require(editor.snapshot?.animals.first { !originalIDs.contains($0.id) })
+      await editor.undoAnimals()
+      #expect(editor.canRedoAnimals)
+      await editor.redoAnimals()
+      #expect(editor.errorMessage == nil)
+      #expect(editor.snapshot?.animals.contains { $0.id == added.id } == true)
+    }
+  }
+
+  @Test func layoutUndoLeavesAnAnimalAddedAfterThePlant() async throws {
+    try await withCheckpointHarness { harness in
+      let editor = harness.makeEditor()
+      try await editor.activateSkippingOnWebGLLoss()
+      await editor.add(assetID: "rotala", positionCm: .init(x: -22, y: 5, z: 12))
+      let originalIDs = try #require(editor.snapshot).animals.map(\.id)
+      await editor.addAnimal(assetID: "shrimp/blue-dream")
+      let added = try #require(editor.snapshot?.animals.first { !originalIDs.contains($0.id) })
+      await editor.undo()
+      #expect(editor.errorMessage == nil)
+      #expect(editor.snapshot?.placedObjects.isEmpty == true)
+      #expect(editor.snapshot?.animals.contains { $0.id == added.id } == true)
+    }
+  }
+
+  @Test func undoingAnAnimalRemovalLeavesPlantHistoryIndependent() async throws {
+    try await withCheckpointHarness { harness in
+      let editor = harness.makeEditor()
+      try await editor.activateSkippingOnWebGLLoss()
+      await editor.add(assetID: "rotala", positionCm: .init(x: -22, y: 5, z: 12))
+      let target = try #require(editor.snapshot?.animals.first { $0.alive }).id
+      await editor.removeAnimal(id: target)
+      await editor.undoAnimals()
+      #expect(editor.snapshot?.animals.contains { $0.id == target && $0.alive } == true)
+      await editor.undo()
+      #expect(editor.snapshot?.placedObjects.isEmpty == true)
+      #expect(editor.snapshot?.animals.contains { $0.id == target } == true)
+    }
   }
 
   @Test func failedAnimalUndoRetainsHistoryAndReloadClearsIt() async throws {
@@ -832,50 +901,52 @@ struct PlantedTankEditorTests {
     try await editor.surface.shutdown()
   }
 
-  @Test func reloadingAChangedCheckpointUsesAFreshSurfaceAndKeepsTheOldTankOnFailure() async throws
-  {
-    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    defer { try? FileManager.default.removeItem(at: directory) }
-    let url = directory.appendingPathComponent("tank.json")
-    let store = IdleScreenPlantedTankStore(fileURL: url)
-    let first = IdleScreenPlantedTankEditor(store: store)
-    try await first.activateSkippingOnWebGLLoss()
-    await first.save()
-    let second = IdleScreenPlantedTankEditor(store: store)
-    try await second.activateSkippingOnWebGLLoss()
-    var rock = try #require(second.snapshot?.objects.first { $0.id == "base-rock" })
-    rock.positionCm.z += 3
-    await second.update(rock)
-    #expect(second.errorMessage == nil)
-    await first.save()
-    #expect(first.errorMessage != nil)
-    let oldSurface = first.surface
-    let reopening = Task { await first.reloadCheckpoint() }
-    while !first.isBusy { await Task.yield() }
-    await first.deactivate()
-    try await first.activateSkippingOnWebGLLoss()
-    #expect(oldSurface.state != .running)
-    await reopening.value
-    #expect(first.errorMessage == nil)
-    #expect(first.surface !== oldSurface)
-    #expect(oldSurface.state == .stopped)
-    #expect(
-      abs(
-        try #require(first.snapshot?.objects.first { $0.id == rock.id }).positionCm.z
-          - rock.positionCm.z) < 1e-9)
-    let retainedSurface = first.surface
-    let retained = try await first.surface.exportTank(id: "planted-tank", name: "Planted tank")
-    try Data("{".utf8).write(to: url)
-    await first.reloadCheckpoint()
-    #expect(first.errorMessage != nil)
-    #expect(first.surface === retainedSurface)
-    #expect(
-      try await first.surface.exportTank(id: "planted-tank", name: "Planted tank") == retained)
-    #expect(first.surface.state == .running)
-    try await first.surface.shutdown()
-    try await second.surface.shutdown()
+  @Test func reloadingAChangedCheckpointUsesAFreshSurface() async throws {
+    try await withCheckpointHarness { harness in
+      let first = harness.makeEditor()
+      try await first.activateSkippingOnWebGLLoss()
+      await first.save()
+      let second = harness.makeEditor()
+      try await second.activateSkippingOnWebGLLoss()
+      var rock = try #require(second.snapshot?.objects.first { $0.id == "base-rock" })
+      rock.positionCm.z += 3
+      await second.update(rock)
+      #expect(second.errorMessage == nil)
+      await first.save()
+      #expect(first.errorMessage != nil)
+      let oldSurface = first.surface
+      let reopening = Task { await first.reloadCheckpoint() }
+      while !first.isBusy { await Task.yield() }
+      await first.deactivate()
+      try await first.activateSkippingOnWebGLLoss()
+      #expect(oldSurface.state != .running)
+      await reopening.value
+      #expect(first.errorMessage == nil)
+      #expect(first.surface !== oldSurface)
+      #expect(oldSurface.state == .stopped)
+      #expect(
+        abs(
+          try #require(first.snapshot?.objects.first { $0.id == rock.id }).positionCm.z
+            - rock.positionCm.z) < 1e-9)
+    }
   }
 
+  @Test func aFailedCheckpointReloadKeepsTheOldTank() async throws {
+    try await withCheckpointHarness { harness in
+      let first = harness.makeEditor()
+      try await first.activateSkippingOnWebGLLoss()
+      await first.save()
+      let retainedSurface = first.surface
+      let retained = try await first.surface.exportTank(id: "planted-tank", name: "Planted tank")
+      try Data("{".utf8).write(to: harness.directory.appendingPathComponent("tank.json"))
+      await first.reloadCheckpoint()
+      #expect(first.errorMessage != nil)
+      #expect(first.surface === retainedSurface)
+      #expect(
+        try await first.surface.exportTank(id: "planted-tank", name: "Planted tank") == retained)
+      #expect(first.surface.state == .running)
+    }
+  }
 }
 
 /// Shared setup for the checkpoint tests: a temporary store, editors that all read and write it,
