@@ -308,10 +308,113 @@ struct DemoScrollerTests {
     let a = Scroller.sceneLayout(for: CGSize(width: 1505, height: 1080), viewport: left)
     let b = Scroller.sceneLayout(for: CGSize(width: 1920, height: 1080), viewport: right)
     #expect(a.sceneColumns == b.sceneColumns && a.sceneRows == b.sceneRows)
+    #expect(a.cellPixels == b.cellPixels)
     #expect((342...343).contains(a.sceneColumns))
     #expect(a.originColumn == 0)
-    #expect(a.originColumn + a.columns == b.originColumn)
+    // Cells keep their whole size, so a slice no longer ends on a cell edge.
+    // The right display's first pixel sits exactly where the left one's last
+    // pixel ends, and its slice reaches the end of the scene.
+    #expect(b.originColumn * b.cellPixels + b.offsetX == 1505)
+    #expect(a.columns * a.cellPixels >= 1505)
     #expect(b.originColumn + b.columns == b.sceneColumns)
+  }
+
+  /// Where the renderer puts column `column`'s left edge, in the display's own
+  /// device pixels, through the same helpers `prepareInstances` and
+  /// `fillScrollerInstances` use.
+  static func deviceEdge(
+    _ layout: Scroller.SceneLayout, _ column: Int, width: Double, backing: Double
+  ) -> Float {
+    Scroller.deviceEdge(
+      column: column, layout: layout, viewDevicePixels: SIMD2(width * backing, 1080 * backing))
+  }
+
+  @Test("cells are whole device pixels, so spacing never drifts at any width or scale")
+  func noCumulativeDrift() {
+    let widths: [Double] = [800, 1280, 1440, 1505, 1512, 1728, 1920, 2056, 2560, 3008, 3425]
+    let scales: [Double] = [1, 1.5, 2, 3]
+    for width in widths {
+      for backing in scales {
+        let size = CGSize(width: width, height: 1080)
+        let layout = Scroller.sceneLayout(for: size, viewport: .full, backingScale: backing)
+        let tag = "\(width) @ \(backing)x"
+        let cell = Double(layout.cellPixels)
+        let ideal = Double(Scroller.pixelScale(sceneHeight: 1080)) * backing
+
+        // The cell is a whole number of device pixels within one pixel of the
+        // size the layout aims for.
+        #expect(layout.cellPixels >= 1, "\(tag)")
+        #expect(abs(cell - ideal) <= 1, "\(tag): cell \(cell) vs \(ideal)")
+        #expect(layout.offsetX == 0 && layout.offsetY == 0, "\(tag)")
+
+        // Every column's device edge is a whole pixel, exactly one cell from
+        // the next. Nothing accumulates, whatever the width or scale.
+        let first = Self.deviceEdge(layout, 0, width: width, backing: backing)
+        // Float arithmetic leaves a few thousandths of a pixel, far below
+        // anything the rasteriser shows; a wrong extent or origin is off by
+        // whole pixels.
+        let tolerance: Float = 0.01
+        #expect(abs(first + Float(layout.offsetX)) < tolerance, "\(tag)")
+        for column in 0...layout.columns {
+          let edge = Self.deviceEdge(layout, column, width: width, backing: backing)
+          #expect(abs(edge - edge.rounded()) < tolerance, "\(tag) column \(column): \(edge)")
+          #expect(
+            abs(edge - first - Float(column * layout.cellPixels)) < tolerance,
+            "\(tag) column \(column): \(edge)")
+        }
+
+        // The grid covers the display and overshoots it by less than one cell.
+        let displayPixels = Int((width * backing).rounded())
+        let covered = layout.columns * layout.cellPixels
+        #expect(covered >= displayPixels, "\(tag)")
+        #expect(covered - displayPixels < layout.cellPixels, "\(tag)")
+        let displayRows = Int((1080 * backing).rounded())
+        #expect(layout.rows * layout.cellPixels >= displayRows, "\(tag)")
+        #expect(layout.rows * layout.cellPixels - displayRows < layout.cellPixels, "\(tag)")
+      }
+    }
+  }
+
+  @Test("the old stretched grid drifted; the pixel-snapped grid doesn't")
+  func stretchedGridWouldDrift() {
+    // 1505 points at scale 10 is 150.5 cells. The old layout rounded to 151
+    // columns and stretched them over the display, so each cell was 9.967
+    // points and the last letter sat 0.3% off where its neighbours predict.
+    let size = CGSize(width: 1505, height: 1080)
+    let layout = Scroller.sceneLayout(for: size, viewport: .full)
+    let stretched = size.width / 151
+    #expect(stretched != Double(layout.cellPixels))
+    #expect(layout.cellPixels == 10)
+    #expect(layout.columns == 151)
+    // Now the 151st column starts at exactly 1500 device pixels.
+    #expect(abs(Self.deviceEdge(layout, 150, width: 1505, backing: 1) - 1500) < 0.01)
+  }
+
+  @Test("a display's slice starts on the shared scene coordinate at any backing scale")
+  func sliceOffsetsAreWholePixels() {
+    for backing in [1.0, 2.0, 3.0] {
+      let left = IdleScreenRendererViewport(x: 0, y: 0, width: 1505.0 / 3425, height: 1)
+      let right = IdleScreenRendererViewport(
+        x: 1505.0 / 3425, y: 0, width: 1920.0 / 3425, height: 1)
+      let a = Scroller.sceneLayout(
+        for: CGSize(width: 1505, height: 1080), viewport: left, backingScale: backing)
+      let b = Scroller.sceneLayout(
+        for: CGSize(width: 1920, height: 1080), viewport: right, backingScale: backing)
+      #expect(a.sceneColumns == b.sceneColumns, "\(backing)x")
+      #expect(b.offsetX >= 0 && b.offsetX < b.cellPixels, "\(backing)x")
+      let edge = Int((1505 * backing).rounded())
+      #expect(b.originColumn * b.cellPixels + b.offsetX == edge, "\(backing)x")
+      #expect(b.originColumn + b.columns == b.sceneColumns, "\(backing)x")
+    }
+  }
+
+  @Test("bad backing scales fall back to 1")
+  func badBackingScale() {
+    let size = CGSize(width: 1920, height: 1080)
+    let base = Scroller.sceneLayout(for: size, viewport: .full)
+    for bad in [0.0, -2.0, .nan, .infinity] {
+      #expect(Scroller.sceneLayout(for: size, viewport: .full, backingScale: bad) == base)
+    }
   }
 
   @Test("an oversize scene reads as field rather than trapping")
@@ -374,5 +477,19 @@ struct DemoScrollerTests {
       }
     }
     #expect(mismatches.isEmpty, "pixel drift in \(mismatches)")
+  }
+
+  @Test("a mismatched drawable height gives rows their own backing scale")
+  func verticalBackingScale() {
+    let size = CGSize(width: 1920, height: 1080)
+    let layout = Scroller.sceneLayout(
+      for: size, viewport: .full, backingScale: 2, backingScaleY: 2.004)
+    let device = SIMD2(1920.0 * 2, 1080.0 * 2.004)
+    let extent = Scroller.cellExtent(layout: layout, viewDevicePixels: device)
+    #expect(abs(Double(extent.y) * device.y - Double(layout.cellPixels)) < 0.01)
+    #expect(layout.rows * layout.cellPixels >= Int(device.y.rounded()))
+    #expect(
+      Scroller.sceneLayout(for: size, viewport: .full, backingScale: 2, backingScaleY: 2)
+        == Scroller.sceneLayout(for: size, viewport: .full, backingScale: 2))
   }
 }

@@ -19,6 +19,16 @@ All notable changes to idlescreen are documented here. The project follows
   as you turn the setting off. The Scene tab preview used to fall back to the
   flat Metal frame under Reduce Motion.
 
+### Fixed
+
+- The Scroller's cells are now a whole number of device pixels at any screen
+  width and backing scale. Before, the grid was stretched to fill the display,
+  so a cell could be a fraction of a pixel off and letter spacing drifted by up
+  to 0.5% across the screen. Cell size stays within one pixel of what it was.
+  The cell size and sprite halo follow the same whole-pixel cells, and rows use
+  the drawable's own height scale. The cell size applies to the grid; the
+  centred Reduce Motion text can sit up to half a cell off true centre.
+
 ## [0.6.0] - 2026-12-02
 
 ### Changed

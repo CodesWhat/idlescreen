@@ -613,3 +613,41 @@ struct AgentSpriteClockTests {
     #expect(try fps([done]) == patternRate)
   }
 }
+
+@Suite("Agent sprite halo on Scroller cells")
+struct AgentSpriteScrollerHaloTests {
+  /// A display whose width isn't a whole number of cells, and which isn't the
+  /// leftmost, so its slice starts part-way into a cell and runs past the edge.
+  @Test("the halo covers the cells under each quad, not cells of width / columns")
+  func haloFollowsScrollerCells() {
+    let right = IdleScreenRendererViewport(x: 1505.0 / 3425, y: 0, width: 1920.0 / 3425, height: 1)
+    let size = CGSize(width: 1920, height: 1080)
+    let layout = IdleScreenDemoScroller.sceneLayout(for: size, viewport: right, backingScale: 1)
+    #expect(layout.offsetX > 0 || layout.columns * layout.cellPixels > 1920)
+    let cell = Double(layout.cellPixels)
+    let grid = AgentSpriteLayout.CellGrid(
+      cellWidth: cell, cellHeight: cell,
+      offsetX: Double(layout.offsetX), offsetY: Double(layout.offsetY),
+      sceneColumns: layout.sceneColumns, originColumn: layout.originColumn)
+    let sprite = IdleScreenAgentSprite(
+      kind: .claude, state: .needsAttention, startedAt: .distantPast)
+    let result = AgentSpriteLayout.layer(
+      sprites: [sprite], now: Date(timeIntervalSinceReferenceDate: 100),
+      columns: layout.columns, rows: layout.rows, viewSize: (size.width, size.height),
+      groundRow: Double(layout.rows), parkFraction: 0.5, seed: 1, viewport: right,
+      cells: grid)
+    #expect(!result.quads.isEmpty)
+    let halo = Set(result.halo.map { Int($0.cell) })
+    #expect(!halo.isEmpty)
+    for quad in result.quads {
+      // The quad's centre, found independently in device pixels: cell c spans
+      // [c * cell - offset, (c + 1) * cell - offset).
+      let x = Double(quad.edges.x + quad.edges.z) / 2
+      let y = Double(quad.edges.y + quad.edges.w) / 2
+      guard x >= 0, x < size.width, y >= 0, y < size.height else { continue }
+      let column = Int(((x + Double(layout.offsetX)) / cell).rounded(.down))
+      let row = Int(((y + Double(layout.offsetY)) / cell).rounded(.down))
+      #expect(halo.contains(row * layout.columns + column), "quad at \(x), \(y)")
+    }
+  }
+}
