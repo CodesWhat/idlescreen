@@ -5,6 +5,13 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+### Added
+
+- Add an Aquarium page to the docs site. It covers the four layouts, adding and
+  removing animals, where the flat pixel tank still appears, Reduce Motion, and
+  the saver's network-client entitlement. The Aquarium detail moved there from
+  the Scene and looks page.
+
 ### Changed
 
 - With Reduce Motion on, the 3D tank holds one still frame in the screen saver,
