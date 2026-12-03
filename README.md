@@ -38,7 +38,7 @@ renders it, and a separately signed camera agent owns the complete camera
 lifecycle.
 
 Current release: [v0.6.0](https://github.com/CodesWhat/idlescreen/releases/tag/v0.6.0)
-(build 69, December 2, 2026). Apple silicon only, macOS 26 (Tahoe); macOS 27 is untested.
+(build 69, December 3, 2026). Apple silicon only, macOS 26 (Tahoe); macOS 27 is untested.
 
 ## Contents
 

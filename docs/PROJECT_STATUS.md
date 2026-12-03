@@ -1,6 +1,6 @@
 # Project status and house audit
 
-Full house audit: August 29, 2026. Release record and CI notes updated November 27, 2026.
+Full house audit: August 29, 2026. Release record updated December 3, 2026. CI notes updated November 27, 2026.
 Controls below retain that audit scope unless a newer release record is stated.
 
 ## Classification
