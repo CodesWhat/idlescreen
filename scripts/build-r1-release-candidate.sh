@@ -132,6 +132,19 @@ fail() {
   exit 1
 }
 
+# Keeps a verifier's stdout evidence file as it was and puts its stderr next to
+# it, then replays the stderr on the terminal so the failing inner check shows.
+run_verifier_keeping_stderr() {
+  local stdout_file="$1"
+  local stderr_file="$2"
+  local status=0
+  shift 2
+
+  "$@" >"$stdout_file" 2>"$stderr_file" || status=$?
+  /bin/cat "$stderr_file" >&2
+  return "$status"
+}
+
 blocked() {
   echo "BLOCKED: $*" >&2
   [[ ! -d "$output_root" ]] || echo "Evidence: $output_root" >&2
@@ -229,11 +242,11 @@ r1_resolve_notary_auth "$notary_profile" "$scratch_root" "${notary_command[@]}" 
 notary_history="$scratch_root/notary-history.json"
 case "$notary_auth_status" in
   0) ;;
-  2) blocked "the existing notarytool Keychain profile could not authenticate" ;;
-  *) blocked "no notarytool credential is usable (Keychain profile missing, App Store Connect API key unavailable)" ;;
+  2) blocked "the notarytool Keychain profile could not authenticate" ;;
+  *) blocked "no notarytool credential is usable (App Store Connect API key unusable or rejected, or Keychain profile missing)" ;;
 esac
 /usr/bin/jq -e . "$notary_history" >/dev/null 2>&1 ||
-  blocked "the existing notarytool Keychain profile returned malformed data"
+  blocked "notarytool returned malformed history data"
 
 umask 077
 /bin/mkdir "$output_root"
@@ -402,7 +415,8 @@ camera_agent_profile_authorizes_signer \
   fail "helper Developer ID profile does not authorize the exact signer"
 
 product_verification="$output_root/Evidence/developer-id-product.txt"
-"$verifier" --app "$distribution_app" "$developer_id_certificate_sha" >"$product_verification" ||
+run_verifier_keeping_stderr "$product_verification" "$output_root/Evidence/developer-id-product.stderr.txt" \
+  "$verifier" --app "$distribution_app" "$developer_id_certificate_sha" ||
   fail "Developer ID app verification failed before packaging"
 distribution_app_tree_sha="$(r1_tree_sha256 "$distribution_app" "$output_root/Evidence/distribution-app-inventory.tsv")" ||
   fail "could not hash the exact distribution app"
@@ -500,7 +514,8 @@ manifest_temp="$output_root/.IdleScreenR1ReleaseCandidateV1.txt.tmp"
   echo 'mounted_app_gatekeeper_status=accepted'
 } >"$manifest_temp"
 
-"$verifier" "$dmg_path" "$manifest_temp" >"$output_root/Evidence/final-verification.txt" ||
+run_verifier_keeping_stderr "$output_root/Evidence/final-verification.txt" "$output_root/Evidence/final-verification.stderr.txt" \
+  "$verifier" "$dmg_path" "$manifest_temp" ||
   fail "final stapled DMG verification failed"
 final_source_status="$($git_command -C "$project_root" status --porcelain=v1 --untracked-files=all)" ||
   fail "could not recheck source status"

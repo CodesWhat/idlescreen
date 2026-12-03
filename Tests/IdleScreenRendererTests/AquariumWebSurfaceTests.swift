@@ -55,6 +55,25 @@ extension WebGLSurfaceSuites {
       }
     }
 
+    @Test func renderStillFrameNeedsPausedAndStaysPaused() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      let resource = try #require(
+        Bundle(for: FixtureBundle.self).url(
+          forResource: "index", withExtension: "html", subdirectory: "WebSurfaceProof"))
+      await #expect(throws: IdleScreenAquariumWebSurface.SurfaceError.self) {
+        try await surface.renderStillFrame()
+      }
+      try await surface.loadRetryingTransientWebGLFailure(sceneURL: resource)
+
+      try await surface.renderStillFrame()
+      #expect(surface.state == .paused)
+      let still = try await status(surface.view)
+      #expect(!still.running)
+      #expect(still.pendingFrames == 0)
+      try await surface.shutdown()
+    }
+
     @Test func sceneCommandFailureDoesNotClaimItIsRunning() async throws {
       let surface = IdleScreenAquariumWebSurface()
       defer { surface.releaseResources() }

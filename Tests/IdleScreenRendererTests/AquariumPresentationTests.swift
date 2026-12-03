@@ -5,7 +5,7 @@ import Testing
 
 @testable import IdleScreenRenderer
 
-@Suite("Aquarium framing and scene clock")
+@Suite("Aquarium framing and frame clock")
 struct AquariumPresentationTests {
   @MainActor
   @Test func aquariumRequestsSixtyFramesFromTheFirstPreviewFrame() throws {
@@ -21,42 +21,42 @@ struct AquariumPresentationTests {
   }
 
   @Test func explicitFrameTimeWinsAndRetainsLongRunningFractions() {
-    var settings = IdleScreenAquariumRenderSettings()
-    settings.epoch = 0
-    let first = IdleScreenAquariumFrameClock.resolve(
-      explicit: 30_000_000.125, automatic: 0, settings: settings,
-      now: Date(timeIntervalSince1970: 500))
-    let second = IdleScreenAquariumFrameClock.resolve(
-      explicit: 30_000_000.125, automatic: 99, settings: settings,
-      now: Date(timeIntervalSince1970: 1_500))
+    let first = IdleScreenAquariumFrameClock.resolve(explicit: 30_000_000.125, automatic: 0)
+    let second = IdleScreenAquariumFrameClock.resolve(explicit: 30_000_000.125, automatic: 99)
     #expect(first == second)
     #expect(first == 30_000_000.125)
     #expect(first.truncatingRemainder(dividingBy: 1) == 0.125)
-    #expect(
-      IdleScreenAquariumFrameClock.resolve(
-        explicit: .nan, automatic: 0, settings: settings, now: Date()) == 0)
-    settings.reduceMotion = true
-    #expect(
-      IdleScreenAquariumFrameClock.resolve(
-        explicit: 5, automatic: 0, settings: settings, now: Date()) == 5)
+    #expect(IdleScreenAquariumFrameClock.resolve(explicit: .nan, automatic: 0) == 0)
+    #expect(IdleScreenAquariumFrameClock.resolve(explicit: nil, automatic: 7) == 7)
   }
 
-  @Test func reducedMotionFreezesAnimalsButKeepsScheduledLightAndDawnRamp() {
-    var settings = IdleScreenAquariumRenderSettings()
-    settings.epoch = 0
-    settings.light = "automatic"
-    settings.reduceMotion = true
-    settings.inhabitants = [.init(identity: 7, species: "cherryShrimp")]
-    let night = IdleScreenAquarium.frame(at: 3 * 3600, seed: 42, settings: settings)
-    let dawn = IdleScreenAquarium.frame(at: 9.25 * 3600, seed: 42, settings: settings)
-    let day = IdleScreenAquarium.frame(at: 12 * 3600, seed: 42, settings: settings)
-    #expect(night[0].x < dawn[0].x)
-    #expect(dawn[0].x < day[0].x)
-    #expect(abs(dawn[0].x - (night[0].x + day[0].x) / 2) < 0.00001)
-    settings.light = "daylight"
-    #expect(
-      IdleScreenAquarium.frame(at: 0, seed: 42, settings: settings)
-        == IdleScreenAquarium.frame(at: 100, seed: 42, settings: settings))
+  @MainActor
+  private func drawnFrameCounts(reduceMotion: Bool) throws -> (first: Int, second: Int) {
+    let view = MTKView(frame: .init(x: 0, y: 0, width: 384, height: 216))
+    var configuration = IdleScreenRendererConfiguration.default
+    configuration.patternRawValue = "aquarium"
+    configuration.reduceMotion = reduceMotion
+    let renderer = try IdleScreenRenderer(
+      metalView: view, configuration: configuration, automaticallyDraws: false)
+    defer { renderer.shutdown() }
+    let cache = IdleScreenAquariumFrameCache.shared
+    #expect(renderer.draw(at: 0))
+    let first = cache.generatedFrameCount
+    #expect(renderer.draw(at: 500))
+    #expect(renderer.proceduralDebugState?.instanceCount == 384 * 216)
+    return (first, cache.generatedFrameCount)
+  }
+
+  @MainActor
+  @Test func reducedMotionHoldsTheTankStill() throws {
+    let counts = try drawnFrameCounts(reduceMotion: true)
+    #expect(counts.second == counts.first)
+  }
+
+  @MainActor
+  @Test func animatedTankAdvancesBetweenDraws() throws {
+    let counts = try drawnFrameCounts(reduceMotion: false)
+    #expect(counts.second > counts.first)
   }
 
   @Test(arguments: [
@@ -72,12 +72,7 @@ struct AquariumPresentationTests {
     #expect(framing.columns * framing.rows <= 1152 * 432)
   }
 
-  @Test func wideTankExposesMoreWorldWithoutGrowingSprites() {
-    var settings = IdleScreenAquariumRenderSettings()
-    settings.worldWidth = 768
-    settings.inhabitants = [.init(identity: 5, species: "lionfish")]
-    let frame = IdleScreenAquarium.frame(at: 0, seed: 42, settings: settings)
-    #expect(frame.count == 768 * 216)
+  @Test func wideDisplayExposesMoreWorldWithoutGrowingSprites() {
     let framing = IdleScreenAquariumFraming(
       logicalSize: .init(width: 768, height: 216), viewport: .full, worldWidth: 768)
     #expect(framing.contentRect.width == 1)

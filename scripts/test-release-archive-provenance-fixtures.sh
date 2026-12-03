@@ -207,6 +207,7 @@ write_extension_entitlements() {
   add_identity_entitlements "$plist" com.idlescreen.app.screensaver
   /usr/libexec/PlistBuddy -c 'Add :com.apple.security.app-sandbox bool true' "$plist"
   /usr/libexec/PlistBuddy -c 'Add :com.apple.security.cs.disable-library-validation bool true' "$plist"
+  /usr/libexec/PlistBuddy -c 'Add :com.apple.security.network.client bool true' "$plist"
   /usr/libexec/PlistBuddy -c 'Add :com.apple.security.temporary-exception.mach-lookup.global-name array' "$plist"
   /usr/libexec/PlistBuddy -c 'Add :com.apple.security.temporary-exception.mach-lookup.global-name:0 string com.apple.CARenderServer' "$plist"
   /usr/libexec/PlistBuddy -c 'Add :com.apple.security.temporary-exception.mach-lookup.global-name:1 string com.apple.CoreDisplay.master' "$plist"
@@ -497,6 +498,18 @@ missing_camera_entitlement="$scratch_root/missing-camera-entitlement/IdleScreen.
 /usr/libexec/PlistBuddy -c 'Delete :com.apple.security.device.camera' \
   "$missing_camera_entitlement/Products/Applications/IdleScreen.app/Contents/Helpers/IdleScreenCameraAgent.app/Contents/fixture-entitlements.plist"
 expect_fail 'helper missing camera entitlement' "$missing_camera_entitlement" 'helper signed entitlements are not the exact Release entitlement set'
+
+missing_network_entitlement="$scratch_root/missing-network-entitlement/IdleScreen.xcarchive"
+/usr/bin/ditto "$base_archive" "$missing_network_entitlement"
+/usr/libexec/PlistBuddy -c 'Delete :com.apple.security.network.client' \
+  "$missing_network_entitlement/Products/Applications/IdleScreen.app/Contents/PlugIns/IdleScreenScreenSaver.appex/Contents/fixture-entitlements.plist"
+expect_fail 'extension missing network client entitlement' "$missing_network_entitlement" 'extension signed entitlements are not the exact Release entitlement set'
+
+false_network_entitlement="$scratch_root/false-network-entitlement/IdleScreen.xcarchive"
+/usr/bin/ditto "$base_archive" "$false_network_entitlement"
+/usr/libexec/PlistBuddy -c 'Set :com.apple.security.network.client false' \
+  "$false_network_entitlement/Products/Applications/IdleScreen.app/Contents/PlugIns/IdleScreenScreenSaver.appex/Contents/fixture-entitlements.plist"
+expect_fail 'extension network client entitlement false' "$false_network_entitlement" 'extension signed entitlements are not the exact Release entitlement set'
 
 missing_app_camera_entitlement="$scratch_root/missing-app-camera-entitlement/IdleScreen.xcarchive"
 /usr/bin/ditto "$base_archive" "$missing_app_camera_entitlement"

@@ -167,9 +167,6 @@ struct ContentView: View {
     .onChange(of: model.configuration.revision, initial: true) {
       _, _ in updateDisplayPresentation()
     }
-    .onChange(of: IdleScreenAquariumController.shared.library.revision) { _, _ in
-      updateDisplayPresentation()
-    }
     .onChange(of: displayCoordinator.latestSnapshot?.generation, initial: true) { _, _ in
       synchronizePreviewDisplay()
     }
@@ -197,12 +194,9 @@ struct ContentView: View {
   }
 
   private func updateDisplayPresentation() {
-    let library = IdleScreenAquariumController.shared.library
     _ = displayCoordinator.update(
-      settings: IdleScreenAquariumProduct.displaySettings(
-        configuration: model.configuration, library: library),
-      configurationRevision: IdleScreenAquariumProduct.presentationRevision(
-        configuration: model.configuration, library: library))
+      settings: model.configuration.display,
+      configurationRevision: model.configuration.revision)
   }
 
   private var showsSetup: Bool { !(setupCompleted || navigation.isSetupDeferred) }
@@ -291,6 +285,10 @@ struct StudioView: View {
   @State private var isLoupeEnabled = false
   @State private var loupePointerLocation: CGPoint?
   @State private var studioClockStartedAt = Date()
+  @State private var aquariumPreview = IdleScreenStudioAquariumPreview()
+  @State private var aquariumPreviewWanted = false
+  @State private var aquariumRecheck = Timer.publish(every: 1, on: .main, in: .common)
+    .autoconnect()
   @State private var isSaveLookPresented = false
   @State private var lookNameDraft = ""
   @State private var lookBeingRenamed: IdleScreenSavedLook?
@@ -436,22 +434,37 @@ struct StudioView: View {
           canvasSize.height > 0
         {
           ZStack(alignment: .topLeading) {
-            TimelineView(.periodic(from: .now, by: 1)) { timeline in
-              IdleScreenMetalPreview(
-                configuration: previewRendererConfiguration(at: timeline.date),
-                mode: previewRendererMode,
-                cameraFrame: previewUsesCamera
-                  ? cameraClient.rendererCameraFrame : nil,
-                cameraFrameRelay: cameraClient.rendererFrameRelay,
-                pointerLocationDidChange: { location in
-                  guard isLoupeEnabled else { return }
-                  loupePointerLocation = location
-                }
-              )
+            // The Metal frame stays live while the 3D tank loads and as the failed fallback,
+            // and is dropped once the 3D tank is running so two renderers never run at once.
+            if !(aquariumPreviewWanted && aquariumPreview.phase == .running) {
+              TimelineView(.periodic(from: .now, by: 1)) { timeline in
+                IdleScreenMetalPreview(
+                  configuration: previewRendererConfiguration(at: timeline.date),
+                  mode: previewRendererMode,
+                  cameraFrame: previewUsesCamera
+                    ? cameraClient.rendererCameraFrame : nil,
+                  cameraFrameRelay: cameraClient.rendererFrameRelay,
+                  pointerLocationDidChange: { location in
+                    guard isLoupeEnabled else { return }
+                    loupePointerLocation = location
+                  }
+                )
+              }
+              .background(.black)
             }
-            .background(.black)
+
+            if aquariumPreviewWanted, aquariumPreview.isPresenting,
+              let hostView = aquariumPreview.hostView
+            {
+              IdleScreenStudioAquariumPreviewHost(
+                hostView: hostView, visible: aquariumPreview.phase == .running
+              )
+              .frame(width: canvasSize.width, height: canvasSize.height)
+              .allowsHitTesting(false)
+            }
 
             if isLoupeEnabled,
+              !(aquariumPreviewWanted && aquariumPreview.phase == .running),
               let loupePointerLocation
             {
               TimelineView(
@@ -491,6 +504,44 @@ struct StudioView: View {
       }
       .frame(width: geometry.size.width, height: geometry.size.height)
     }
+    .onChange(of: wantsAquarium3DPreview, initial: true) { _, wanted in
+      aquariumPreviewWanted = wanted
+    }
+    .onReceive(aquariumRecheck) { _ in
+      // Agent looks expire by time and nothing else invalidates this view, so re-check.
+      let wanted = wantsAquarium3DPreview
+      if wanted != aquariumPreviewWanted { aquariumPreviewWanted = wanted }
+    }
+    .onReceive(
+      NSWorkspace.shared.notificationCenter.publisher(
+        for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
+    ) { _ in
+      let wanted = wantsAquarium3DPreview
+      if wanted != aquariumPreviewWanted { aquariumPreviewWanted = wanted }
+    }
+    .task(id: aquariumPreviewWanted) {
+      if aquariumPreviewWanted {
+        aquariumPreview.start()
+      } else {
+        aquariumPreview.stop()
+      }
+    }
+    .onDisappear { aquariumPreview.stop() }
+  }
+
+  /// The Scene tab previews the saver's 3D tank for the Aquarium scene. It stays off while
+  /// another tab is showing, so the Aquarium tab's editor and this preview never both hold a
+  /// WebGL context.
+  private var wantsAquarium3DPreview: Bool {
+    var isQuietDisplay = false
+    if case .quiet? = previewAssignment?.role { isQuietDisplay = true }
+    return navigation.destination == .studio
+      && cameraClient.isMainWindowPresentationActive
+      && IdleScreenStudioAquariumPreview.shouldPresent(
+        patternRawValue: previewRendererConfiguration(at: Date()).patternRawValue,
+        mode: previewRendererMode,
+        isQuietDisplay: isQuietDisplay,
+        reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
   }
 
   private var rendererMode: IdleScreenRendererMode {
@@ -525,7 +576,6 @@ struct StudioView: View {
     model.agentIntegration.configurationApplyingActiveAgentSignal(at: date)
       .rendererConfiguration(
         for: previewAssignment,
-        aquarium: IdleScreenAquariumController.shared.library,
         agentPresentations: model.agentIntegration.agentPresentations(at: date),
         reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
       )
@@ -2155,14 +2205,15 @@ private struct IdleScreenMetalViewHost: NSViewRepresentable {
 
   private var presentedConfiguration: IdleScreenRendererConfiguration {
     var value = configuration
-    value.aquariumSettings?.reduceMotion =
-      reduceMotion || configuration.aquariumSettings?.reduceMotion == true
+    if configuration.patternRawValue == "aquarium" {
+      value.reduceMotion = value.reduceMotion || reduceMotion
+    }
     return value
   }
 
   private var staticAquarium: Bool {
     configuration.patternRawValue == "aquarium" && mode != .camera
-      && presentedConfiguration.aquariumSettings?.reduceMotion == true
+      && presentedConfiguration.reduceMotion
   }
 
   @MainActor
@@ -2713,14 +2764,12 @@ extension IdleScreenConfiguration {
 
   func rendererConfiguration(
     for assignment: DisplaySceneAssignment?,
-    aquarium: IdleScreenAquariumLibrary? = nil,
     agentPresentations: [IdleScreenAgentOverlayPresentation] = [],
     reduceMotion: Bool = false
   ) -> IdleScreenRendererConfiguration {
     IdleScreenRendererConfigurationBridge.configuration(
       for: self,
       assignment: assignment,
-      aquarium: aquarium,
       agentPresentations: agentPresentations,
       reduceMotion: reduceMotion
     )

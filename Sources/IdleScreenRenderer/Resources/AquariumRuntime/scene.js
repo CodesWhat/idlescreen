@@ -30,8 +30,8 @@ const tankLights=Array.from({length:5},(_,index)=>{const light=new THREE.SpotLig
 const lightDepthMaps=Object.fromEntries(['focused','natural','broad'].map(name=>[name,AquariumLightFootprint.createTexture(THREE,name)]));
 let roomArt=null,roomFinish='neutral',lightSpread='natural',lightOutput=1;
 let roomLevel=1,tankLightCount=3,lampSpan=0,roomMode='auto',lastRoomCheck=-Infinity;
-let view='front',framing='whole',mode='desktop',preset='daylight',enabled=false,clock=0,last=0,handle=0,visibleWidth=tankHalf*2,worldWidth=tankHalf*2,lastDraw=0;
-let presetAssemblies=null,presetRevision=0,restoringTank=false,basicEquipment=null,equipmentConnections=null,equipmentConnectionOptions=null;
+let view='front',framing='whole',mode='desktop',preset='daylight',enabled=false,clock=0,last=0,handle=0,visibleWidth=tankHalf*2,worldWidth=tankHalf*2,lastDraw=0,frameMs=1000/60;
+let layoutId='driftwood-stone',presetAssemblies=null,presetRevision=0,restoringTank=false,basicEquipment=null,equipmentConnections=null,equipmentConnectionOptions=null;
 let botanicalArt=null,physicalParts=[],manzanitaArt=null,variedPlants=[];
 let sceneStyle='basic',lushPlants=null,premiumEquipment=null,hangOnFilter=null,carpetArt=null,mossFormation=null,surfaceNavigation=null,navigationSites=[],leafContacts=new Map(),flowField=null,pumpOutput=1,chromeFinish=null,co2Mist=[],nextReturnRipple=0;
 let surfaceStudy=null,surfaceMode='current';
@@ -919,7 +919,7 @@ function build(){
  const wx=-visibleWidth*.29;
  if(assets.wood==='manzanita'){
   manzanitaArt=AquariumManzanitaArt.create(THREE,{seed:731,growth:1});manzanitaArt.group.position.set(wx,.12,.35);world.add(manzanitaArt.group);geometries.push(...manzanitaArt.geometries);maps.push(...manzanitaArt.maps);for(const m of manzanitaArt.materials)rememberMaterial(m);
- }else{
+ }else if(assets.wood!=='none'){
  contact(wx,-.3,2.4,1.2,.23);
  // A twisted root crown with broad buttresses, folded limbs and fine weathered tips.
  // Each fourth coordinate is a radius multiplier; the fifth flattens a root ribbon.
@@ -952,6 +952,8 @@ function build(){
  const rx=visibleWidth*.25;
  if(assets.decor==='none'){if(assets.rock==='slate')rockStack(rx,-.3,1.35);
  else if(assets.rock==='river'){contact(rx,-.3,2.1,1.4,.25);const boulder=mesh(new THREE.DodecahedronGeometry(1,0),material(0x81908a),rx,1.05,-.3);boulder.userData.solid=true;boulder.scale.set(1.95,1.12,1.3);boulder.rotation.set(.1,.28,-.13);const foot=mesh(new THREE.DodecahedronGeometry(1,0),material(0x637772),rx-1.3,.43,.55);foot.userData.solid=true;foot.scale.set(.8,.36,.65);}}
+ // Stone-only layouts balance the main boulder with a smaller outcrop where the wood would stand.
+ if(assets.wood==='none'&&assets.decor==='none'&&assets.rock==='river'){contact(wx,-.2,1.9,1.2,.22);const second=mesh(new THREE.DodecahedronGeometry(1,0),material(0x73857f),wx,.78,-.2);second.name='stone-outcrop-main';second.userData.solid=true;second.scale.set(1.45,.84,1.05);second.rotation.set(-.08,-.35,.11);const third=mesh(new THREE.DodecahedronGeometry(1,0),material(0x5f726d),wx+1.25,.34,.5);third.name='stone-outcrop-small';third.userData.solid=true;third.scale.set(.7,.3,.55);third.rotation.set(.05,.6,.08);}
 
  if(assets.decor==='none'&&assets.rock!=='moss')mossPatch(rx-.2,assets.rock==='slate'?2.09:2.06,-.45,1.1);
  const baseRockNodes=world.children.slice(rockStart);
@@ -1191,6 +1193,8 @@ function setPumpOutput(value){if(!Number.isFinite(value))return;pumpOutput=THREE
 function setSurfaceMode(next){if(!['calm','current','lively'].includes(next))return;surfaceMode=next;surfaceStudy?.setMode(next);surfaceStudy?.update(clock);render();}
 function setConditionMode(next){if(!['auto','manual','ecosystem'].includes(next)||next===conditionMode)return;conditionMode=next;conditionEpoch=clock;conditionStart=conditionLevel;}
 function setCondition(value){conditionMode='manual';if(!Number.isFinite(value))return;conditionLevel=THREE.MathUtils.clamp(value,0,1);waterCondition.setLevel(conditionLevel);updateWaterTransmission();render();}
+function setFrameRateCap(fps){if(!Number.isFinite(fps)||fps<1)return;frameMs=1000/Math.min(60,fps);}
+function setRasterCeiling(next){if(![648,864,1080].includes(next)||rasterHeight<=next)return;setResolution(next);}
 function setResolution(next){if(![648,864,1080].includes(next)||next===rasterHeight)return;rasterHeight=next;resize();}
 function setFraming(_next){framing='whole';resize();}
 
@@ -1464,7 +1468,7 @@ function applyLighting(){
 function setRoomFinish(next){if(!['neutral','charcoal','concrete'].includes(next)||next===roomFinish)return;roomFinish=next;roomArt?.setFinish(next);render();}
 function setLightSpread(next){if(!['focused','natural','broad'].includes(next)||next===lightSpread)return;lightSpread=next;configureTankLights();applyLighting();render();}
 function setLightOutput(next){if(!Number.isFinite(next)||next<.25||next>1.5||next===lightOutput)return;lightOutput=next;applyLighting();render();}
-function setAsset(kind,value){const choices={gravel:['basalt','river','mixed-river'],rock:['slate','river','moss'],shrimp:['red','red-rili','red-white','skittles','amano','blue-dream','green-jade','yellow-goldenback','crystal-black','orange-rili',...AquariumPatternShrimpV2.variants],fish:['chili','medaka-white','medaka-redcap','guppy-blue','guppy-pink',...Object.keys(AquariumFancyFishV2.descriptors)],decor:['none','skull-castle','tetrapods'],wood:['pixel','smooth','manzanita'],cleaners:['classic','contact'],plants:['classic','varied','botanical',...AquariumBotanicalLayout.species]};if(!choices[kind]?.includes(value)||assets[kind]===value)return;assets[kind]=value;build();}
+function setAsset(kind,value){const choices={gravel:['basalt','river','mixed-river'],rock:['slate','river','moss'],shrimp:['red','red-rili','red-white','skittles','amano','blue-dream','green-jade','yellow-goldenback','crystal-black','orange-rili',...AquariumPatternShrimpV2.variants],fish:['chili','medaka-white','medaka-redcap','guppy-blue','guppy-pink',...Object.keys(AquariumFancyFishV2.descriptors)],decor:['none','skull-castle','tetrapods'],wood:['none','pixel','smooth','manzanita'],cleaners:['classic','contact'],plants:['classic','varied','botanical',...AquariumBotanicalLayout.species]};if(!choices[kind]?.includes(value)||assets[kind]===value)return;assets[kind]=value;build();}
 function setLight(next){if(!['daylight','warm','moonlight','off'].includes(next))return;preset=next;applyLighting();render();}
 function setRoomLight(level){if(!Number.isFinite(level))return;roomLevel=THREE.MathUtils.clamp(level,0,1);applyLighting();render();}
 function setTankLightCount(count){if(![1,3,5].includes(count)||count===tankLightCount)return;tankLightCount=count;configureTankLights();applyLighting();render();}
@@ -1485,8 +1489,9 @@ function animate(stamp){
  if(roomMode==='auto'&&stamp-lastRoomCheck>=30000){lastRoomCheck=stamp;updateRoomFromClock();}
  clock+=Math.min(.08,(stamp-last)/1000);last=stamp;
  if(clock>=nextFeedDue)feed({automatic:true});
- if(stamp-lastDraw>=1000/60-.75){
-  const elapsed=Math.min(.08,Math.max(0,clock-lastSimulation));lastSimulation=clock;
+ if(stamp-lastDraw>=frameMs-.75){
+  const owed=Math.min(.4,Math.max(0,clock-lastSimulation)),substeps=Math.max(1,Math.ceil(owed/.08)),elapsed=owed/substeps;lastSimulation=clock;
+  for(let step=0;step<substeps;step++){
   updateEcology(elapsed);
   const activeFish=fish.filter(f=>f.life.alive&&!f.surfaceMotion);for(const f of activeFish)f.motion.hungry=f.life.hunger>.15&&!breeding.stateFor(f.life.id)?.target;
   AquariumFishMotion.step(THREE,activeFish.map(f=>f.motion),elapsed,clock,{halfWidth:tankHalf,bedLevel,waterLevel,backZ:backBound,frontZ:frontBound,glassInset:.004},collisionWorld,pellets.filter(p=>p.o.visible&&!p.settled&&p.food.amount>.001).map(p=>p.o.position),{illumination:THREE.MathUtils.clamp((preset==='off'?0:preset==='moonlight'?.08:.70*lightOutput)+roomLevel*.15,0,1),shelters:[{x:-visibleWidth*.26,y:bedLevel+1.5,z:.7},{x:visibleWidth*.22,y:bedLevel+1.5,z:1.2}]});
@@ -1520,6 +1525,7 @@ function animate(stamp){
    }
    s.o.userData.walking=s.surfaceMotion.walking;const cadence=s.frames[0].secondsPerFrame;const frame=cadence?Math.floor(clock/cadence+s.phase)%s.frames.length:s.surfaceMotion.walking?Math.floor(clock*(s.kind==='shrimp'?6:.4)+s.phase)%s.frames.length:0;s.material.map=s.frames[frame].tex;
   }
+  }
   for(const b of bubbles){
    b.o.visible=sceneStyle==='basic'&&pumpOutput>0;if(!b.o.visible)continue;
    const span=Math.max(.02,waterLevel-filterOutlet.y-b.radius-.015),rise=((clock+b.phase)*b.riseSpeed)%span,spread=rise/span;
@@ -1544,7 +1550,7 @@ function animate(stamp){
   }
   for(const p of plants)if(p.sway!==false){const position=p.g.getWorldPosition(new THREE.Vector3()),flow=flowField?.sample(position.x,position.y+1,position.z,clock);p.g.rotation.z=-(flow?.x||0)*(flow?.strength||0)*(.035+.012*Math.sin(clock*.9+p.phase));p.g.rotation.x=(flow?.z||0)*(flow?.strength||0)*.035;}
   if(Math.floor(clock)!==lastEcologyReport){lastEcologyReport=Math.floor(clock);parent.postMessage({type:'aquarium-ecology-report',alive:ecology.animals.filter(a=>a.alive).length,molts:ecology.stats.molts,deaths:ecology.stats.deaths,waste:ecology.deposits.filter(d=>d.kind==='feces').length,algaeEaten:ecology.stats.algaeEaten,broods:breeding.broods.length,young:breeding.offspring.length,eggs:breeding.eggs.reduce((n,b)=>n+b.count,0),days:ecology.seconds/86400,water:water.readings()},'*');}
-  render();lastDraw+=Math.max(1,Math.floor((stamp-lastDraw+.75)/(1000/60)))*(1000/60);
+  render();lastDraw+=Math.max(1,Math.floor((stamp-lastDraw+.75)/frameMs))*frameMs;
  }
  handle=requestAnimationFrame(animate);
 }
@@ -1786,6 +1792,16 @@ function prepareSettings(settings,identity){return{checkpointJSON:JSON.stringify
 function prepareStockRemovalHistory(id,identity){const change=AquariumRuntimeCheckpoint.removeStock(exportTank(identity),id,tankEnvelope);return{checkpointJSON:JSON.stringify(change.checkpoint),archive:change.archive};}
 function prepareStockRestoration(archive,identity){return{checkpointJSON:JSON.stringify(AquariumRuntimeCheckpoint.restoreStock(exportTank(identity),archive,tankEnvelope))};}
 function prepareStockRemoval(id,identity){return AquariumRuntimeCheckpoint.removingAnimal(exportTank(identity),id,tankEnvelope);}
+function currentLayoutId(){
+ const l=AquariumTankConfiguration.layouts.find(x=>x.id===layoutId);
+ return l&&l.setup===sceneStyle&&['gravel','rock','wood','plants','decor'].every(k=>l.assets[k]===assets[k])?layoutId:AquariumTankConfiguration.layoutFor({setup:sceneStyle,assets});
+}
+function loadLayout(id){
+ const layout=AquariumTankConfiguration.layouts.find(x=>x.id===id);if(!layout)throw new Error('Unknown tank layout');
+ Object.assign(assets,layout.assets);sceneStyle=layout.setup;layoutId=layout.id;
+ if(designerLayout)designerLayout={...designerLayout,base:{...designerLayout.base,setup:sceneStyle},instances:[]};
+ build();render();return{id:layout.id};
+}
 function restoreTankJSON(text){
  if(enabled||clock!==0||ecology.seconds!==0||feedSequence!==0||designerActive)throw new Error('Tank restoration requires a fresh paused runtime');
  const saved=AquariumRuntimeCheckpoint.importJSON(text,tankEnvelope),configuration=saved.tank.configuration,document=saved.tank.document;
@@ -1793,7 +1809,7 @@ function restoreTankJSON(text){
  if(g.outerCm.width!==current.width||g.outerCm.depth!==current.depth||g.outerCm.height!==current.height||g.glassCm!==current.glass||g.bedCm!==current.bed||g.waterCm!==current.water)throw new Error('Unsupported physical tank geometry');
  const restored=tankCheckpoints.restore(document.checkpoint.data),r=saved.runtime;
  if(configuration.schemaVersion===2&&configuration.equipment){const checked=AquariumMetricBasicArt.create(THREE,{tankHalf,cmPerUnit,backZ:outerBack,frontZ,waterLevel,bedLevel,rimY:8.4,placementsCm:configuration.equipment});checked.dispose();}
- Object.assign(assets,configuration.assets);sceneStyle=configuration.setup;rasterHeight=configuration.rasterHeight;
+ Object.assign(assets,configuration.assets);sceneStyle=configuration.setup;layoutId=configuration.layout??AquariumTankConfiguration.layoutFor(configuration);rasterHeight=configuration.rasterHeight;
  preset=configuration.light.preset;tankLightCount=configuration.light.count;lightOutput=configuration.light.output;lightSpread=configuration.light.spread;
  roomMode=configuration.room.mode;roomFinish=configuration.room.finish;if(configuration.room.manualLevel!==null)roomLevel=configuration.room.manualLevel;
  pumpOutput=configuration.pump;surfaceMode=configuration.surface;conditionMode=configuration.condition.mode;
@@ -1822,6 +1838,6 @@ function stockInventory(){
  return{...counts,fishSpecies:groups.fish.size,shrimpSpecies:groups.shrimp.size,snailSpecies:groups.snail.size};
 }
 function landmarks(){camera.updateMatrixWorld();const points={floorBack:[0,bedLevel,backBound],floorFront:[0,bedLevel,frontBound],bottomLeft:[-tankHalf,0,4.04],bottomRight:[tankHalf,0,4.04],frontTopLeft:[-tankHalf,8.4,4.04],frontTopRight:[tankHalf,8.4,4.04],rearTopLeft:[-tankHalf,8.4,outerBack],rearTopRight:[tankHalf,8.4,outerBack],lamp:[0,9.36,-.4],foodJarTop:[-visibleWidth*.29,10.35,-.4],surfaceBack:[0,waterLevel,backBound],surfaceFront:[0,waterLevel,frontBound],filterOutlet:[filterOutlet.x,filterOutlet.y,filterOutlet.z],woodTop:[-visibleWidth*.29-.35,6.4+bedLevel-.12,-.7]};return Object.fromEntries(Object.entries(points).map(([name,p])=>{const v=new THREE.Vector3(...p).project(camera);return[name,{x:Math.round((v.x*.5+.5)*1000)/10,y:Math.round((.5-v.y*.5)*1000)/10}];}));}
-window.aquariumStudy={get detachedFoodCount(){return pellets.filter(p=>p.o.parent!==world).length;},exportTank,prepareSettings,addStock,reconcileStockPose,prepareStockRemovalHistory,prepareStockRestoration,prepareStockRemoval,restoreTankJSON,applyPresetObjects,applyEquipmentObjects,get equipment(){return equipmentState();},applyPlacedObjects,maintainTank,applyDesigner,get designer(){return designerState();},setGlassPane,setPumpOutput,setSceneStyle,setSurfaceMode,setRoomFinish,setLightSpread,setLightOutput,setEcologyRate,previewLifeEvent,setAsset,setCondition,setConditionMode,setResolution,setView,setFraming,setLight,setRoomLight,setTankLightCount,setRoomMode,setMotion,setMode,feed,info:()=>window.aquariumStudy.state,get state(){return{presetRevision,equipment:equipmentState(),water:{...water.readings(),elapsedSeconds:water.snapshot().elapsedSeconds,volumeL:50,volumeBasis:'authored effective water volume estimate; excludes tank glass, substrate and hardscape',massBasis:'mg nitrogen; 4 mg-N per dissolved game waste unit'},presetObjects:presetAssemblies?.snapshot()||[],designer:designerState(),glass:{panes:['front','left','right','back'],attachments:[...fish,...shrimps,...snails].filter(a=>a.surfaceMotion?.surface==='glass').map(a=>({id:a.life.id,pane:a.surfaceMotion.pane,pose:a.frames[0].pose||'legacy'}))},projection:{kind:'perspective',worldSizeChangesWithDepth:false},botanical:{species:botanicalArt?.assets.map(a=>a.species)||[],omitted:botanicalArt?.omitted||[],contacts:botanicalArt?.grazeSites.length||0},physical:{cmPerUnit,tankCm:{width:60,depth:36,height:36,glass:.6,bed:5,water:34.5},scaleStatus:'metric-reference',parts:physicalParts},sceneStyle,current:{output:pumpOutput},breeding:{broods:breeding.broods.length,eggs:breeding.eggs.reduce((n,b)=>n+b.count,0),young:breeding.offspring.length,stats:breeding.stats},navigation:{...(surfaceNavigation?.stats||{nodes:0}),canopySites:navigationSites.filter(s=>s.id?.startsWith('canopy-')).length},rasterHeight,surface:{mode:surfaceMode,impacts:surfaceStudy?.group.children.filter(o=>o.visible).length||0},premium:{implemented:!!premiumEquipment,carpet:!!lushPlants,floaters:lushPlants?.floaters.length||0},room:{finish:roomFinish,implemented:!!roomArt},ecology:{seconds:ecology.seconds,rate:ecologyRate,stats:{...ecology.stats},animals:ecology.animals.map(a=>({id:a.id,kind:a.kind,variant:a.variant??null,species:a.species,state:a.state,alive:a.alive,hunger:a.hunger,health:a.health})),deposits:ecology.deposits.length},condition:{...waterCondition?.state,mode:conditionMode},assets:{...assets},inventory:{tank:1,gravel:1,rock:assets.decor==='none'?1:0,ornament:assets.decor!=='none'?1:0,driftwood:1,fixture:1,thermometer:1,plantSpecies:sceneStyle==='lush'?4:2,filter:1,...stockInventory()},lighting:{depthSpread:lightSpread,output:lightOutput,shadows:renderer.shadowMap.enabled,shadowResolution:512,source:'Downward LED banks',roomLevel,roomMode,banks:tankLightCount,ambient:ambient.intensity,fill:fill.intensity,key:tankLights.reduce((sum,light)=>sum+light.intensity,0),shadowSources:tankLights.filter(light=>light.castShadow).length},direction:'B',view,framing,mode,preset,motion:enabled,clock,collisions:{solids:collisionWorld?.count||0,settled:pellets.filter(p=>p.settled).length,solidLandings:pellets.filter(p=>p.o.userData.landedOn==='solid').length},feeding:{automaticCount:automaticFeedCount,manualCount:manualFeedCount,lastReason:lastFeedReason,nextDue:nextFeedDue,sequence:feedSequence},renderer:'Actual pixel-textured 3D with shared A/B sprite billboards',renderedFrames,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,camera:{kind:'PerspectiveCamera',fov:camera.fov,position:[0,eyeHeight,eyeDepth],target:[0,eyeHeight,0],pitchDegrees:0,horizonPercent:horizon*100,aspect:camera.aspect},world:{width:worldWidth,floorY:bedLevel,floorBackZ:backBound,floorFrontZ:frontBound,waterY:waterLevel,waterBackZ:backBound,waterFrontZ:frontBound},landmarks:landmarks()};}};
+window.aquariumStudy={loadLayout,get detachedFoodCount(){return pellets.filter(p=>p.o.parent!==world).length;},get stoneOutcrops(){return['stone-outcrop-main','stone-outcrop-small'].filter(n=>world.getObjectByName(n));},exportTank,prepareSettings,addStock,reconcileStockPose,prepareStockRemovalHistory,prepareStockRestoration,prepareStockRemoval,restoreTankJSON,applyPresetObjects,applyEquipmentObjects,get equipment(){return equipmentState();},applyPlacedObjects,maintainTank,applyDesigner,get designer(){return designerState();},setGlassPane,setPumpOutput,setSceneStyle,setSurfaceMode,setRoomFinish,setLightSpread,setLightOutput,setEcologyRate,previewLifeEvent,setAsset,setCondition,setConditionMode,setResolution,setFrameRateCap,setRasterCeiling,setView,setFraming,setLight,setRoomLight,setTankLightCount,setRoomMode,setMotion,setMode,feed,info:()=>window.aquariumStudy.state,get state(){return{layoutId:currentLayoutId(),presetRevision,equipment:equipmentState(),water:{...water.readings(),elapsedSeconds:water.snapshot().elapsedSeconds,volumeL:50,volumeBasis:'authored effective water volume estimate; excludes tank glass, substrate and hardscape',massBasis:'mg nitrogen; 4 mg-N per dissolved game waste unit'},presetObjects:presetAssemblies?.snapshot()||[],designer:designerState(),glass:{panes:['front','left','right','back'],attachments:[...fish,...shrimps,...snails].filter(a=>a.surfaceMotion?.surface==='glass').map(a=>({id:a.life.id,pane:a.surfaceMotion.pane,pose:a.frames[0].pose||'legacy'}))},projection:{kind:'perspective',worldSizeChangesWithDepth:false},botanical:{species:botanicalArt?.assets.map(a=>a.species)||[],omitted:botanicalArt?.omitted||[],contacts:botanicalArt?.grazeSites.length||0},physical:{cmPerUnit,tankCm:{width:60,depth:36,height:36,glass:.6,bed:5,water:34.5},scaleStatus:'metric-reference',parts:physicalParts},sceneStyle,current:{output:pumpOutput},breeding:{broods:breeding.broods.length,eggs:breeding.eggs.reduce((n,b)=>n+b.count,0),young:breeding.offspring.length,stats:breeding.stats},navigation:{...(surfaceNavigation?.stats||{nodes:0}),canopySites:navigationSites.filter(s=>s.id?.startsWith('canopy-')).length},rasterHeight,surface:{mode:surfaceMode,impacts:surfaceStudy?.group.children.filter(o=>o.visible).length||0},premium:{implemented:!!premiumEquipment,carpet:!!lushPlants,floaters:lushPlants?.floaters.length||0},room:{finish:roomFinish,implemented:!!roomArt},ecology:{seconds:ecology.seconds,rate:ecologyRate,stats:{...ecology.stats},animals:ecology.animals.map(a=>({id:a.id,kind:a.kind,variant:a.variant??null,species:a.species,state:a.state,alive:a.alive,hunger:a.hunger,health:a.health})),deposits:ecology.deposits.length},condition:{...waterCondition?.state,mode:conditionMode},assets:{...assets},inventory:{tank:1,gravel:1,rock:assets.decor==='none'?1:0,ornament:assets.decor!=='none'?1:0,driftwood:1,fixture:1,thermometer:1,plantSpecies:sceneStyle==='lush'?4:2,filter:1,...stockInventory()},lighting:{depthSpread:lightSpread,output:lightOutput,shadows:renderer.shadowMap.enabled,shadowResolution:512,source:'Downward LED banks',roomLevel,roomMode,banks:tankLightCount,ambient:ambient.intensity,fill:fill.intensity,key:tankLights.reduce((sum,light)=>sum+light.intensity,0),shadowSources:tankLights.filter(light=>light.castShadow).length},direction:'B',view,framing,mode,preset,motion:enabled,clock,collisions:{solids:collisionWorld?.count||0,settled:pellets.filter(p=>p.settled).length,solidLandings:pellets.filter(p=>p.o.userData.landedOn==='solid').length},feeding:{automaticCount:automaticFeedCount,manualCount:manualFeedCount,lastReason:lastFeedReason,nextDue:nextFeedDue,sequence:feedSequence},renderer:'Actual pixel-textured 3D with shared A/B sprite billboards',renderedFrames,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,camera:{kind:'PerspectiveCamera',fov:camera.fov,position:[0,eyeHeight,eyeDepth],target:[0,eyeHeight,0],pitchDegrees:0,horizonPercent:horizon*100,aspect:camera.aspect},world:{width:worldWidth,floorY:bedLevel,floorBackZ:backBound,floorFrontZ:frontBound,waterY:waterLevel,waterBackZ:backBound,waterFrontZ:frontBound},landmarks:landmarks()};}};
 resize();setRoomMode('auto');setView('front');setMode('desktop');setMotion(enabled);parent.postMessage({type:'aquarium-ready',scene:'b',renderer:'Three.js WebGL'},'*');
 })();

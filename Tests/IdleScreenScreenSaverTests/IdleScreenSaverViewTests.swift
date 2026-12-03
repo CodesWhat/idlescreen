@@ -88,7 +88,7 @@ struct IdleScreenSaverViewTests {
       view.aquariumSceneClock = clock
       return view
     }
-    views.forEach { $0.startAnimation() }
+    for view in views { view.startAnimation() }
     #expect(clock.consumerCount == 2)
     views[0].stopAnimation()
     #expect(clock.consumerCount == 1)
@@ -96,47 +96,38 @@ struct IdleScreenSaverViewTests {
     #expect(clock.consumerCount == 0)
   }
 
-  @Test("aquarium persistence is read once for every display and never for other patterns")
-  func aquariumSnapshotIsSharedAndGatedByPattern() throws {
-    final class Reads: @unchecked Sendable {
-      let lock = NSLock()
-      var count = 0
-    }
-    let reads = Reads()
-    let monitor = IdleScreenAquariumSnapshotMonitor(
-      observe: { _ in
-        .present(
-          .init(device: 1, inode: 7, size: 10, modifiedSeconds: 1, modifiedNanoseconds: 1))
-      },
-      read: { _ in
-        reads.lock.withLock { reads.count += 1 }
-        return .starter
-      })
-    func makeView(_ pattern: IdleScreenCreativePattern) throws -> IdleScreenSaverView {
-      var configuration = IdleScreenConfiguration.default
-      configuration.creative.pattern = pattern
-      let view = try #require(
-        IdleScreenSaverView(
-          frame: NSRect(x: 0, y: 0, width: 640, height: 360),
-          isPreview: false,
-          cameraClient: nil,
-          configuration: configuration
-        ))
-      view.aquariumSnapshotMonitor = monitor
-      view.aquariumStoreURL = { URL(fileURLWithPath: "/tmp/idlescreen-view-aquariums.json") }
-      return view
-    }
-    let plain = try makeView(.plasma)
-    plain.startAnimation()
-    for _ in 0..<5 { plain.animateOneFrame() }
-    #expect(reads.count == 0)
-    plain.stopAnimation()
+  @Test("the saver reads the planted tank from the app-group root when the shared container is on")
+  func checkpointURLUsesSharedContainerRoot() throws {
+    let view = try #require(
+      IdleScreenSaverView(frame: NSRect(x: 0, y: 0, width: 640, height: 360), isPreview: false))
+    let root = URL(fileURLWithPath: "/tmp/idlescreen-test-group", isDirectory: true)
+    view.sharedPaths = IdleScreenSharedPaths(rootURL: root)
+    #expect(
+      view.aquariumCheckpointURL()
+        == root.appendingPathComponent(IdleScreenSaverAquarium3DHost.checkpointFileName))
+  }
 
-    let displays = try (0..<3).map { _ in try makeView(.aquarium) }
-    displays.forEach { $0.startAnimation() }
-    for _ in 0..<5 { displays.forEach { $0.animateOneFrame() } }
-    #expect(reads.count == 1)
-    displays.forEach { $0.stopAnimation() }
+  @Test("the 3D tank shows whenever the saver would draw the generative aquarium")
+  func aquarium3DPresentationGate() {
+    var configuration = IdleScreenConfiguration.default
+    configuration.creative.pattern = .aquarium
+    configuration.source = .generative
+    func present(preview: Bool = false, frame: Bool = false) -> Bool {
+      IdleScreenSaverView.shouldPresentAquarium3D(
+        isPreview: preview, configuration: configuration, showsAquarium3D: true,
+        hasCameraFrame: frame)
+    }
+    #expect(present())
+    #expect(present(frame: true))
+    #expect(!present(preview: true))
+    configuration.source = .camera
+    #expect(present(frame: false))
+    #expect(!present(frame: true))
+    #expect(!present(preview: true, frame: false))
+    #expect(
+      !IdleScreenSaverView.shouldPresentAquarium3D(
+        isPreview: false, configuration: configuration, showsAquarium3D: false,
+        hasCameraFrame: false))
   }
 
   @Test("initialization produces a visible attached preview frame")

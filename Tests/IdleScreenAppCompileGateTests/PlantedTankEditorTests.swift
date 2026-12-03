@@ -48,6 +48,59 @@ struct PlantedTankEditorTests {
     try await editor.surface.shutdown()
   }
 
+  // Each layout or stock edit loads a fresh WebGL surface, so the checkpoint tests below stay at
+  // three loads or fewer to fit the suite's one-minute limit on a congested hosted runner.
+  @Test(arguments: ["dutch-garden", "iwagumi"])
+  func aLayoutChangeSavesACheckpointAReopenedEditorRestores(layout: String) async throws {
+    try await withCheckpointHarness { harness in
+      let editor = harness.makeEditor()
+      try await editor.activateSkippingOnWebGLLoss()
+      #expect(editor.snapshot?.layout == "driftwood-stone")
+      let before = try #require(editor.snapshot).animals.count
+      await editor.selectLayout(id: layout)
+      #expect(editor.errorMessage == nil)
+      #expect(editor.snapshot?.layout == layout)
+      #expect(editor.snapshot?.animals.count == before)
+      #expect(try await harness.savedLayout() == layout)
+      await editor.deactivate()
+      let reopened = harness.makeEditor()
+      try await reopened.activateSkippingOnWebGLLoss()
+      #expect(reopened.errorMessage == nil)
+      #expect(reopened.snapshot?.layout == layout)
+    }
+  }
+
+  @Test func anAddedAnimalIsSavedWithoutResettingTheChosenLayout() async throws {
+    try await withCheckpointHarness { harness in
+      let editor = harness.makeEditor()
+      try await editor.activateSkippingOnWebGLLoss()
+      let before = try #require(editor.snapshot).animals.count
+      await editor.selectLayout(id: "dutch-garden")
+      #expect(editor.errorMessage == nil)
+      await editor.addAnimal(assetID: "fish/guppy-blue")
+      #expect(editor.errorMessage == nil)
+      #expect(editor.snapshot?.animals.count == before + 1)
+      let added = try #require(editor.selectedID)
+      #expect(try await harness.savedLayout() == "dutch-garden")
+      #expect(try await harness.savedCheckpointContains(added) == true)
+    }
+  }
+
+  @Test func aRemovedAnimalIsGoneFromTheSavedCheckpoint() async throws {
+    try await withCheckpointHarness { harness in
+      let editor = harness.makeEditor()
+      try await editor.activateSkippingOnWebGLLoss()
+      await editor.addAnimal(assetID: "fish/guppy-blue")
+      #expect(editor.errorMessage == nil)
+      let added = try #require(editor.selectedID)
+      #expect(try await harness.savedCheckpointContains(added) == true)
+      await editor.removeAnimal(id: added)
+      #expect(editor.errorMessage == nil)
+      #expect(editor.snapshot?.animals.contains { $0.id == added } == false)
+      #expect(try await harness.savedCheckpointContains(added) == false)
+    }
+  }
+
   @Test func invalidAndStaleSettingsKeepTheCurrentTankAndSavedCheckpoint() async throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: directory) }
@@ -823,4 +876,56 @@ struct PlantedTankEditorTests {
     try await second.surface.shutdown()
   }
 
+}
+
+/// Shared setup for the checkpoint tests: a temporary store, editors that all read and write it,
+/// and cleanup that releases every surface and the store directory even when a test throws or skips.
+@MainActor
+private final class CheckpointHarness {
+  let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  let store: IdleScreenPlantedTankStore
+  private var editors: [IdleScreenPlantedTankEditor] = []
+
+  init() {
+    store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
+  }
+
+  func makeEditor() -> IdleScreenPlantedTankEditor {
+    let editor = IdleScreenPlantedTankEditor(store: store)
+    editors.append(editor)
+    return editor
+  }
+
+  func savedLayout() async throws -> String? {
+    let data = try #require(try await store.read().data)
+    let root = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let tank = try #require(root["tank"] as? [String: Any])
+    return (tank["configuration"] as? [String: Any])?["layout"] as? String
+  }
+
+  func savedCheckpointContains(_ id: String) async throws -> Bool? {
+    try await store.read().data.map { String(decoding: $0, as: UTF8.self).contains(id) }
+  }
+
+  func release() async {
+    for editor in editors {
+      await editor.deactivate()
+      try? await editor.surface.shutdown()
+    }
+    try? FileManager.default.removeItem(at: directory)
+  }
+}
+
+@MainActor
+private func withCheckpointHarness(
+  _ body: (CheckpointHarness) async throws -> Void
+) async throws {
+  let harness = CheckpointHarness()
+  do {
+    try await body(harness)
+  } catch {
+    await harness.release()
+    throw error
+  }
+  await harness.release()
 }

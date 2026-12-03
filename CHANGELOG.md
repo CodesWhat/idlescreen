@@ -5,6 +5,43 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-02
+
+### Changed
+
+- The aquarium is now the 3D planted tank on a table. The Aquarium tab has four
+  built-in layouts and lets you add and remove animals. The flat pixel tank is
+  only the System Settings preview, the Subdued quiet display and the fallback when the
+  3D tank can't start.
+- The Scene tab previews the 3D tank when the Aquarium scene is selected.
+- The saver holds the 3D tank still when Reduce Motion is on, as the pixel
+  tank did in 0.5.0.
+- The screen saver extension now carries the sandbox outgoing-connections
+  entitlement (`com.apple.security.network.client`). WebKit's GPU process won't
+  start in the sandbox without it, and the 3D aquarium needs WebKit. Nothing
+  connects out: the aquarium page loads from the app bundle and its
+  Content-Security-Policy is `default-src 'none'` with `connect-src 'none'`.
+- The iwagumi layout is stones only, with no driftwood.
+- The saver shows the 3D tank when the Camera scene has no camera frame and
+  falls back to the aquarium. Before, that fallback drew the pixel tank.
+- `release-attest.yml` runs harden-runner in block mode with an egress allowlist
+  for GitHub and Sigstore, instead of audit mode.
+- The release builder uses the App Store Connect API key by default when it's
+  configured, and falls back to the notarytool Keychain profile only when it
+  isn't.
+- The pre-push Debug build runs when the pushed commits touch or delete
+  files in `Sources`, `Products`, `Support` or `Tests`, `project.yml` or the
+  Xcode project. It also runs when no base branch is found or the merge-base
+  or diff lookup fails. CI still builds every PR that changes them.
+
+### Removed
+
+- The old pixel tank editor is gone, along with its decorations, world size,
+  substrate and lighting pickers, saved tank layouts, the aquarium window and
+  the desktop aquarium. Saved pixel tanks aren't carried over, since their
+  species don't exist in the 3D tank. The files stay on disk untouched and
+  nothing reads them.
+
 ## [0.5.0] - 2026-11-29
 
 ### Added
@@ -275,7 +312,8 @@ Initial public release.
 - Private planning, raw evidence, design exports, and legacy recovery material
   are no longer part of the public source tree.
 
-[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/CodesWhat/idlescreen/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/CodesWhat/idlescreen/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/CodesWhat/idlescreen/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/CodesWhat/idlescreen/compare/v0.2.0...v0.3.0

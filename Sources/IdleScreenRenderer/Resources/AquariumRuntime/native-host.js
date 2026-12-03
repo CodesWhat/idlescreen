@@ -15,7 +15,8 @@
   const editorSnapshot = () => {
     const state=scene.state;
     return {
-      revision:state.presetRevision,stockRevision,
+      revision:state.presetRevision,stockRevision,layout:state.layoutId,
+      layouts:AquariumTankConfiguration.layouts.map(({id,name,summary})=>({id,name,summary})),
       settings:((c)=>({light:c.light,room:c.room,surface:c.surface,pump:c.pump,rasterHeight:c.rasterHeight}))(AquariumTankConfiguration.capture(state)),
       objects:state.presetObjects,
       placedObjects:scene.designer.layout?.instances||[],
@@ -44,6 +45,7 @@
     prepareStockRemovalHistory(request) { try { return scene.prepareStockRemovalHistory(request.animalID,{id:request.id,name:request.name}); } catch(error) { return {error:error.message}; } },
     prepareStockRestoration(request) { try { return scene.prepareStockRestoration(request.archive,{id:request.id,name:request.name}); } catch(error) { return {error:error.message}; } },
     prepareStockRemoval(request) { return scene.prepareStockRemoval(request.animalID,{id:request.id,name:request.name}); },
+    loadLayout(id) { try { scene.loadLayout(id); return editorSnapshot(); } catch(error) { return {revision:scene.state.presetRevision,error:error.message}; } },
     restoreTankJSON(text) {
       try { scene.restoreTankJSON(text); return editorSnapshot(); }
       catch (error) { return { revision: scene.state.presetRevision, error: error.message }; }
@@ -96,6 +98,14 @@
       }
       window.aquariumStudy = undefined;
       window.idleScreenScene = undefined;
+    },
+    setFrameRateCap(fps) {
+      if (typeof fps !== "number" || !Number.isFinite(fps) || fps < 1) throw new TypeError("Frame rate cap must be a positive number");
+      scene.setFrameRateCap(fps);
+    },
+    setRasterCeiling(height) {
+      if (![648, 864, 1080].includes(height)) throw new TypeError("Unsupported raster height");
+      scene.setRasterCeiling(height);
     },
     setAnimating(active) {
       if (typeof active !== "boolean") throw new TypeError("Animation state must be a boolean");

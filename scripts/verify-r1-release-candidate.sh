@@ -72,6 +72,20 @@ fail() {
   exit 1
 }
 
+# Runs an inner verifier with its combined output kept in a file. A failure
+# prints the tail of that output before the outer message, so the failing inner
+# check is named instead of lost.
+run_inner_verifier() {
+  local output_file="$1"
+  local message="$2"
+  shift 2
+
+  if ! "$@" >"$output_file" 2>&1; then
+    /usr/bin/tail -n 40 "$output_file" >&2 || true
+    fail "$message"
+  fi
+}
+
 for nested_c3_override in \
   IDLESCREEN_PROVENANCE_FIXTURE_MODE \
   IDLESCREEN_PROVENANCE_CODESIGN \
@@ -244,9 +258,10 @@ validate_developer_id_app() {
   local shim_entitlements
 
   [[ -d "$app_path" && ! -L "$app_path" ]] || fail "Developer ID app is missing or is a symbolic link"
-  "$product_verifier" "$app_path" Release >/dev/null || fail "Release product contracts failed"
-  "$signing_verifier" "$app_path" "$expected_team_identifier" >/dev/null ||
-    fail "Release provisioning contracts failed"
+  run_inner_verifier "$scratch_root/product-verifier-output.txt" "Release product contracts failed" \
+    "$product_verifier" "$app_path" Release
+  run_inner_verifier "$scratch_root/signing-verifier-output.txt" "Release provisioning contracts failed" \
+    "$signing_verifier" "$app_path" "$expected_team_identifier"
 
   validate_developer_id_product "$renderer_path" renderer com.idlescreen.renderer
   renderer_cdhash="$r1_validated_cdhash"
