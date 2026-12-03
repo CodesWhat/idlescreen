@@ -1,6 +1,6 @@
 # IdleScreen roadmap
 
-Last updated: November 29, 2026
+Last updated: December 2, 2026
 
 IdleScreen 0.1 is a released public product. The companion app, modern
 screen-saver extension, Metal renderer, camera agent, multi-display planner,
@@ -8,11 +8,25 @@ Pixel Materials, Saved Looks, and optional local agent signals are implemented.
 This roadmap tracks the current release and the compatibility work that remains
 useful after it ships.
 
+## v0.6.0
+
+Status: in progress. The last GA is `v0.5.0` (build 68, November 29, 2026).
+This release is prepared as `0.6.0` build 69. The
+[changelog](../CHANGELOG.md) has the user-facing detail.
+
+- Make the 3D planted tank on a table the aquarium everywhere, with four
+  built-in layouts and add and remove animals. The flat pixel tank stays as the
+  System Settings preview, the quiet display and the fallback.
+- Carry the sandbox network client entitlement the 3D tank's WebKit needs
+  through the release pipeline, and hold the tank still on Reduce Motion.
+- Notarize with the App Store Connect API key by default, run release
+  attestation with harden-runner in block mode, and scope the pre-push Debug
+  build to commits that touch app sources.
+
 ## v0.5.0
 
-Status: in progress. The last GA is `v0.4.0` (build 67, November 21, 2026).
-This release is prepared as `0.5.0` build 68. The
-[changelog](../CHANGELOG.md) has the user-facing detail.
+Status: released as `0.5.0` build 68 on November 29, 2026, the
+[GitHub release](https://github.com/CodesWhat/idlescreen/releases/tag/v0.5.0).
 
 - Add the Scroller pattern, a demoscene-style text scroller in the 16 standard
   VGA colours.
