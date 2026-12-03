@@ -88,7 +88,8 @@ struct StudioAquariumPreviewTests {
     let surface = FakePreviewSurface()
     let checkpoint = Data("checkpoint".utf8)
     let preview = IdleScreenStudioAquariumPreview(
-      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { checkpoint })
+      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { checkpoint },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
     preview.start()
     #expect(preview.phase == .loading && preview.isPresenting)
     await waitFor(preview, .running)
@@ -104,7 +105,8 @@ struct StudioAquariumPreviewTests {
   @Test func noCheckpointSkipsTheRestoreAndKeepsTheDefaultPreset() async {
     let surface = FakePreviewSurface()
     let preview = IdleScreenStudioAquariumPreview(
-      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil })
+      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
     preview.start()
     await waitFor(preview, .running)
     #expect(preview.phase == .running)
@@ -115,7 +117,8 @@ struct StudioAquariumPreviewTests {
     let surface = FakePreviewSurface()
     surface.restoreError = IdleScreenAquariumWebSurface.SurfaceError.invalidState
     let preview = IdleScreenStudioAquariumPreview(
-      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { Data("bad".utf8) })
+      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { Data("bad".utf8) },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
     preview.start()
     await waitFor(preview, .running)
     #expect(preview.phase == .running)
@@ -128,7 +131,8 @@ struct StudioAquariumPreviewTests {
       makeSurface: {
         created += 1
         return FakePreviewSurface()
-      }, sceneURL: { nil }, readCheckpoint: { nil })
+      }, sceneURL: { nil }, readCheckpoint: { nil },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
     preview.start()
     #expect(preview.phase == .failed && created == 0 && preview.hostView == nil)
     preview.stop()
@@ -143,7 +147,8 @@ struct StudioAquariumPreviewTests {
       makeSurface: {
         created += 1
         return surface
-      }, sceneURL: { sceneURL }, readCheckpoint: { nil })
+      }, sceneURL: { sceneURL }, readCheckpoint: { nil },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
     preview.start()
     await waitFor(preview, .failed)
     #expect(preview.phase == .failed && !preview.isPresenting)
@@ -164,7 +169,8 @@ struct StudioAquariumPreviewTests {
       makeSurface: {
         created += 1
         return surface
-      }, sceneURL: { sceneURL }, readCheckpoint: { nil })
+      }, sceneURL: { sceneURL }, readCheckpoint: { nil },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
     preview.start()
     preview.start()
     await waitFor(preview, .running)
@@ -177,7 +183,8 @@ struct StudioAquariumPreviewTests {
     let surface = FakePreviewSurface()
     surface.holdLoad = true
     let preview = IdleScreenStudioAquariumPreview(
-      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { Data("x".utf8) })
+      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { Data("x".utf8) },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
     preview.start()
     await surface.waitForLoadEntered()
     #expect(preview.phase == .loading)
@@ -194,7 +201,8 @@ struct StudioAquariumPreviewTests {
     surface.holdLoad = true
     surface.loadError = IdleScreenAquariumWebSurface.SurfaceError.runtimeUnavailable("late")
     let preview = IdleScreenStudioAquariumPreview(
-      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil })
+      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
     preview.start()
     await surface.waitForLoadEntered()
     surface.onProcessTerminated?()
@@ -210,7 +218,8 @@ struct StudioAquariumPreviewTests {
     surface.holdLoad = true
     surface.loadError = IdleScreenAquariumWebSurface.SurfaceError.stopped
     let preview = IdleScreenStudioAquariumPreview(
-      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil })
+      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
     preview.start()
     await surface.waitForLoadEntered()
     preview.stop()
@@ -222,7 +231,8 @@ struct StudioAquariumPreviewTests {
   @Test func webProcessTerminationFailsAndReleases() async {
     let surface = FakePreviewSurface()
     let preview = IdleScreenStudioAquariumPreview(
-      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil })
+      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
     preview.start()
     await waitFor(preview, .running)
     let terminated = surface.onProcessTerminated

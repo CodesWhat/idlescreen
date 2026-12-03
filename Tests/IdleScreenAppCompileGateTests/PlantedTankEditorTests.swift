@@ -1023,7 +1023,8 @@ private final class CheckpointHarness {
   }
 
   func makeEditor() -> IdleScreenPlantedTankEditor {
-    let editor = IdleScreenPlantedTankEditor(store: store)
+    let editor = IdleScreenPlantedTankEditor(
+      store: store, reduceMotion: { false }, observeReduceMotion: { _ in {} })
     editors.append(editor)
     return editor
   }
