@@ -4,9 +4,20 @@ r1_sha256_file() {
   /usr/bin/shasum -a 256 "$1" | /usr/bin/awk '{ print tolower($1) }'
 }
 
+# Tree inventories are hashed in find -s order. New manifests record
+# tree_inventory_order=bytewise-v1 (C collation, whatever the caller's locale).
+# Manifests written before that field existed were hashed under en_US.UTF-8
+# collation, so a replay passes the order its manifest recorded.
+# Usage: r1_canonical_tree_inventory <root> <output> [bytewise-v1|legacy-en_US]
 r1_canonical_tree_inventory() {
   local root="$1"
   local output="$2"
+  local collation
+  case "${3:-bytewise-v1}" in
+    bytewise-v1) collation=C ;;
+    legacy-en_US) collation=en_US.UTF-8 ;;
+    *) return 1 ;;
+  esac
   local candidate
   local relative
   local mode
@@ -23,7 +34,7 @@ r1_canonical_tree_inventory() {
   root="$(/bin/realpath "$root")" || return 1
   : >"$output" || return 1
   candidate_list="$output.candidates.$$"
-  { /usr/bin/printf '%s\0' "$root"; /usr/bin/find -s "$root" -mindepth 1 -print0; } \
+  { /usr/bin/printf '%s\0' "$root"; LC_ALL="$collation" /usr/bin/find -s "$root" -mindepth 1 -print0; } \
     >"$candidate_list" || return 1
   while IFS= read -r -d '' candidate; do
     relative="${candidate#"$root"}"
@@ -71,8 +82,26 @@ r1_tree_sha256() {
   local root="$1"
   local inventory="$2"
 
-  r1_canonical_tree_inventory "$root" "$inventory" || return 1
+  r1_canonical_tree_inventory "$root" "$inventory" "${3:-bytewise-v1}" || return 1
   r1_sha256_file "$inventory"
+}
+
+# Prints the tree inventory order a candidate manifest was hashed under:
+# bytewise-v1 when recorded, legacy-en_US when the field is absent. Returns 1 for
+# a repeated or unsupported field.
+r1_manifest_tree_inventory_order() {
+  local manifest="$1"
+  local count
+
+  count="$(/usr/bin/awk -F= '$1 == "tree_inventory_order" { count += 1 } END { print count + 0 }' "$manifest")"
+  case "$count" in
+    0) /usr/bin/printf 'legacy-en_US\n' ;;
+    1)
+      [[ "$(r1_manifest_value "$manifest" tree_inventory_order)" == bytewise-v1 ]] || return 1
+      /usr/bin/printf 'bytewise-v1\n'
+      ;;
+    *) return 1 ;;
+  esac
 }
 
 r1_manifest_value() {

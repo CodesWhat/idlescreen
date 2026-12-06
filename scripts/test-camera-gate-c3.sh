@@ -88,7 +88,7 @@ if [[ -e "$manifest_path" || -L "$manifest_path" ]]; then
   replay_root="$(mktemp -d /tmp/idlescreen-c3-manifest-replay.XXXXXX)"
   trap '/bin/rm -rf "$replay_root"' EXIT
   replay_manifest="$replay_root/provenance.txt"
-  "$verifier" "$archive_path" "$replay_manifest"
+  "$verifier" "$archive_path" "$replay_manifest" 3524374A2S "$manifest_path"
   require_release_manifest "$replay_manifest"
   /usr/bin/cmp -s "$manifest_path" "$replay_manifest" || {
     /usr/bin/diff -u "$manifest_path" "$replay_manifest" >&2 || true

@@ -143,7 +143,7 @@ resolve_installed_profile() {
       /bin/realpath "$candidate"
       return 0
     fi
-  done < <(/usr/bin/find -s "$profile_root" -maxdepth 1 -type f -print0)
+  done < <(LC_ALL=C /usr/bin/find -s "$profile_root" -maxdepth 1 -type f -print0)
   return 1
 }
 

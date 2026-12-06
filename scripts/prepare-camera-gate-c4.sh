@@ -63,7 +63,7 @@ sha256_file() {
 write_tree_inventory() {
   local root="$1" output="$2" listing="$scratch_root/tree-list-$$"
   local entry relative mode size digest target attributes attribute value
-  /usr/bin/find -s "$root" -print0 >"$listing" || return 1
+  LC_ALL=C /usr/bin/find -s "$root" -print0 >"$listing" || return 1
   : >"$output"
   while IFS= read -r -d '' entry; do
     relative="${entry#"$root"}"; relative="${relative#/}"; [[ -n "$relative" ]] || relative=.
@@ -129,7 +129,7 @@ umask 077
 /bin/mkdir "$output_root"
 
 replayed_manifest="$scratch_root/c3-replayed.txt"
-"$verifier" "$archive_path" "$replayed_manifest" >"$output_root/c3-replay.log"
+"$verifier" "$archive_path" "$replayed_manifest" 3524374A2S "$c3_manifest" >"$output_root/c3-replay.log"
 [[ "$(/usr/bin/grep -Fxc 'verification_mode=release' "$c3_manifest" || true)" == 1 &&
    "$(/usr/bin/grep -Ec '^verification_mode=' "$c3_manifest" || true)" == 1 ]] ||
   fail "C3 manifest is not trusted release-mode evidence"

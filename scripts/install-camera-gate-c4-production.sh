@@ -72,7 +72,7 @@ write_tree_inventory() {
   : >"$output"
   find_output="$evidence_root/.tree-find-$$"
   [[ ! -e "$find_output" ]] || return 1
-  /usr/bin/find -s "$root" -print0 >"$find_output" || return 1
+  LC_ALL=C /usr/bin/find -s "$root" -print0 >"$find_output" || return 1
   while IFS= read -r -d '' entry; do
     relative="${entry#"$root"}"
     relative="${relative#/}"

@@ -62,6 +62,11 @@ C3_FIELDS: Tuple[str, ...] = (
     "helper_profile_expiration",
 )
 
+# Written by manifests from this change onward, directly after archive_tree_sha256.
+# v0.4.0 through v0.6.0 manifests omit it and were hashed in en_US.UTF-8 order.
+C3_INVENTORY_ORDER_FIELD = "archive_inventory_order"
+C3_INVENTORY_ORDER_VALUE = "bytewise-v1"
+
 C3_EXPECTED_IDENTITY: Dict[str, str] = {
     "schema": C3_SCHEMA,
     "verification_mode": "release",
@@ -95,7 +100,7 @@ def parse_c3_records(text: str, label: str) -> Dict[str, str]:
         if "=" not in line or any(ord(character) < 0x20 for character in line):
             fail(f"{label} line {line_number} is not one key=value record")
         key, value = line.split("=", 1)
-        if key not in C3_FIELDS:
+        if key not in C3_FIELDS and key != C3_INVENTORY_ORDER_FIELD:
             fail(f"{label} contains unexpected field {key!r}")
         if key in values:
             fail(f"{label} repeats field {key!r}")
@@ -105,6 +110,13 @@ def parse_c3_records(text: str, label: str) -> Dict[str, str]:
     missing = [field for field in C3_FIELDS if field not in values]
     if missing:
         fail(f"{label} is missing fields: {', '.join(missing)}")
+    if C3_INVENTORY_ORDER_FIELD in values:
+        if values[C3_INVENTORY_ORDER_FIELD] != C3_INVENTORY_ORDER_VALUE:
+            fail(f"{label} records an unsupported archive inventory order")
+        keys = list(values)
+        if keys.index(C3_INVENTORY_ORDER_FIELD) != keys.index("archive_tree_sha256") + 1:
+            fail(f"{label} fields are out of order")
+        del values[C3_INVENTORY_ORDER_FIELD]
     if tuple(values) != C3_FIELDS:
         fail(f"{label} fields are out of order")
     return values

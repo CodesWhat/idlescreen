@@ -12,15 +12,16 @@ profile_policy="$script_root/camera-agent-profile-policy.sh"
 source "$profile_policy"
 
 usage() {
-  echo "Usage: $0 /absolute/path/to/IdleScreen.xcarchive /absolute/path/to/provenance.manifest [expected-team-id]" >&2
+  echo "Usage: $0 /absolute/path/to/IdleScreen.xcarchive /absolute/path/to/provenance.manifest [expected-team-id [/absolute/path/to/recorded-reference.manifest]]" >&2
   exit 64
 }
 
-[[ $# -ge 2 && $# -le 3 ]] || usage
+[[ $# -ge 2 && $# -le 4 ]] || usage
 
 archive_path="$1"
 output_manifest="$2"
 expected_team_identifier="${3:-3524374A2S}"
+reference_manifest="${4:-}"
 expected_app_identifier="com.idlescreen.app"
 expected_extension_identifier="com.idlescreen.app.screensaver"
 expected_helper_identifier="com.idlescreen.camera-agent"
@@ -50,6 +51,7 @@ fail() {
 [[ "$archive_path" = /* && "$output_manifest" = /* ]] || usage
 [[ "$archive_path" == *.xcarchive ]] || usage
 [[ "$expected_team_identifier" =~ ^[A-Z0-9]{10}$ ]] || usage
+[[ -z "$reference_manifest" || "$reference_manifest" = /* ]] || usage
 [[ -d "$archive_path" && ! -L "$archive_path" ]] || fail "archive is missing or is a symbolic link: $archive_path"
 [[ ! -e "$output_manifest" && ! -L "$output_manifest" ]] || fail "output manifest already exists"
 output_parent="$(/usr/bin/dirname "$output_manifest")"
@@ -96,6 +98,30 @@ expect_plist_raw() {
   [[ "$actual" == "$expected" ]] ||
     fail "unexpected $key in $plist: '$actual' (expected '$expected')"
 }
+
+# The inventory is hashed in find -s order. v0.4.0 through v0.6.0 manifests were
+# written under en_US.UTF-8 collation and carry no archive_inventory_order field.
+# New manifests are bytewise (C collation) whatever the caller's locale. When a
+# recorded manifest is supplied for replay, its order decides which one to use,
+# and the legacy locale is set explicitly rather than inherited.
+inventory_order=bytewise-v1
+inventory_collation=C
+if [[ -n "$reference_manifest" ]]; then
+  [[ -f "$reference_manifest" && ! -L "$reference_manifest" ]] ||
+    fail "reference manifest is missing or is a symbolic link: $reference_manifest"
+  recorded_order_count="$(/usr/bin/grep -Ec '^archive_inventory_order=' "$reference_manifest" || true)"
+  case "$recorded_order_count" in
+    0)
+      inventory_order=''
+      inventory_collation=en_US.UTF-8
+      ;;
+    1)
+      [[ "$(/usr/bin/grep -Fxc 'archive_inventory_order=bytewise-v1' "$reference_manifest" || true)" == 1 ]] ||
+        fail "reference manifest records an unsupported archive inventory order"
+      ;;
+    *) fail "reference manifest records more than one archive inventory order" ;;
+  esac
+fi
 
 canonical_archive_inventory() {
   local output="$1"
@@ -148,7 +174,7 @@ canonical_archive_inventory() {
       xattr_value="$(/usr/bin/printf '%s' "$xattr_value" | /usr/bin/tr '[:upper:]' '[:lower:]')"
       printf 'xattr\t%s\t%s\t%s\n' "$relative" "$xattr_name" "$xattr_value" >>"$output"
     done < <(/usr/bin/xattr "$candidate" 2>/dev/null | LC_ALL=C /usr/bin/sort)
-  done < <(/usr/bin/find -s "$archive_path" -print0)
+  done < <(LC_ALL="$inventory_collation" /usr/bin/find -s "$archive_path" -print0)
 }
 
 archive_inventory_before="$scratch_root/archive-inventory-before.tsv"
@@ -232,7 +258,7 @@ for executable in "$app_executable" "$extension_executable" "$helper_executable"
 done
 synthetic_marker_pattern='IdleScreenSyntheticGateVersion|IdleScreenSyntheticHostedGateVersion|IdleScreenSyntheticHostedGateViewController|IdleScreenSyntheticHostedGateViewFactory|SyntheticCameraCaptureController|bootstrapSynthetic'
 archive_regular_files="$scratch_root/archive-regular-files.nul"
-/usr/bin/find -s "$archive_path" -type f -print0 >"$archive_regular_files" ||
+LC_ALL=C /usr/bin/find -s "$archive_path" -type f -print0 >"$archive_regular_files" ||
   fail "could not enumerate every regular archive file for synthetic marker inspection"
 while IFS= read -r -d '' archive_regular_file; do
   set +e
@@ -656,6 +682,7 @@ manifest_temp="$(mktemp "$output_parent/.idlescreen-release-provenance.XXXXXX")"
     printf 'verification_mode=release\n'
   fi
   printf 'archive_tree_sha256=%s\n' "$archive_tree_sha256"
+  [[ -z "$inventory_order" ]] || printf 'archive_inventory_order=%s\n' "$inventory_order"
   printf 'team_identifier=%s\n' "$expected_team_identifier"
   printf 'app_group=%s\n' "$expected_app_group"
   printf 'mach_service=%s\n' "$expected_mach_service"

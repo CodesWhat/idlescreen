@@ -299,6 +299,15 @@ The verifier checks source identity, manifests, certificates, CodeDirectory
 hashes, entitlements, profiles, notarization, extended attributes, symlinks,
 and the exact mounted bytes.
 
+Replay does not depend on your shell locale. Archive and tree inventories are
+hashed in bytewise (C collation) order, and new manifests record it as
+`archive_inventory_order=bytewise-v1` (C3) and `tree_inventory_order=bytewise-v1`
+(R1). Manifests from v0.4.0 through v0.6.0 were written under `en_US.UTF-8`
+collation and carry neither field, so the verifiers replay them under
+`en_US.UTF-8`, set explicitly, with no `LC_ALL` needed. To replay a C3 manifest
+by hand, pass it as the fourth argument:
+`verify-release-archive-provenance.sh <archive> <output> <team-id> <recorded-manifest>`.
+
 Generate the exact Homebrew cask from that immutable candidate with:
 
 ```sh

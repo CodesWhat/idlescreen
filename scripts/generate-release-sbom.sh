@@ -56,7 +56,7 @@ snapshot_parent="$(/bin/realpath "$snapshot_parent")"
 snapshot_root="$snapshot_parent/candidate"
 /usr/bin/ditto --clone "$manifest_root" "$snapshot_root"
 snapshot_symlinks="$snapshot_parent/symlinks"
-/usr/bin/find -s "$snapshot_root" -type l -print0 >"$snapshot_symlinks"
+LC_ALL=C /usr/bin/find -s "$snapshot_root" -type l -print0 >"$snapshot_symlinks"
 while IFS= read -r -d '' snapshot_link; do
   resolved_link="$(/bin/realpath "$snapshot_link" 2>/dev/null)" || {
     echo "FAIL: candidate snapshot contains a broken symlink." >&2

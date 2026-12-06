@@ -21,6 +21,17 @@ All notable changes to idlescreen are documented here. The project follows
 
 ### Fixed
 
+- Release verification replays the same in any shell locale. The C3 archive
+  inventory and the R1 distribution tree inventory were hashed in `find -s`
+  order, which follows the caller's collation, so the same v0.6.0 archive gave
+  a different `archive_tree_sha256` under `LC_ALL=C.UTF-8` than under
+  `en_US.UTF-8`. Inventories are now bytewise, and new C3 and R1 manifests
+  record `archive_inventory_order=bytewise-v1` and `tree_inventory_order=bytewise-v1`.
+  Manifests from v0.4.0 through v0.6.0 have no such field and replay under
+  `en_US.UTF-8` collation, set explicitly, so they still match from any shell.
+  The C4 gate tree inventories, the SBOM symlink scan and the C3 profile
+  lookup use bytewise order too, so a C4 binding prepared before this change
+  needs to be prepared again.
 - The Scroller's cells are now a whole number of device pixels at any screen
   width and backing scale. Before, the grid was stretched to fill the display,
   so a cell could be a fraction of a pixel off and letter spacing drifted by up
