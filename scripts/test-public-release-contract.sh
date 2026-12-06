@@ -352,4 +352,4 @@ if generate_fixture_sbom "$manifest" "$scratch_root/tampered.spdx.json" >/dev/nu
   exit 1
 fi
 
-echo "PASS: the Homebrew cask and SPDX SBOM are derived only from an accepted, stapled, Gatekeeper-approved build 69 candidate."
+echo "PASS: the Homebrew cask and SPDX SBOM are derived only from an accepted, stapled, Gatekeeper-approved build 70 candidate."
