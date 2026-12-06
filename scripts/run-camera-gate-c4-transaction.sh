@@ -85,7 +85,7 @@ synthetic_c4_write_tree_inventory() {
   local root="$1" output="$2" listing="$durable_evidence/.tree-list-$$"
   local entry relative mode size digest target attributes attribute value
   [[ ! -e "$listing" ]] || return 1
-  /usr/bin/find -s "$root" -print0 >"$listing" || return 1
+  LC_ALL=C /usr/bin/find -s "$root" -print0 >"$listing" || return 1
   : >"$output"
   while IFS= read -r -d '' entry; do
     relative="${entry#"$root"}"; relative="${relative#/}"; [[ -n "$relative" ]] || relative=.

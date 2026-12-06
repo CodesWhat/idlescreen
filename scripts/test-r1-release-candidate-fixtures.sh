@@ -158,7 +158,9 @@ mock_c3_builder_main() {
 }
 
 mock_c3_verifier_main() {
-  [[ $# -eq 3 && "$3" == 3524374A2S ]] || return 64
+  # The verifier passes the recorded manifest as a fourth argument so the replay
+  # can pick the inventory order that manifest was written under.
+  [[ ($# -eq 3 || ($# -eq 4 && -f "$4")) && "$3" == 3524374A2S ]] || return 64
   local archive="$1"
   local output="$2"
   append_event c3-provenance-replay
@@ -598,6 +600,8 @@ for field in \
   'mounted_app_gatekeeper_status=accepted'; do
   /usr/bin/grep -Fqx "$field" "$manifest" || fail "candidate manifest is missing $field"
 done
+/usr/bin/grep -Fqx 'tree_inventory_order=bytewise-v1' "$manifest" ||
+  fail "candidate manifest does not record the bytewise tree inventory order"
 for hash_field in \
   c3_manifest_sha256 distribution_app_tree_sha256 developer_id_certificate_sha256 \
   submitted_dmg_sha256 notary_log_sha256 stapled_dmg_sha256; do
@@ -731,5 +735,56 @@ if "$verifier" "$dmg" "$manifest" >"$fixture_root/fixture-replay.txt" 2>&1; then
 fi
 /usr/bin/grep -Fq 'trusted verification requires verification_mode=release' \
   "$fixture_root/fixture-replay.txt" || fail "fixture evidence was rejected for the wrong reason"
+
+# Tree inventory order must not follow the caller's locale. These names sort
+# differently under C and en_US.UTF-8 collation.
+# shellcheck source=scripts/r1-release-candidate-common.sh
+source "$script_root/r1-release-candidate-common.sh"
+order_tree="$fixture_root/order-tree"
+/bin/mkdir -p "$order_tree/sub"
+for order_name in B a _x .hidden Z sub/b sub/A sub/_y; do
+  /usr/bin/printf 'fixture %s\n' "$order_name" >"$order_tree/$order_name"
+done
+order_digest() {
+  local label="$1" order="$2"
+  shift 2
+  /usr/bin/env "$@" /bin/bash -c '
+    source "$1"
+    r1_tree_sha256 "$2" "$3" "$4"
+  ' _ "$script_root/r1-release-candidate-common.sh" "$order_tree" \
+    "$fixture_root/order-$label.tsv" "$order"
+}
+bytewise_digest="$(order_digest bytewise-c bytewise-v1 LC_ALL=C)"
+for locale_case in 'c-utf8:LC_ALL=C.UTF-8' 'en-us:LC_ALL=en_US.UTF-8' 'lang-en-us:LANG=en_US.UTF-8'; do
+  [[ "$(order_digest "bytewise-${locale_case%%:*}" bytewise-v1 "${locale_case#*:}")" == "$bytewise_digest" ]] ||
+    fail "bytewise tree digest changed under ${locale_case%%:*}"
+done
+[[ "$(order_digest bytewise-unset bytewise-v1 -u LANG -u LC_ALL -u LC_COLLATE)" == "$bytewise_digest" ]] ||
+  fail "bytewise tree digest changed with no locale set"
+legacy_digest="$(order_digest legacy-en legacy-en_US LC_ALL=en_US.UTF-8)"
+[[ "$legacy_digest" != "$bytewise_digest" ]] ||
+  fail "fixture names do not distinguish legacy from bytewise tree order"
+for locale_case in 'c:LC_ALL=C' 'c-utf8:LC_ALL=C.UTF-8'; do
+  [[ "$(order_digest "legacy-${locale_case%%:*}" legacy-en_US "${locale_case#*:}")" == "$legacy_digest" ]] ||
+    fail "legacy tree digest changed under ${locale_case%%:*}"
+done
+echo 'PASS: tree inventory digest is locale-independent, and legacy manifests keep en_US.UTF-8 order'
+
+order_manifest="$fixture_root/order-manifest.txt"
+printf 'schema=x\n' >"$order_manifest"
+[[ "$(r1_manifest_tree_inventory_order "$order_manifest")" == legacy-en_US ]] ||
+  fail "manifest without tree_inventory_order is not treated as legacy"
+printf 'tree_inventory_order=bytewise-v1\n' >>"$order_manifest"
+[[ "$(r1_manifest_tree_inventory_order "$order_manifest")" == bytewise-v1 ]] ||
+  fail "recorded bytewise tree inventory order was not read"
+printf 'tree_inventory_order=bytewise-v1\n' >>"$order_manifest"
+if r1_manifest_tree_inventory_order "$order_manifest" >/dev/null; then
+  fail "repeated tree_inventory_order was accepted"
+fi
+printf 'schema=x\ntree_inventory_order=other-v9\n' >"$order_manifest"
+if r1_manifest_tree_inventory_order "$order_manifest" >/dev/null; then
+  fail "unsupported tree_inventory_order was accepted"
+fi
+echo 'PASS: candidate manifests select tree inventory order exactly'
 
 echo 'PASS: Developer ID release-candidate fixtures cover identity, profiles, notarization, stapling, Gatekeeper, and exact mounted bytes.'

@@ -430,6 +430,8 @@ notary_submission_id="$(r1_manifest_value "$manifest" notary_submission_id)" ||
 
 expected_app_tree_sha="$(r1_manifest_value "$manifest" distribution_app_tree_sha256)" ||
   fail "candidate app tree hash is missing"
+tree_inventory_order="$(r1_manifest_tree_inventory_order "$manifest")" ||
+  fail "candidate manifest records an unsupported tree inventory order"
 expected_certificate_sha="$(r1_manifest_value "$manifest" developer_id_certificate_sha256)" ||
   fail "candidate signer hash is missing"
 expected_dmg_sha="$(r1_manifest_value "$manifest" stapled_dmg_sha256)" ||
@@ -485,7 +487,7 @@ c3_replay_manifest="$scratch_root/c3-replayed-provenance.txt"
   -u IDLESCREEN_PROVENANCE_FIXTURE_MODE \
   -u IDLESCREEN_PROVENANCE_CODESIGN \
   -u IDLESCREEN_PROVENANCE_SECURITY \
-  "$c3_verifier" "$c3_archive" "$c3_replay_manifest" "$expected_team_identifier" >/dev/null ||
+  "$c3_verifier" "$c3_archive" "$c3_replay_manifest" "$expected_team_identifier" "$c3_manifest" >/dev/null ||
   fail "candidate C3 archive failed provenance replay"
 /usr/bin/cmp -s "$c3_manifest" "$c3_replay_manifest" ||
   fail "candidate C3 provenance does not exactly replay from its archive"
@@ -528,7 +530,7 @@ root_entry_count="$(/usr/bin/find "$mount_point" -mindepth 1 -maxdepth 1 -print 
 [[ "$root_entry_count" == 2 && -d "$mounted_app" && ! -L "$mounted_app" &&
    -L "$applications_link" && "$(/usr/bin/readlink "$applications_link")" == /Applications ]] ||
   fail "release DMG must contain exactly IdleScreen.app and the Applications link"
-mounted_app_tree_sha="$(r1_tree_sha256 "$mounted_app" "$scratch_root/mounted-app-inventory.tsv")" ||
+mounted_app_tree_sha="$(r1_tree_sha256 "$mounted_app" "$scratch_root/mounted-app-inventory.tsv" "$tree_inventory_order")" ||
   fail "could not hash the mounted release app"
 [[ "$mounted_app_tree_sha" == "$expected_app_tree_sha" ]] ||
   fail "mounted app tree differs from the signed distribution candidate"
