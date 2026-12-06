@@ -37,8 +37,8 @@ companion Studio. The companion controls the look, the embedded extension
 renders it, and a separately signed camera agent owns the complete camera
 lifecycle.
 
-Current release: [v0.6.0](https://github.com/CodesWhat/idlescreen/releases/tag/v0.6.0)
-(build 69, December 3, 2026). Apple silicon only, macOS 26 (Tahoe); macOS 27 is untested.
+Current release: [v0.6.1](https://github.com/CodesWhat/idlescreen/releases/tag/v0.6.1)
+(build 70, December 6, 2026). Apple silicon only, macOS 26 (Tahoe); macOS 27 is untested.
 
 ## Contents
 
@@ -76,7 +76,7 @@ that copy and installs the new one.
 
 ## Not verified on a device
 
-Not verified on a device for 0.6.0:
+Not verified on a device for 0.6.1:
 
 - Sleep and wake.
 - Reboot and login.
@@ -109,11 +109,10 @@ WebKit's GPU process won't start without it. Nothing connects out: the
 aquarium page loads from the app bundle and its Content-Security-Policy blocks
 every connection.
 
-Version 0.6.0 replaces the pixel tank with the 3D aquarium described above and
-holds it still when Reduce Motion is on. It also carries the screen saver's
-network client entitlement through the release pipeline and makes the release
-builder use the App Store Connect API key by default. See the
-[changelog](CHANGELOG.md) for the complete release notes.
+Version 0.6.1 holds the 3D aquarium still under Reduce Motion in the Scene tab
+preview and the Aquarium tab editor too, fixes fractional cell drift in the
+Scroller, and makes release verification replay the same in any shell locale.
+See the [changelog](CHANGELOG.md) for the complete release notes.
 
 ## Screenshot
 

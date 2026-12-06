@@ -291,7 +291,7 @@ Replay a completed candidate with:
 
 ```sh
 ./scripts/verify-r1-release-candidate.sh \
-  /absolute/candidate/Distribution/idlescreen-0.6.0-build69.dmg \
+  /absolute/candidate/Distribution/idlescreen-0.6.1-build70.dmg \
   /absolute/candidate/IdleScreenR1ReleaseCandidateV1.txt
 ```
 
@@ -326,7 +326,7 @@ Generate and publish the SPDX 2.3 SBOM from the same verified manifest:
 ```sh
 ./scripts/generate-release-sbom.sh \
   /absolute/candidate/IdleScreenR1ReleaseCandidateV1.txt \
-  /absolute/output/idlescreen-0.6.0-build69.spdx.json
+  /absolute/output/idlescreen-0.6.1-build70.spdx.json
 ```
 
 The SBOM generator replays the candidate verifier, binds the final DMG SHA-256,
@@ -360,10 +360,10 @@ gh workflow run release-attest.yml --ref v0.4.0 -f tag=v0.4.0
 Verify each downloaded file with:
 
 ```sh
-gh attestation verify idlescreen-0.6.0-build69.dmg --repo CodesWhat/idlescreen
+gh attestation verify idlescreen-0.6.1-build70.dmg --repo CodesWhat/idlescreen
 gh attestation verify IdleScreenR1ReleaseCandidateV1.txt --repo CodesWhat/idlescreen
-gh attestation verify idlescreen-0.6.0-build69.spdx.json --repo CodesWhat/idlescreen
-gh attestation verify idlescreen-0.6.0-build69.dmg --repo CodesWhat/idlescreen \
+gh attestation verify idlescreen-0.6.1-build70.spdx.json --repo CodesWhat/idlescreen
+gh attestation verify idlescreen-0.6.1-build70.dmg --repo CodesWhat/idlescreen \
   --predicate-type https://spdx.dev/Document/v2.3
 ```
 

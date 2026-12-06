@@ -5,6 +5,8 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-06
+
 ### Added
 
 - Add an Aquarium page to the docs site. It covers the four layouts, adding and
@@ -347,7 +349,8 @@ Initial public release.
 - Private planning, raw evidence, design exports, and legacy recovery material
   are no longer part of the public source tree.
 
-[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/CodesWhat/idlescreen/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/CodesWhat/idlescreen/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/CodesWhat/idlescreen/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/CodesWhat/idlescreen/compare/v0.3.0...v0.4.0
