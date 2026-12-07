@@ -10,8 +10,8 @@ useful after it ships.
 
 ## v0.6.1
 
-Status: in progress. The last GA is `v0.6.0` (build 69, December 3, 2026).
-This release is prepared as `0.6.1` build 70. The
+Build 70 shipped on December 6, 2026. See the
+[GitHub release](https://github.com/CodesWhat/idlescreen/releases/tag/v0.6.1). The
 [changelog](../CHANGELOG.md) has the user-facing detail.
 
 - Hold the 3D tank still under Reduce Motion in the Scene tab preview and the
