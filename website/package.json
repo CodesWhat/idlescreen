@@ -12,9 +12,9 @@
     "render:social": "node social/render-card.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "fast-check": "4.11.0",
-    "posthog-js": "1.455.4",
+    "posthog-js": "1.457.6",
     "web-vitals": "6.2.3"
   }
 }
