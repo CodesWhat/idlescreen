@@ -78,17 +78,21 @@ const runtimeState = fc.record({
   automaticFeedCount: fc.nat(1e6), manualFeedCount: fc.nat(1e6),
   nextFeedDue: num(0, 1e12), cut: fc.double({ min: 0, max: 1, noNaN: true }), feedCut: fc.double({ min: 0, max: 1, noNaN: true }),
   actors: fc.tuple(...animals.map(actorFor)),
-}).chain(r => fc.constantFrom('automatic', 'manual').map(reason => {
+}).chain(r => fc.constantFrom('automatic', 'manual').map(reason => runtimeFrom(r, reason)));
+
+// feedStarted must stay <= clock; the interpolation can overshoot by a rounding
+// step (clock 0.2, feedCut 1 gives 0.20000000000000284), so clamp it.
+function runtimeFrom(r, reason) {
   const feedSequence = r.automaticFeedCount + r.manualFeedCount;
   return {
     clock: r.clock, ecologyRate: r.ecologyRate, conditionLevel: r.conditionLevel,
-    conditionEpoch: r.clock * r.cut, conditionStart: r.conditionStart,
-    feedStarted: -100 + (r.clock + 100) * r.feedCut, feedSequence,
+    conditionEpoch: Math.min(r.clock, r.clock * r.cut), conditionStart: r.conditionStart,
+    feedStarted: Math.min(r.clock, -100 + (r.clock + 100) * r.feedCut), feedSequence,
     automaticFeedCount: r.automaticFeedCount, manualFeedCount: r.manualFeedCount,
     lastFeedReason: feedSequence ? reason : null, nextFeedDue: r.nextFeedDue,
     actors: r.actors, food: [],
   };
-}));
+}
 
 const checkpoint = runtimeState.map(r => ({ schemaVersion: 1, tank, runtime: r }));
 const runs = { numRuns: 200, seed: 20260807 };
@@ -120,6 +124,15 @@ test('a valid checkpoint survives export to JSON text and import', () => {
     assert.deepEqual(checkpoints.importJSON(text, codec), once);
     assert.equal(JSON.stringify(checkpoints.importJSON(text, codec)), text);
   }), runs);
+});
+
+test('feedStarted at the clock boundary stays valid (clock 0.2, feedCut 1)', () => {
+  const [sample] = fc.sample(checkpoint, { seed: runs.seed, numRuns: 1 });
+  const runtime = runtimeFrom({ ...sample.runtime, clock: 0.2, cut: 1, feedCut: 1 }, 'manual');
+  assert.equal(runtime.feedStarted, 0.2);
+  const input = { ...sample, runtime };
+  const once = checkpoints.normalize(input, codec);
+  assert.deepEqual(checkpoints.normalize(once, codec), once);
 });
 
 test('arbitrary JSON values are accepted or rejected with the codec\'s own error', () => {
