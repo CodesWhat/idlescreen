@@ -5,6 +5,12 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+### Changed
+
+- Add property-based tests (fast-check) for the aquarium tank checkpoint codec. They
+  check that valid checkpoints round-trip unchanged and that malformed input is
+  rejected with the codec's own errors. They run with the website unit tests.
+
 ## [0.6.1] - 2026-12-06
 
 ### Added
