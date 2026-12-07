@@ -12,8 +12,8 @@
     "render:social": "node social/render-card.mjs"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "posthog-js": "1.455.4",
+    "@playwright/test": "1.65.2",
+    "posthog-js": "1.457.6",
     "web-vitals": "6.2.3"
   }
 }
