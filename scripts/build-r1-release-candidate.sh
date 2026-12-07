@@ -496,6 +496,7 @@ manifest_temp="$output_root/.IdleScreenR1ReleaseCandidateV1.txt.tmp"
   echo 'team_identifier=3524374A2S'
   echo 'dmg_signing_identifier=com.idlescreen.app.dmg'
   /usr/bin/printf 'distribution_app_tree_sha256=%s\n' "$distribution_app_tree_sha"
+  echo 'tree_inventory_order=bytewise-v1'
   /usr/bin/printf 'developer_id_certificate_sha256=%s\n' "$developer_id_certificate_sha"
   for cdhash_key in app extension helper renderer control_tool control_bundle; do
     /usr/bin/printf '%s_cdhash=%s\n' "$cdhash_key" \

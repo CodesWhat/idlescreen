@@ -5,7 +5,44 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
-## [0.6.0] - 2026-12-02
+## [0.6.1] - 2026-12-06
+
+### Added
+
+- Add an Aquarium page to the docs site. It covers the four layouts, adding and
+  removing animals, where the flat pixel tank still appears, Reduce Motion, and
+  the saver's network-client entitlement. The Aquarium detail moved there from
+  the Scene and looks page.
+
+### Changed
+
+- With Reduce Motion on, the 3D tank holds one still frame in the screen saver,
+  the Scene tab preview and the Aquarium tab editor, and animates again as soon
+  as you turn the setting off. The Scene tab preview used to fall back to the
+  flat Metal frame under Reduce Motion.
+
+### Fixed
+
+- Release verification replays the same in any shell locale. The C3 archive
+  inventory and the R1 distribution tree inventory were hashed in `find -s`
+  order, which follows the caller's collation, so the same v0.6.0 archive gave
+  a different `archive_tree_sha256` under `LC_ALL=C.UTF-8` than under
+  `en_US.UTF-8`. Inventories are now bytewise, and new C3 and R1 manifests
+  record `archive_inventory_order=bytewise-v1` and `tree_inventory_order=bytewise-v1`.
+  Manifests from v0.4.0 through v0.6.0 have no such field and replay under
+  `en_US.UTF-8` collation, set explicitly, so they still match from any shell.
+  The C4 gate tree inventories, the SBOM symlink scan and the C3 profile
+  lookup use bytewise order too, so a C4 binding prepared before this change
+  needs to be prepared again.
+- The Scroller's cells are now a whole number of device pixels at any screen
+  width and backing scale. Before, the grid was stretched to fill the display,
+  so a cell could be a fraction of a pixel off and letter spacing drifted by up
+  to 0.5% across the screen. Cell size stays within one pixel of what it was.
+  The cell size and sprite halo follow the same whole-pixel cells, and rows use
+  the drawable's own height scale. The cell size applies to the grid; the
+  centred Reduce Motion text can sit up to half a cell off true centre.
+
+## [0.6.0] - 2026-12-03
 
 ### Changed
 
@@ -312,7 +349,8 @@ Initial public release.
 - Private planning, raw evidence, design exports, and legacy recovery material
   are no longer part of the public source tree.
 
-[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/CodesWhat/idlescreen/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/CodesWhat/idlescreen/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/CodesWhat/idlescreen/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/CodesWhat/idlescreen/compare/v0.3.0...v0.4.0

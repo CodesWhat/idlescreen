@@ -865,7 +865,11 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
         for: view.bounds.size,
         elapsed: elapsed,
         aquariumElapsed: aquariumElapsed,
-        bufferIndex: bufferIndex
+        bufferIndex: bufferIndex,
+        backingScale: view.bounds.width > 0
+          ? Double(view.drawableSize.width / view.bounds.width) : 1,
+        backingScaleY: view.bounds.height > 0
+          ? Double(view.drawableSize.height / view.bounds.height) : 1
       )
       let grid = prepared.dimensions
       guard grid.count > 0,
@@ -966,8 +970,8 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       var geometry = SIMD4<Float>(
         Float(grid.columns),
         Float(grid.rows),
-        1 / Float(grid.columns),
-        1 / Float(grid.rows)
+        prepared.cellExtent?.x ?? 1 / Float(grid.columns),
+        prepared.cellExtent?.y ?? 1 / Float(grid.rows)
       )
 
       encoder.label = "IdleScreen procedural glyph frame"
@@ -1097,7 +1101,17 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
         seed: configuration.sceneSeed,
         viewport: configuration.viewport,
         sceneBrightness: configuration.sceneBrightness,
-        background: colors.background
+        background: colors.background,
+        cells: prepared.scrollerLayout.map { layout in
+          let extent = prepared.cellExtent ?? SIMD2(1 / Float(columns), 1 / Float(rows))
+          let cellWidth = Double(extent.x) * Double(viewSize.width)
+          let cellHeight = Double(extent.y) * Double(viewSize.height)
+          return AgentSpriteLayout.CellGrid(
+            cellWidth: cellWidth, cellHeight: cellHeight,
+            offsetX: Double(layout.offsetX) / Double(layout.cellPixels) * cellWidth,
+            offsetY: Double(layout.offsetY) / Double(layout.cellPixels) * cellHeight,
+            sceneColumns: layout.sceneColumns, originColumn: layout.originColumn)
+        }
       )
       lastSpriteFrame = (columns, rows, layer)
     }
@@ -1285,7 +1299,9 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     for logicalSize: CGSize,
     elapsed: Float,
     aquariumElapsed: TimeInterval,
-    bufferIndex: Int
+    bufferIndex: Int,
+    backingScale: Double = 1,
+    backingScaleY: Double? = nil
   ) -> PreparedGrid {
     guard logicalSize.width >= 1, logicalSize.height >= 1 else {
       return .empty
@@ -1310,7 +1326,8 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
             IdleScreenDemoScroller.maximumTextLength,
             configuration.demoScrollerPhrase?.count
               ?? IdleScreenDemoScroller.clockText(at: Date()).count))
-        : 0)
+        : 0,
+      backingScale: backingScale, backingScaleY: backingScaleY)
     let columns =
       isAquarium
       ? aquariumFraming.columns
@@ -1430,9 +1447,19 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       proceduralDebugState = .init(usesComputePipeline: false, instanceCount: count)
       fillScrollerInstances(
         instances, layout: scrollerLayout, elapsed: TimeInterval(elapsed))
-      return PreparedGrid(
+      // Each cell is a whole number of device pixels, so its share of the
+      // view is the cell over the view's device size, not 1 / columns.
+      let backing = backingScale > 0 ? backingScale : 1
+      let backingY = backingScaleY.flatMap { $0 > 0 ? $0 : nil } ?? backing
+      var prepared = PreparedGrid(
         dimensions: GridDimensions(columns: columns, rows: rows),
         cameraInput: nil, pixelMaterialsInput: nil, usesProceduralCompute: false)
+      prepared.cellExtent = IdleScreenDemoScroller.cellExtent(
+        layout: scrollerLayout,
+        viewDevicePixels: SIMD2(
+          Double(logicalSize.width) * backing, Double(logicalSize.height) * backingY))
+      prepared.scrollerLayout = scrollerLayout
+      return prepared
     }
     if configuration.patternRawValue == "pixelMaterials",
       let input = preparePixelMaterialsInput(
@@ -1569,8 +1596,10 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       for column in 0..<layout.columns {
         let index = Int(
           frame.index(column: layout.originColumn + column, row: layout.originRow + row))
+        let origin = IdleScreenDemoScroller.instanceOrigin(
+          column: column, row: row, layout: layout)
         instances[row * layout.columns + column] = GlyphInstance(
-          gridBrightnessGlyph: SIMD4(Float(column), Float(row), 1, -1),
+          gridBrightnessGlyph: SIMD4(origin.x, origin.y, 1, -1),
           foreground: colors[index])
       }
     }
@@ -2061,6 +2090,12 @@ private struct PreparedGrid {
   let pixelMaterialsInput: PixelMaterialsComputeInput?
   let usesProceduralCompute: Bool
   var aquariumInput: AquariumComputeInput? = nil
+  /// One cell's share of the view, when it isn't 1 over the grid size because
+  /// the grid is cut to whole device pixels and runs past the view's edge.
+  var cellExtent: SIMD2<Float>? = nil
+  /// The Scroller's slice of the shared scene, which the sprite layer needs to
+  /// place its halo on the Scroller's real cells.
+  var scrollerLayout: IdleScreenDemoScroller.SceneLayout? = nil
 
   /// True when a GPU kernel fills the instance buffer, so sparse overrides
   /// must follow it on the GPU rather than touch the buffer from the CPU.

@@ -540,8 +540,7 @@ struct StudioView: View {
       && IdleScreenStudioAquariumPreview.shouldPresent(
         patternRawValue: previewRendererConfiguration(at: Date()).patternRawValue,
         mode: previewRendererMode,
-        isQuietDisplay: isQuietDisplay,
-        reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        isQuietDisplay: isQuietDisplay)
   }
 
   private var rendererMode: IdleScreenRendererMode {

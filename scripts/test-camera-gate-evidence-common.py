@@ -21,6 +21,7 @@ def load(name: str, filename: str):
     spec = importlib.util.spec_from_file_location(name, SCRIPTS / filename)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -67,6 +68,15 @@ def replace(records, key, value):
 def mutations() -> Dict[str, Tuple[bool, str]]:
     base = valid_records()
     cases: Dict[str, Tuple[bool, str]] = {"valid": (True, render(base))}
+    order = ("archive_inventory_order", "bytewise-v1")
+    with_order = [base[0], base[1], base[2], order] + base[3:]
+    cases["inventory-order-field"] = (True, render(with_order))
+    cases["inventory-order-unsupported"] = (
+        False,
+        render([base[0], base[1], base[2], ("archive_inventory_order", "other-v9")] + base[3:]),
+    )
+    cases["inventory-order-misplaced"] = (False, render(base + [order]))
+    cases["inventory-order-repeated"] = (False, render(with_order + [order]))
     cases["uppercase-cdhash"] = (True, render(replace(base, "app_cdhash", "B" * 40)))
     cases["missing-field"] = (False, render([r for r in base if r[0] != "helper_cdhash"]))
     cases["duplicate-field"] = (False, render(base + [base[0]]))

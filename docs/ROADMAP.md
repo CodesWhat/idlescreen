@@ -1,6 +1,6 @@
 # IdleScreen roadmap
 
-Last updated: December 2, 2026
+Last updated: December 6, 2026
 
 IdleScreen 0.1 is a released public product. The companion app, modern
 screen-saver extension, Metal renderer, camera agent, multi-display planner,
@@ -8,10 +8,24 @@ Pixel Materials, Saved Looks, and optional local agent signals are implemented.
 This roadmap tracks the current release and the compatibility work that remains
 useful after it ships.
 
+## v0.6.1
+
+Status: in progress. The last GA is `v0.6.0` (build 69, December 3, 2026).
+This release is prepared as `0.6.1` build 70. The
+[changelog](../CHANGELOG.md) has the user-facing detail.
+
+- Hold the 3D tank still under Reduce Motion in the Scene tab preview and the
+  Aquarium tab editor, and add an Aquarium page to the docs site.
+- Make release verification replay the same in any shell locale, with the
+  inventory order recorded in new manifests and older manifests replayed under
+  their original order.
+- Fix fractional cell drift in the Scroller, and make the CI aggregate check
+  reject abandoned jobs.
+
 ## v0.6.0
 
-Status: in progress. The last GA is `v0.5.0` (build 68, November 29, 2026).
-This release is prepared as `0.6.0` build 69. The
+Build 69 shipped on December 3, 2026. See the
+[GitHub release](https://github.com/CodesWhat/idlescreen/releases/tag/v0.6.0). The
 [changelog](../CHANGELOG.md) has the user-facing detail.
 
 - Make the 3D planted tank on a table the aquarium everywhere, with four

@@ -73,6 +73,13 @@ public enum IdleScreenDemoScroller {
   }
 
   /// One scene shared by every display, and the slice of it one display draws.
+  ///
+  /// Every scene pixel is exactly `cellPixels` device pixels square, so letter
+  /// spacing is exact and cannot drift across the screen. The slice is not
+  /// stretched to fill the display: its first cell starts `offsetX` and
+  /// `offsetY` device pixels before the display's top-left corner, and its last
+  /// column and row may run past the bottom-right corner, where the view clips
+  /// them.
   public struct SceneLayout: Equatable, Sendable {
     /// The whole scene, in scene pixels.
     public let sceneColumns: Int
@@ -83,13 +90,21 @@ public enum IdleScreenDemoScroller {
     /// The slice itself, which is the grid this display draws.
     public let columns: Int
     public let rows: Int
+    /// Device pixels per scene pixel, a whole number.
+    public let cellPixels: Int
+    /// Device pixels the slice's first cell sits left of, and above, the
+    /// display's edge. Always in `0..<cellPixels`.
+    public let offsetX: Int
+    public let offsetY: Int
   }
 
   /// Lays the scene out over the whole panorama, then cuts this display's
   /// slice from it. Every display derives the same scene size from its own
-  /// bounds and viewport, and slice edges are rounded from one shared scene
-  /// coordinate, so neighbouring slices are contiguous and agree on scale,
-  /// speed and period. A whole-number scale comes from the full scene height.
+  /// bounds and viewport, so neighbouring slices agree on scale, speed and
+  /// period, and a display's edge lands on the same scene coordinate as its
+  /// neighbour's. A whole-number scale comes from the full scene height, and
+  /// the scene pixel is snapped to whole device pixels at `backingScale`, so
+  /// cells are never resampled and never accumulate a fractional error.
   ///
   /// `minimumSceneColumns` is the narrowest scene that still shows a still
   /// frame's whole text at one scene pixel per font pixel. When the usual scale
@@ -97,36 +112,86 @@ public enum IdleScreenDemoScroller {
   /// is finer. It is 0 when the text scrolls.
   public static func sceneLayout(
     for logicalSize: CGSize, viewport: IdleScreenRendererViewport,
-    minimumSceneColumns: Int = 0
+    minimumSceneColumns: Int = 0, backingScale: Double = 1, backingScaleY: Double? = nil
   ) -> SceneLayout {
     let width = logicalSize.width.isFinite ? max(1, logicalSize.width) : 1
     let height = logicalSize.height.isFinite ? max(1, logicalSize.height) : 1
+    let backing = backingScale.isFinite && backingScale > 0 ? backingScale : 1
+    // The drawable's height can round differently from its width, so rows
+    // take their own scale when the caller has one.
+    let backingY = backingScaleY.map { $0.isFinite && $0 > 0 ? $0 : backing } ?? backing
     let view = viewport.normalized
     var scale = Double(pixelScale(sceneHeight: height / view.height))
     if minimumSceneColumns > 0 {
       let fitting = (width / view.width / Double(minimumSceneColumns)).rounded(.down)
       scale = max(1, min(scale, fitting))
     }
+    // Round the cell to whole device pixels, down when a still frame needs the
+    // columns so the rounding can't push the scene under its minimum.
+    let cellPixels = max(
+      1,
+      Int(
+        (scale * backing).rounded(
+          minimumSceneColumns > 0 ? .down : .toNearestOrAwayFromZero)))
+    let cell = Double(cellPixels)
     // Each display divides its own size by its own viewport share, so the
     // results differ by float noise. Snapping to 1e-6 keeps a half-cell scene
     // from rounding differently on two displays.
     func snapped(_ value: Double) -> Double { (value * 1e6).rounded() / 1e6 }
-    let exactColumns = snapped(width / view.width / scale)
-    let exactRows = snapped(height / view.height / scale)
-    let sceneColumns = max(1, Int(exactColumns.rounded()))
-    let sceneRows = max(1, Int(exactRows.rounded()))
-    func slice(start: Double, length: Double, exact: Double, total: Int) -> (Int, Int) {
-      let lower = min(total - 1, max(0, Int((start * exact).rounded())))
-      let upper = min(total, max(lower + 1, Int(((start + length) * exact).rounded())))
-      return (lower, upper - lower)
+    let panoramaWidth = snapped(width * backing / view.width)
+    let panoramaHeight = snapped(height * backingY / view.height)
+    let sceneColumns = max(1, Int((panoramaWidth / cell).rounded(.up)))
+    let sceneRows = max(1, Int((panoramaHeight / cell).rounded(.up)))
+    // Slice edges are whole device pixels on the shared scene coordinate. The
+    // slice starts at the cell holding the display's edge and runs to the cell
+    // holding its far edge.
+    func slice(start: Double, extent: Double, panorama: Double, total: Int) -> (Int, Int, Int) {
+      let edge = max(0, snapped(start * panorama).rounded())
+      let first = min(total - 1, Int(edge / cell))
+      let offset = max(0, Int(edge) - first * cellPixels)
+      let span = max(1, Int(extent.rounded()))
+      let count = min(total - first, max(1, (offset + span + cellPixels - 1) / cellPixels))
+      return (first, count, offset)
     }
-    let across = slice(start: view.x, length: view.width, exact: exactColumns, total: sceneColumns)
+    let across = slice(
+      start: view.x, extent: width * backing, panorama: panoramaWidth, total: sceneColumns)
     // The viewport's y runs bottom-up; scene rows run top-down.
     let down = slice(
-      start: 1 - view.y - view.height, length: view.height, exact: exactRows, total: sceneRows)
+      start: 1 - view.y - view.height, extent: height * backingY, panorama: panoramaHeight,
+      total: sceneRows)
     return SceneLayout(
       sceneColumns: sceneColumns, sceneRows: sceneRows,
-      originColumn: across.0, originRow: down.0, columns: across.1, rows: down.1)
+      originColumn: across.0, originRow: down.0, columns: across.1, rows: down.1,
+      cellPixels: cellPixels, offsetX: across.2, offsetY: down.2)
+  }
+
+  /// One cell's share of the view on each axis, for a view that is
+  /// `viewDevicePixels` across. A cell is `cellPixels` device pixels, so this
+  /// is not 1 over the grid size: the grid runs past the view's edge.
+  static func cellExtent(layout: SceneLayout, viewDevicePixels: SIMD2<Double>) -> SIMD2<Float> {
+    let cell = Double(layout.cellPixels)
+    return SIMD2(
+      Float(cell / max(1, viewDevicePixels.x)), Float(cell / max(1, viewDevicePixels.y)))
+  }
+
+  /// Where the slice's cell at (`column`, `row`) sits, in cells from the
+  /// view's top-left. The first cell starts `offsetX` and `offsetY` device
+  /// pixels before the edge, so the origin is pulled back by that much.
+  static func instanceOrigin(column: Int, row: Int, layout: SceneLayout) -> SIMD2<Float> {
+    SIMD2(
+      Float(column) - Float(layout.offsetX) / Float(layout.cellPixels),
+      Float(row) - Float(layout.offsetY) / Float(layout.cellPixels))
+  }
+
+  /// The device-pixel x of column `column`'s left edge, as the renderer
+  /// places it: the instance origin times the cell extent times the view's
+  /// width. Whole device pixels, `cellPixels` apart, whatever the width.
+  static func deviceEdge(
+    column: Int, layout: SceneLayout, viewDevicePixels: SIMD2<Double>
+  ) -> Float {
+    let origin = instanceOrigin(column: column, row: 0, layout: layout)
+    let extent = cellExtent(layout: layout, viewDevicePixels: viewDevicePixels)
+    return origin.x * extent.x * Float(viewDevicePixels.x)
   }
 
   /// Font pixels a still frame of `characterCount` letters spans: letters,

@@ -587,4 +587,83 @@ resource_marker="$scratch_root/resource-marker/IdleScreen.xcarchive"
   >"$resource_marker/Products/Applications/IdleScreen.app/Contents/Resources/untrusted-marker.bin"
 expect_fail 'synthetic marker in resource file' "$resource_marker" 'production archive contains recursive synthetic gate marker bytes'
 
+# Inventory order must not follow the caller's locale. These names sort
+# differently under C and en_US.UTF-8 collation.
+/usr/bin/grep -Fqx 'archive_inventory_order=bytewise-v1' "$base_manifest" ||
+  fail "new manifests do not record the bytewise inventory order"
+
+order_archive="$scratch_root/order/IdleScreen.xcarchive"
+/usr/bin/ditto "$base_archive" "$order_archive"
+for order_name in B a _x .hidden Z; do
+  /usr/bin/printf 'fixture\n' >"$order_archive/Products/$order_name"
+done
+
+# $1 label, $2 reference manifest or empty, remaining: environment assignments.
+run_verifier_in_locale() {
+  local label="$1"
+  local reference="$2"
+  local manifest="$scratch_root/locale-$label.manifest"
+  shift 2
+  local reference_arguments=()
+  [[ -z "$reference" ]] || reference_arguments=(3524374A2S "$reference")
+  /usr/bin/env "$@" \
+    IDLESCREEN_PROVENANCE_FIXTURE_MODE=YES \
+    IDLESCREEN_PROVENANCE_CODESIGN="$mock_codesign" \
+    IDLESCREEN_PROVENANCE_SECURITY="$mock_security" \
+    IDLESCREEN_MOCK_LEAF_CERTIFICATE="$leaf_certificate" \
+    IDLESCREEN_MOCK_OTHER_CERTIFICATE="$other_certificate" \
+    "$verifier" "$order_archive" "$manifest" ${reference_arguments[@]+"${reference_arguments[@]}"} >/dev/null 2>&1 ||
+    fail "verifier failed in locale $label"
+  printf '%s\n' "$manifest"
+}
+
+c_manifest="$(run_verifier_in_locale c "" LC_ALL=C)"
+for locale_case in \
+  'c-utf8:LC_ALL=C.UTF-8' \
+  'en-us:LC_ALL=en_US.UTF-8' \
+  'lang-en-us:LANG=en_US.UTF-8' \
+  'collate-en-us:LC_COLLATE=en_US.UTF-8'; do
+  locale_label="${locale_case%%:*}"
+  locale_manifest="$(run_verifier_in_locale "$locale_label" "" "${locale_case#*:}")"
+  /usr/bin/cmp -s "$c_manifest" "$locale_manifest" ||
+    fail "archive provenance changed under $locale_label"
+done
+unset_manifest="$(run_verifier_in_locale unset "" -u LANG -u LC_ALL -u LC_COLLATE)"
+/usr/bin/cmp -s "$c_manifest" "$unset_manifest" ||
+  fail "archive provenance changed with no locale set"
+echo 'PASS: archive inventory digest is identical under C, C.UTF-8, en_US.UTF-8 and unset locales'
+
+# A manifest recorded before the order field existed was hashed under en_US.UTF-8
+# collation. Replaying it must use that order from any shell locale.
+legacy_reference="$scratch_root/legacy-reference.manifest"
+/usr/bin/grep -v '^archive_inventory_order=' "$c_manifest" >"$legacy_reference"
+legacy_en="$(run_verifier_in_locale legacy-en "$legacy_reference" LC_ALL=en_US.UTF-8)"
+/usr/bin/grep -q '^archive_inventory_order=' "$legacy_en" &&
+  fail "legacy replay wrote an archive_inventory_order field"
+legacy_tree="$(/usr/bin/awk -F= '$1 == "archive_tree_sha256" { print $2 }' "$legacy_en")"
+bytewise_tree="$(/usr/bin/awk -F= '$1 == "archive_tree_sha256" { print $2 }' "$c_manifest")"
+[[ "$legacy_tree" != "$bytewise_tree" ]] ||
+  fail "fixture names do not distinguish legacy from bytewise inventory order"
+for locale_case in 'c-utf8:LC_ALL=C.UTF-8' 'c:LC_ALL=C' 'lang-c-utf8:LANG=C.UTF-8'; do
+  locale_label="legacy-${locale_case%%:*}"
+  legacy_manifest="$(run_verifier_in_locale "$locale_label" "$legacy_en" "${locale_case#*:}")"
+  /usr/bin/cmp -s "$legacy_en" "$legacy_manifest" ||
+    fail "legacy manifest did not replay identically from $locale_label"
+done
+legacy_unset="$(run_verifier_in_locale legacy-unset "$legacy_en" -u LANG -u LC_ALL -u LC_COLLATE)"
+/usr/bin/cmp -s "$legacy_en" "$legacy_unset" ||
+  fail "legacy manifest did not replay identically with no locale set"
+echo 'PASS: manifest without an inventory order replays under legacy collation from any shell locale'
+
+unsupported_reference="$scratch_root/unsupported-reference.manifest"
+{
+  /bin/cat "$legacy_reference"
+  echo 'archive_inventory_order=other-v9'
+} >"$unsupported_reference"
+if run_verifier "$order_archive" "$scratch_root/unsupported.manifest" 3524374A2S "$unsupported_reference" >/dev/null 2>&1; then
+  fail "unsupported archive inventory order unexpectedly passed"
+fi
+[[ ! -e "$scratch_root/unsupported.manifest" ]] || fail "unsupported inventory order left a manifest"
+echo 'PASS: unsupported archive inventory order is refused'
+
 echo 'PASS: signed Release archive provenance fixture coverage is complete.'

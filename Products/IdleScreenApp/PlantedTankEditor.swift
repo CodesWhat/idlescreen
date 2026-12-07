@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import IdleScreenRenderer
 import Observation
@@ -41,10 +42,65 @@ final class IdleScreenPlantedTankEditor {
   @ObservationIgnored private var wantsVisible = false
   @ObservationIgnored private var isActivating = false
   @ObservationIgnored private var isReloading = false
+  @ObservationIgnored private let reduceMotion: () -> Bool
+  @ObservationIgnored private let observeReduceMotion:
+    (@escaping @MainActor () -> Void) -> () -> Void
+  @ObservationIgnored private var stopObservingReduceMotion: (() -> Void)?
 
-  init(store: IdleScreenPlantedTankStore? = nil) {
+  init(
+    store: IdleScreenPlantedTankStore? = nil,
+    reduceMotion: @escaping () -> Bool = {
+      NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    },
+    observeReduceMotion: @escaping (@escaping @MainActor () -> Void) -> () -> Void = {
+      observeIdleScreenAppReduceMotionChanges($0)
+    }
+  ) {
     self.store = store
+    self.reduceMotion = reduceMotion
+    self.observeReduceMotion = observeReduceMotion
     bind(surface)
+  }
+
+  /// Starts a paused surface animating, or with Reduce Motion on, draws one frame and leaves
+  /// it stopped.
+  private func startMotion(_ target: IdleScreenAquariumWebSurface) async throws {
+    if reduceMotion() {
+      if target.state == .running {
+        try await target.pause()
+      } else {
+        try await target.renderStillFrame()
+      }
+    } else {
+      try await target.resume()
+    }
+  }
+
+  /// Brings the visible surface in line with Reduce Motion: pauses a running scene, or
+  /// resumes a held one.
+  private func reconcileMotion() async {
+    guard wantsVisible else { return }
+    let target = surface
+    let still = reduceMotion()
+    do {
+      if still, target.state == .running {
+        try await target.pause()
+      } else if !still, target.state == .paused {
+        try await target.resume()
+      }
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  private func reduceMotionChanged() {
+    // A load or tank swap reads the setting itself and reconciles when it finishes.
+    guard wantsVisible, !isActivating, !isReloading else { return }
+    Task { [weak self] in
+      // A swap may have started between the notification and this hop.
+      guard let self, self.wantsVisible, !self.isActivating, !self.isReloading else { return }
+      await self.reconcileMotion()
+    }
   }
 
   private func bind(_ source: IdleScreenAquariumWebSurface) {
@@ -177,7 +233,14 @@ final class IdleScreenPlantedTankEditor {
       }
       guard snapshot != nil else { throw IdleScreenAquariumWebSurface.SurfaceError.invalidState }
       guard wantsVisible else { return }
-      try await surface.resume()
+      try await startMotion(surface)
+      if stopObservingReduceMotion == nil {
+        stopObservingReduceMotion = observeReduceMotion { [weak self] in
+          self?.reduceMotionChanged()
+        }
+      }
+      // The setting may have changed while the load was awaiting, before the observer existed.
+      await reconcileMotion()
     } catch {
       errorMessage = error.localizedDescription
     }
@@ -185,6 +248,8 @@ final class IdleScreenPlantedTankEditor {
 
   func deactivate() async {
     wantsVisible = false
+    stopObservingReduceMotion?()
+    stopObservingReduceMotion = nil
     if pointerTool != .select { await cancelPointerTool() }
     do {
       if surface.state == .running { try await surface.pause() }
@@ -393,12 +458,13 @@ final class IdleScreenPlantedTankEditor {
       errorMessage = nil
       committed = true
       try? await previous.shutdown()
-      if wantsVisible { try await candidate.resume() }
+      if wantsVisible { try await startMotion(candidate) }
+      await reconcileMotion()
       return inverse
     } catch {
       if !committed {
         try? await candidate.shutdown()
-        if wantsVisible && previous.state == .paused { try? await previous.resume() }
+        if wantsVisible && previous.state == .paused { try? await startMotion(previous) }
       }
       errorMessage = error.localizedDescription
       return committed ? inverse : nil
@@ -426,7 +492,7 @@ final class IdleScreenPlantedTankEditor {
       try await candidate.load(sceneURL: url)
       if let data = saved.data { _ = try await candidate.restoreTank(from: data) }
       let restored = try await candidate.beginEditing()
-      if wantsVisible { try await candidate.resume() }
+      if wantsVisible { try await startMotion(candidate) }
       surface = candidate
       snapshot = restored
       storedRevision = saved.revision
@@ -441,9 +507,10 @@ final class IdleScreenPlantedTankEditor {
       savedAt = nil
       errorMessage = nil
       try? await previous.shutdown()
+      await reconcileMotion()
     } catch {
       try? await candidate.shutdown()
-      if wantsVisible && previous.state == .paused { try? await previous.resume() }
+      if wantsVisible && previous.state == .paused { try? await startMotion(previous) }
       errorMessage = error.localizedDescription
     }
   }
