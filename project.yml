@@ -515,8 +515,8 @@ targets:
         CFBundleDisplayName: IdleScreen
         CFBundleExecutable: IdleScreenCameraAgent
         CFBundlePackageType: APPL
-        CFBundleVersion: "69"
-        CFBundleShortVersionString: "0.6.0"
+        CFBundleVersion: "70"
+        CFBundleShortVersionString: "0.6.1"
         LSBackgroundOnly: true
         LSUIElement: true
         NSCameraUsageDescription: "IdleScreen uses the camera only for camera-based screen saver effects you explicitly enable."
@@ -582,8 +582,8 @@ targets:
         CFBundleDisplayName: IdleScreen
         CFBundleExecutable: IdleScreenCameraAgent
         CFBundlePackageType: APPL
-        CFBundleVersion: "69"
-        CFBundleShortVersionString: "0.6.0"
+        CFBundleVersion: "70"
+        CFBundleShortVersionString: "0.6.1"
         LSBackgroundOnly: true
         LSUIElement: true
         NSCameraUsageDescription: "IdleScreen uses the camera only for camera-based screen saver effects you explicitly enable."
@@ -935,8 +935,8 @@ targets:
         ENABLE_APP_SANDBOX: YES
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
-        CURRENT_PROJECT_VERSION: "69"
-        MARKETING_VERSION: "0.6.0"
+        CURRENT_PROJECT_VERSION: "70"
+        MARKETING_VERSION: "0.6.1"
         CODE_SIGN_ENTITLEMENTS: Products/IdleScreenScreenSaver/IdleScreenScreenSaver.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Products/IdleScreenScreenSaver/Private/ScreenSaverPrivate.h
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../../../../Frameworks"
@@ -1256,8 +1256,8 @@ targets:
         CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
         CFBundleName: IdleScreen
         CFBundleExecutable: IdleScreen
-        CFBundleShortVersionString: "0.6.0"
-        CFBundleVersion: "69"
+        CFBundleShortVersionString: "0.6.1"
+        CFBundleVersion: "70"
         IdleScreenAppGroupIdentifier: $(IDLESCREEN_APP_GROUP_IDENTIFIER)
         IdleScreenCameraAgentAppGroupIdentifier: $(IDLESCREEN_APP_GROUP_IDENTIFIER)
         IdleScreenCameraAgentMachServiceName: $(IDLESCREEN_CAMERA_AGENT_MACH_SERVICE_NAME)
@@ -1354,8 +1354,8 @@ targets:
         CFBundleName: IdleScreen
         CFBundleExecutable: IdleScreen
         CFBundlePackageType: APPL
-        CFBundleShortVersionString: "0.6.0"
-        CFBundleVersion: "69"
+        CFBundleShortVersionString: "0.6.1"
+        CFBundleVersion: "70"
         IdleScreenAppGroupIdentifier: $(IDLESCREEN_APP_GROUP_IDENTIFIER)
         IdleScreenCameraAgentAppGroupIdentifier: $(IDLESCREEN_APP_GROUP_IDENTIFIER)
         IdleScreenCameraAgentMachServiceName: $(IDLESCREEN_CAMERA_AGENT_MACH_SERVICE_NAME)
