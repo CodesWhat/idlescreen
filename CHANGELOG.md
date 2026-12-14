@@ -9,9 +9,9 @@ All notable changes to idlescreen are documented here. The project follows
 
 ### Added
 
-- Add [GOVERNANCE.md](GOVERNANCE.md), which describes the lead-maintainer
+- Add [GOVERNANCE.md](https://github.com/CodesWhat/idlescreen/blob/main/GOVERNANCE.md), which describes the lead-maintainer
   model, how decisions, review and releases work, and the project's roles, and
-  a [security assurance case](docs/SECURITY_ASSURANCE.md) covering the threat
+  a [security assurance case](https://github.com/CodesWhat/idlescreen/blob/main/docs/SECURITY_ASSURANCE.md) covering the threat
   model, trust boundaries, design principles and known residual risks.
 - Add mutation testing for `IdleScreenCore` with Muter 17. `muter.conf.yml` runs
   the `IdleScreenCore` scheme per mutant, and a weekly `Mutation Testing`
@@ -42,8 +42,9 @@ All notable changes to idlescreen are documented here. The project follows
 ### Changed
 
 - Add property-based tests (fast-check) for the aquarium tank checkpoint codec. They
-  check that valid checkpoints round-trip unchanged and that malformed input is
-  rejected with the codec's own errors. They run with the website unit tests.
+  check that valid checkpoints round-trip unchanged and that malformed input
+  either loads or fails with the codec's own errors, never an uncaught one.
+  They run with the website unit tests.
 
 ### Fixed
 
