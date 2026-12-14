@@ -316,6 +316,39 @@ manifest records no unsigned per-binary digests, so binaries are not compared.
 The comparison logic is covered by `scripts/test-release-reproducibility-fixtures.sh`,
 which runs without a build.
 
+### Repeatable build check
+
+`scripts/check-build-repeatable.sh [ref]` (default `HEAD`) checks that building
+the same source twice gives the same unsigned products. It needs no signing
+credentials. It exports the commit with `git archive` into a clean directory,
+builds the unsigned Release `IdleScreenApp` (`CODE_SIGNING_ALLOWED=NO`), moves
+`IdleScreen.app` aside, repeats with a fresh export at the same absolute path,
+and compares the SHA-256 of every file and symlink target in the two bundles,
+including the nested screen saver, the camera agent, `idlescreenctl` and the
+renderer framework. It prints one row per file and exits non-zero on any
+difference. Set `IDLESCREEN_REPEATABLE_KEEP=1` to keep the two bundles for
+diffing.
+
+The builds must run at the same path. The linker records the absolute path of
+every object file in each Mach-O debug map, so two different build directories
+change five binaries (`IdleScreen`, the screen saver, the camera agent,
+`idlescreenctl` and `IdleScreenRenderer`) for a reason unrelated to the source. Same-path builds need no extra build settings
+and `project.yml` is untouched. Ad-hoc linker signatures match, so nothing is
+stripped.
+
+One file never matches: `Contents/Resources/Assets.car`. Apple's actool writes
+the wall-clock build time into it and gives the AppIcon system-appearance
+renditions (from `design/icon/AppIcon.icon`) random UUID and pid names, which
+changes the bytes and the digests of those renditions. `SOURCE_DATE_EPOCH`
+doesn't affect it. The script compares an `assetutil --info` dump with only
+those timestamp, name and digest fields removed, reports the file as
+`ACTOOL-ONLY`, and fails unless `IDLESCREEN_ALLOW_ACTOOL_NONDETERMINISM=1` is
+set. Every other field in the catalog matches.
+
+Result on `02f29ad42d133cdf69da1d7278d9aa7bf8514f56`: 93 files compared, 92
+byte-identical, 1 `ACTOOL-ONLY` (`Assets.car`), 0 different, 0 missing. The run
+takes about 70 seconds.
+
 ### Notarization credentials
 
 When all three of these variables are set, the builder notarizes with the App
