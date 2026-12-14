@@ -11,6 +11,10 @@ All notable changes to idlescreen are documented here. The project follows
   model, how decisions, review and releases work, and the project's roles, and
   a [security assurance case](docs/SECURITY_ASSURANCE.md) covering the threat
   model, trust boundaries, design principles and known residual risks.
+- Add mutation testing for `IdleScreenCore` with Muter 17. `muter.conf.yml` runs
+  the `IdleScreenCore` scheme per mutant, and a weekly `Mutation Testing`
+  workflow mutates all of Core in eight shards, then posts the combined score and
+  the surviving mutants per file to the run summary. The score is advisory.
 
 ### Changed
 
