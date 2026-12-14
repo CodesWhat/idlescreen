@@ -191,7 +191,6 @@ schemes:
   IdleScreenAppUITests:
     build:
       targets:
-        IdleScreenApp: all
         IdleScreenAppUITests: [test]
     test:
       targets:
