@@ -171,12 +171,13 @@ jobs:
         with:
           pattern: muter-report-*
           path: ${{ runner.temp }}/muter-reports
+          merge-multiple: true
 
       - name: Combine shard scores
         env:
           NEEDS_RESULT: ${{ needs.mutate.result }}
         run: |
-          reports=("$RUNNER_TEMP"/muter-reports/*/shard-*.json)
+          reports=("$RUNNER_TEMP"/muter-reports/shard-*.json)
           [[ -e "${reports[0]}" ]] || { echo "::error::no shard reports were downloaded"; exit 1; }
           mkdir -p "$RUNNER_TEMP/muter-combined"
           python3 -I ./scripts/muter_shards.py summary "${reports[@]}" >"$RUNNER_TEMP/muter-combined/summary.md"
