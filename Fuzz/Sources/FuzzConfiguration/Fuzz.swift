@@ -19,12 +19,6 @@ public func fuzzOneInput(_ bytes: UnsafePointer<UInt8>?, _ count: Int) -> CInt {
     return 0
   }
 
-  // Known Core bug, reproducer in Fuzz/Crashes/SavedLook-name-trailing-space.json:
-  // a saved look name cut at 64 characters can end in a space, which the next
-  // decode trims. Skip only that shape so the target keeps finding other bugs.
-  // Delete this guard when IdleScreenSavedLook.validatedName is fixed.
-  if configuration.savedLooks.contains(where: { $0.name.hasSuffix(" ") }) { return 0 }
-
   require(
     configuration.schemaVersion <= IdleScreenConfiguration.currentSchemaVersion,
     "read() returned a schema newer than the app supports"

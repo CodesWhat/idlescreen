@@ -231,13 +231,6 @@ stay in the ignored `Fuzz/.build/corpus`. The `Fuzz` workflow runs every target
 nightly, on demand and on pull requests that touch `Fuzz/`, and uploads the
 findings of a failed run. It is separate from the required checks.
 
-One target is parked. `SavedLook` fails on a real Core bug: a saved look name
-cut at 64 characters can end in a space, which the next decode trims, so the
-name is not stable across load and save. The reproducer is
-`Fuzz/Crashes/SavedLook-name-trailing-space.json`. `run-fuzz.sh all` skips the
-target (`known_broken` in the script) and the `Configuration` harness skips
-inputs of that shape until `IdleScreenSavedLook.validatedName` is fixed.
-
 ## Physical checks
 
 Scripts that install products, register services, open a camera, start the

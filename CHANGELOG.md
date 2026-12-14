@@ -29,6 +29,12 @@ All notable changes to idlescreen are documented here. The project follows
   check that valid checkpoints round-trip unchanged and that malformed input is
   rejected with the codec's own errors. They run with the website unit tests.
 
+### Fixed
+
+- A Saved Look name cut at the 64-character cap could end in a space, which the
+  next load trimmed, so the stored name changed. The name is now trimmed after
+  the cut as well as before it.
+
 ## [0.6.1] - 2026-12-06
 
 ### Added

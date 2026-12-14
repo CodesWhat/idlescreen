@@ -26,11 +26,6 @@ targets=(
   Health
 )
 
-# Targets that currently fail on a reproducer under Fuzz/Crashes. `all` skips
-# them so the run stays green; naming one explicitly still runs it. Remove a
-# target here once its Core fix lands.
-known_broken=(SavedLook)
-
 project_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_root"
 # shellcheck source=../Fuzz/toolchain.pin
@@ -45,17 +40,7 @@ seconds="${2:-60}"
 
 selected=()
 if [[ "$selection" == all ]]; then
-  for target in "${targets[@]}"; do
-    skip=0
-    for broken in "${known_broken[@]}"; do
-      [[ "$target" == "$broken" ]] && skip=1
-    done
-    if [[ "$skip" -eq 1 ]]; then
-      echo "Skipping $target: known failure, see Fuzz/Crashes"
-    else
-      selected+=("$target")
-    fi
-  done
+  selected=("${targets[@]}")
 else
   name="${selection#Fuzz}"
   for target in "${targets[@]}"; do
