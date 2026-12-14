@@ -154,6 +154,27 @@ struct SavedLookTests {
     #expect(bounded?.count == 64)
   }
 
+  @Test("a name cut at the length cap keeps no trailing space and round-trips")
+  func truncatedNameHasNoTrailingSpace() throws {
+    let name = String(repeating: "a", count: 63) + " b"
+    let validated = try #require(IdleScreenSavedLook.validatedName(name))
+    #expect(validated == String(repeating: "a", count: 63))
+    #expect(IdleScreenSavedLook.validatedName(validated) == validated)
+
+    let snapshot = IdleScreenLookSnapshot(
+      source: .generative,
+      appearance: .init(glyphScale: 0.4, contrast: 0.6, palette: "Ember"),
+      creative: IdleScreenCreativeConfiguration()
+    )
+    let look = IdleScreenSavedLook(id: UUID(), name: name, snapshot: snapshot)
+    #expect(!look.name.hasSuffix(" "))
+    let decoded = try JSONDecoder().decode(
+      IdleScreenSavedLook.self,
+      from: JSONEncoder().encode(look)
+    )
+    #expect(decoded == look)
+  }
+
   @Test("an unnamed look falls back to the default name")
   func defaultName() {
     let snapshot = IdleScreenLookSnapshot(

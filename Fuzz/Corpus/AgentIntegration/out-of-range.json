@@ -1,0 +1,1 @@
+{"codexEnabled":true,"claudeEnabled":false,"messageTimeout":1e9,"quietHours":{"startMinute":-5,"endMinute":99999},"displayDestination":"primary","overlayPosition":"topTrailing","showsProviderLabel":true,"showsMessage":false,"stateVisuals":{"working":"active","needsAttention":"attention","done":"success","error":"failure"}}

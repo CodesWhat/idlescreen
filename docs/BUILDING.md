@@ -200,6 +200,37 @@ run summary, and uploads each shard's JSON report. A pull request that changes t
 Muter setup runs three small files instead. The score is advisory and gates
 nothing.
 
+### Fuzzing the Core decoders
+
+`Fuzz/` is a standalone SwiftPM package of libFuzzer harnesses over the
+`IdleScreenCore` decoders: the shared configuration and its legacy import, the
+agent signal inbox and single signals, agent integration settings, camera
+selection, creative settings, Saved Looks, Pixel Materials, display topology
+and health reports. `Fuzz/Sources/IdleScreenCore` is a symlink to the app's
+real sources, so the harnesses compile exactly the files that ship. Each one
+calls the decoder the app calls, then checks the invariants Core promises:
+values clamp into range, and a decoded value encodes and decodes to an equal
+value. Bad input must never trap.
+
+Xcode's Swift cannot link `-sanitize=fuzzer` on macOS, so the harnesses build
+with the swift.org toolchain pinned in `Fuzz/toolchain.pin`. Install it once
+into `~/Library/Developer/Toolchains` (no sudo; it checks the pinned sha256),
+then run a target or all of them for a bounded time:
+
+```sh
+./scripts/install-swift-toolchain.sh
+./scripts/run-fuzz.sh Configuration 60
+./scripts/run-fuzz.sh all 120
+```
+
+The script prints executions per second and the final coverage line for each
+target. Crash, leak and timeout inputs land in `Fuzz/.build/artifacts`; copy a
+real reproducer to `Fuzz/Crashes/` and run `Fuzz/.build/release/Fuzz<Target>
+<file>` to replay it. Seed inputs live in `Fuzz/Corpus/<Target>/`; grown corpora
+stay in the ignored `Fuzz/.build/corpus`. The `Fuzz` workflow runs every target
+nightly, on demand and on pull requests that touch `Fuzz/` or the Core
+sources, and uploads the findings of a failed run. It is separate from the required checks.
+
 ## Physical checks
 
 Scripts that install products, register services, open a camera, start the
