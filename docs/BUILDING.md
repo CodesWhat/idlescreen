@@ -247,7 +247,9 @@ real reproducer to `Fuzz/Crashes/` and run `Fuzz/.build/release/Fuzz<Target>
 <file>` to replay it. Seed inputs live in `Fuzz/Corpus/<Target>/`; grown corpora
 stay in the ignored `Fuzz/.build/corpus`. The `Fuzz` workflow runs every target
 nightly, on demand and on pull requests that touch `Fuzz/` or the Core
-sources, and uploads the findings of a failed run. It is separate from the required checks.
+sources, and uploads the findings of a failed run. A manual run takes a
+seconds-per-target input from 1 to 240, so the 11 targets fit the 60 minute
+job timeout; the workflow rejects anything else. It is separate from the required checks.
 
 ## UI smoke tests
 

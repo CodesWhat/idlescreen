@@ -48,6 +48,9 @@ All notable changes to idlescreen are documented here. The project follows
 - A Saved Look name cut at the 64-character cap could end in a space, which the
   next load trimmed, so the stored name changed. The name is now trimmed after
   the cut as well as before it.
+- A manual `Fuzz` run with a large `seconds` input could overrun the 60 minute
+  job timeout and be killed with no output. The workflow now rejects anything
+  that is not an integer from 1 to 240 before it builds.
 
 ## [0.6.1] - 2026-12-06
 

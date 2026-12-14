@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       seconds:
-        description: Seconds to fuzz each target
+        description: Seconds to fuzz each target (1 to 240)
         required: false
         default: "120"
         type: string
@@ -60,6 +60,18 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      # 11 targets at 240 s is 44 min of fuzzing. With about 10 min for the
+      # toolchain install and the release build, that stays under the 60 min
+      # job timeout. A larger value would be killed with no useful output.
+      - name: Validate the fuzz duration
+        env:
+          FUZZ_SECONDS: ${{ inputs.seconds || '120' }}
+        run: |
+          if [[ ! "$FUZZ_SECONDS" =~ ^[0-9]+$ ]] || (( 10#$FUZZ_SECONDS < 1 || 10#$FUZZ_SECONDS > 240 )); then
+            echo "::error::seconds must be an integer from 1 to 240 (got '$FUZZ_SECONDS'): 11 targets at more than 240 s overrun the 60 minute job timeout"
+            exit 1
+          fi
 
       - name: Install the pinned swift.org toolchain
         run: ./scripts/install-swift-toolchain.sh
