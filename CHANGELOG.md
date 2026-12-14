@@ -5,6 +5,8 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-14
+
 ### Added
 
 - Add [GOVERNANCE.md](GOVERNANCE.md), which describes the lead-maintainer
@@ -397,7 +399,8 @@ Initial public release.
 - Private planning, raw evidence, design exports, and legacy recovery material
   are no longer part of the public source tree.
 
-[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/CodesWhat/idlescreen/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/CodesWhat/idlescreen/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/CodesWhat/idlescreen/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/CodesWhat/idlescreen/compare/v0.4.0...v0.5.0
