@@ -29,13 +29,15 @@ staged="$(mktemp "$dest/.swiftlint.XXXXXX")"
 trap 'rm -rf "$work" "$staged"' EXIT
 cp "$work/unpacked/swiftlint" "$staged"
 chmod 755 "$staged"
-mv -f "$staged" "$dest/swiftlint"
 
-observed="$("$dest/swiftlint" --version)"
+# Check the staged binary before it replaces anything, so a bad download never
+# displaces a working install.
+observed="$("$staged" --version)" || observed="(failed to run)"
 [[ "$observed" == "$version" ]] || {
-  echo "::error::installed SwiftLint reports '$observed', expected '$version'" >&2
+  echo "::error::downloaded SwiftLint reports '$observed', expected '$version'; leaving $dest/swiftlint untouched" >&2
   exit 1
 }
+mv -f "$staged" "$dest/swiftlint"
 
 if [[ -n "${GITHUB_PATH:-}" ]]; then
   echo "$dest" >>"$GITHUB_PATH"

@@ -48,8 +48,18 @@ if [[ "$mode" == all ]]; then
   exit 0
 elif [[ "$mode" == files ]]; then
   shift
+  # lefthook skips the command when no staged file matches *.swift, so an empty
+  # list here is a caller bug, not a clean run.
+  if [[ $# -eq 0 ]]; then
+    echo "FAIL: files mode needs at least one path." >&2
+    exit 64
+  fi
   for file in "$@"; do
-    [[ -f "$file" ]] && files+=("$file")
+    if [[ ! -f "$file" ]]; then
+      echo "FAIL: $file does not exist." >&2
+      exit 1
+    fi
+    files+=("$file")
   done
 else
   base_ref="origin/main"
@@ -60,10 +70,21 @@ else
   if ! git rev-parse --verify --quiet "$base_ref" >/dev/null; then
     base_ref="HEAD^"
   fi
-  merge_base="$(git merge-base "$base_ref" HEAD)"
+  if ! merge_base="$(git merge-base "$base_ref" HEAD)"; then
+    echo "FAIL: could not find a merge base between $base_ref and HEAD." >&2
+    exit 1
+  fi
+  # Capture git's output first: a process substitution would hide its exit status
+  # and an empty list would read as a clean run.
+  diff_list="$(mktemp "${TMPDIR:-/tmp}/swiftlint-changed.XXXXXX")"
+  trap '/bin/rm -f "$diff_list"' EXIT
+  if ! git diff --name-only --diff-filter=ACMR -z "$merge_base...HEAD" -- '*.swift' >"$diff_list"; then
+    echo "FAIL: git diff could not list changed Swift files." >&2
+    exit 1
+  fi
   while IFS= read -r -d '' file; do
     [[ -f "$file" ]] && files+=("$file")
-  done < <(git diff --name-only --diff-filter=ACMR -z "$merge_base...HEAD" -- '*.swift')
+  done <"$diff_list"
 fi
 
 if [[ ${#files[@]} -eq 0 ]]; then

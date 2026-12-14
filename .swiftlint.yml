@@ -10,6 +10,7 @@ included:
   - UITests
   - Support
   - Fuzz/Sources
+  - Fuzz/Package.swift
   - scripts
 
 excluded:
