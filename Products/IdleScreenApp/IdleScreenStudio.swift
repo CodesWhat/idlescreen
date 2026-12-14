@@ -134,6 +134,8 @@ struct ContentView: View {
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("destination-root-\(navigation.destination.id)")
       Divider()
       HStack {
         Image(systemName: statusSummary.pillKind.symbol)
@@ -820,6 +822,7 @@ struct StudioView: View {
       .pickerStyle(.segmented)
       .labelsHidden()
       .accessibilityLabel("Scene library")
+      .accessibilityIdentifier("scene-library-picker")
       .controlSize(.small)
       .padding(12)
       DesignHairline()

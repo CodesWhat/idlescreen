@@ -518,6 +518,7 @@
 		E1311BA810BDF8BE78EDBCB7 /* CameraProcessLeaseCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 362CC899EBA213F2C9C96B3F /* CameraProcessLeaseCoordinator.swift */; };
 		E131BA4A07605636F14CF031 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 229F7EDF5A9548AF91DD4D9D /* QuartzCore.framework */; };
 		E1D4F1B485A1EC0E08C58985 /* IdleScreenDisplay.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9521BB58A24E9BEF82B1692A /* IdleScreenDisplay.framework */; };
+		E267110002C14F5BD5E782B2 /* IdleScreenAppSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 676C42F772B6D73D51C1AC90 /* IdleScreenAppSmokeTests.swift */; };
 		E307FC819628E031FCC79E9E /* Lifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE3B6DB43E29B496045BA495 /* Lifecycle.swift */; };
 		E35E3CC2840470BD9B671844 /* CameraLeaseControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B519BCA851EEBFA613656685 /* CameraLeaseControllerTests.swift */; };
 		E39017886CA1DFCD86A897B9 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 766E5AFDD0799BD8DDC251E9 /* Assets.xcassets */; };
@@ -981,6 +982,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 98E86BC87519E31323353346;
 			remoteInfo = IdleScreenCamera;
+		};
+		AB8B6D7C8B255221B4EBD57B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = C629E6B6C27B22E2C062045E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 19179552C590E57C1DFC2C93;
+			remoteInfo = IdleScreenApp;
 		};
 		AF2E26764A816B7898B815F0 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -1606,6 +1614,7 @@
 		66AE902FC6507D6365AA007A /* CameraDeviceInventoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraDeviceInventoryTests.swift; sourceTree = "<group>"; };
 		66B3D985472341788EB3F7EF /* ScreenSaverHostRefreshTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenSaverHostRefreshTests.swift; sourceTree = "<group>"; };
 		6705B10690646A362CB36419 /* PlantedTankView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlantedTankView.swift; sourceTree = "<group>"; };
+		676C42F772B6D73D51C1AC90 /* IdleScreenAppSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenAppSmokeTests.swift; sourceTree = "<group>"; };
 		68A3E1ECC43627A3CF167584 /* IdleScreenPerformanceTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IdleScreenPerformanceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		68CFFA92DF6715D0C5248BF9 /* CameraAgentProcessRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraAgentProcessRuntime.swift; sourceTree = "<group>"; };
 		698CE37E59E4508C27D18986 /* SyntheticCameraCompositionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyntheticCameraCompositionTests.swift; sourceTree = "<group>"; };
@@ -1738,6 +1747,7 @@
 		D7E828AD142BA58A34D1A54C /* IdleScreenRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenRenderer.swift; sourceTree = "<group>"; };
 		D8B978002C3B261C0D4AAC3B /* AquariumWebSurfaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AquariumWebSurfaceTests.swift; sourceTree = "<group>"; };
 		D9B4912DD2A54657439C579B /* IdleScreenCompanionCameraClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenCompanionCameraClient.swift; sourceTree = "<group>"; };
+		DA6DA3B916DEFD69FDBC5403 /* IdleScreenAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IdleScreenAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DA6E95F7BFAC7CF5A27F7286 /* IdleScreenDisplay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenDisplay.swift; sourceTree = "<group>"; };
 		DC1418A86E1F8B7C5B8830FF /* IdleScreenAppCompileGateSmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenAppCompileGateSmokeTests.swift; sourceTree = "<group>"; };
 		DC9AEB64E61C99DCDD266C61 /* IdleScreenMenuBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenMenuBar.swift; sourceTree = "<group>"; };
@@ -2210,6 +2220,7 @@
 				D600B68539E3CD94ADE33BC3 /* IdleScreenApp */,
 				32A9584CBBA98F7D2917A47D /* IdleScreenAppCameraTests */,
 				442111C7FADD8A9B39FCE652 /* IdleScreenAppCompileGateTests */,
+				A9E2904A84B59585A1C8D57D /* IdleScreenAppUITests */,
 				4D8C8C4FE0EB587A719F52A8 /* IdleScreenCamera */,
 				573DC3A81CB2DD91EE3C0E9D /* IdleScreenCameraAgent */,
 				FD6E14B9BD3DC77C35DD46C1 /* IdleScreenCameraAgentExecutable */,
@@ -2572,6 +2583,7 @@
 				BC6A42CD98DDE3D80C8FB953 /* IdleScreenApp.app */,
 				E7C4F4D98C9238A5A50F041A /* IdleScreenAppCameraTests.xctest */,
 				F5B5AED3CC4CA549DFD786A9 /* IdleScreenAppCompileGateTests.xctest */,
+				DA6DA3B916DEFD69FDBC5403 /* IdleScreenAppUITests.xctest */,
 				33E1CE5764E275EE7D91469E /* IdleScreenC3ArchiveBundle.bundle */,
 				49513F6F72B66CEC5743AFEC /* IdleScreenC3CameraAgentArchiveBundle.bundle */,
 				61BBE280BDE43B09030AE565 /* IdleScreenC4SyntheticHelperArchiveBundle.bundle */,
@@ -2603,6 +2615,15 @@
 				8FEDFDA487E9005EDBD08576 /* IdleScreenSystemTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		A9E2904A84B59585A1C8D57D /* IdleScreenAppUITests */ = {
+			isa = PBXGroup;
+			children = (
+				676C42F772B6D73D51C1AC90 /* IdleScreenAppSmokeTests.swift */,
+			);
+			name = IdleScreenAppUITests;
+			path = UITests/IdleScreenAppUITests;
 			sourceTree = "<group>";
 		};
 		AF83CC36F5F0A6CC5A5CF594 /* IdleScreenRendererTests */ = {
@@ -2938,6 +2959,24 @@
 			productName = IdleScreenSystemTests;
 			productReference = 8FEDFDA487E9005EDBD08576 /* IdleScreenSystemTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		34B7EE00A357D607944D2F91 /* IdleScreenAppUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9CB46FD5C5A7365F5216CAF7 /* Build configuration list for PBXNativeTarget "IdleScreenAppUITests" */;
+			buildPhases = (
+				2D206E9E7F4DD38E14CD4337 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4BCC66A9A75DBBC3A3309F76 /* PBXTargetDependency */,
+			);
+			name = IdleScreenAppUITests;
+			packageProductDependencies = (
+			);
+			productName = IdleScreenAppUITests;
+			productReference = DA6DA3B916DEFD69FDBC5403 /* IdleScreenAppUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
 		};
 		46FD8EE10D1A0D1B30B703A1 /* IdleScreenPerformanceRunner */ = {
 			isa = PBXNativeTarget;
@@ -3572,6 +3611,9 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					34B7EE00A357D607944D2F91 = {
+						TestTargetID = 19179552C590E57C1DFC2C93;
+					};
 					579EBF0F1D3E0AA77740FB53 = {
 						DevelopmentTeam = 3524374A2S;
 						ProvisioningStyle = Automatic;
@@ -3636,6 +3678,7 @@
 				579EBF0F1D3E0AA77740FB53 /* IdleScreenC4SyntheticHostedExtensionArchiveBundle */,
 				64E37A0DC4D8256853F8603E /* IdleScreenAppCameraTests */,
 				C6E5FA4003504481E7624BF5 /* IdleScreenAppCompileGateTests */,
+				34B7EE00A357D607944D2F91 /* IdleScreenAppUITests */,
 				19179552C590E57C1DFC2C93 /* IdleScreenApp */,
 				C1B408B6223FD8DADE0C8604 /* IdleScreenC3ArchiveBundle */,
 				821193516F295FBDD57AC5DD /* IdleScreenCameraSyntheticAgentArchiveProduct */,
@@ -3848,6 +3891,14 @@
 				0E1DC7CE4530780F5FD0980B /* SavedLookTests.swift in Sources */,
 				2261336BFBCF6495326EC347 /* SaverActivationPolicyTests.swift in Sources */,
 				CB9476EC07A82419CF608D29 /* SharedContainerAgentPathsTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2D206E9E7F4DD38E14CD4337 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E267110002C14F5BD5E782B2 /* IdleScreenAppSmokeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4560,6 +4611,11 @@
 			target = D35071DAB7C13A185E7B5DAF /* IdleScreenCameraSyntheticAgentCore */;
 			targetProxy = B671BF02739FCC4C85B56BC3 /* PBXContainerItemProxy */;
 		};
+		4BCC66A9A75DBBC3A3309F76 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 19179552C590E57C1DFC2C93 /* IdleScreenApp */;
+			targetProxy = AB8B6D7C8B255221B4EBD57B /* PBXContainerItemProxy */;
+		};
 		4BEB1BFA684E956CB05DCEE8 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 5760140D05F757AD38F0F6F2 /* IdleScreenCore */;
@@ -5242,6 +5298,25 @@
 			};
 			name = Debug;
 		};
+		45B24805B018304AAB368680 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.app-ui-tests";
+				PRODUCT_NAME = IdleScreenAppUITests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = IdleScreenApp;
+			};
+			name = Debug;
+		};
 		45D3E38899CEEAABBACCA194 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -5775,6 +5850,25 @@
 				SDKROOT = macosx;
 				SKIP_INSTALL = NO;
 				WRAPPER_EXTENSION = app;
+			};
+			name = Release;
+		};
+		8055D5CF991DC08F2CFAE6F2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.idlescreen.app-ui-tests";
+				PRODUCT_NAME = IdleScreenAppUITests;
+				SDKROOT = macosx;
+				TEST_TARGET_NAME = IdleScreenApp;
 			};
 			name = Release;
 		};
@@ -6902,6 +6996,15 @@
 			buildConfigurations = (
 				3B6980DDA10C2D111E6E74CA /* Debug */,
 				23DAF2AAFF578BFDDD644FA7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9CB46FD5C5A7365F5216CAF7 /* Build configuration list for PBXNativeTarget "IdleScreenAppUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				45B24805B018304AAB368680 /* Debug */,
+				8055D5CF991DC08F2CFAE6F2 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
