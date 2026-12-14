@@ -40,3 +40,6 @@ xcuserdata/
 /muter_derived/
 /muter-mappings.json
 /.muter/
+
+# libFuzzer build output, work corpora and scratch
+/Fuzz/.build/

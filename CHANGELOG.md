@@ -16,6 +16,13 @@ All notable changes to idlescreen are documented here. The project follows
   workflow mutates all of Core in eight shards, then posts the combined score and
   the surviving mutants per file to the run summary. The score is advisory.
 
+- Fuzz the `IdleScreenCore` decoders with libFuzzer. A new `Fuzz/` package builds
+  one harness per decoder (shared configuration and its legacy import, agent
+  signals and inbox, agent integration, camera, creative settings, Saved Looks,
+  Pixel Materials, display topology and health reports) against the real Core
+  sources. `scripts/run-fuzz.sh` runs them, and a nightly `Fuzz` workflow does
+  the same with a pinned swift.org toolchain.
+
 ### Changed
 
 - Add property-based tests (fast-check) for the aquarium tank checkpoint codec. They
