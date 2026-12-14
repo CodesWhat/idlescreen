@@ -45,3 +45,7 @@ Allowed types are `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`,
 - Never weaken branch or tag protection to merge or release.
 
 Report security vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
+How decisions and releases work is in [GOVERNANCE.md](GOVERNANCE.md). The
+threat model and trust boundaries are in
+[docs/SECURITY_ASSURANCE.md](docs/SECURITY_ASSURANCE.md).
