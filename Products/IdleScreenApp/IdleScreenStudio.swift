@@ -134,6 +134,8 @@ struct ContentView: View {
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("destination-root-\(navigation.destination.id)")
       Divider()
       HStack {
         Image(systemName: statusSummary.pillKind.symbol)

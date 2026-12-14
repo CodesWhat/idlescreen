@@ -231,6 +231,25 @@ stay in the ignored `Fuzz/.build/corpus`. The `Fuzz` workflow runs every target
 nightly, on demand and on pull requests that touch `Fuzz/` or the Core
 sources, and uploads the findings of a failed run. It is separate from the required checks.
 
+## UI smoke tests
+
+The `IdleScreenAppUITests` scheme launches the companion app with XCUITest and
+checks that the main window appears and that each top-level section (Scene,
+Aquarium, Displays, Agents, Settings) can be selected. The `UI Smoke` workflow
+runs it on `macos-26` for pull requests and pushes that touch Swift or project
+files. The app is launched with `-IdleScreenUITesting YES`, which points window
+preferences at a throwaway defaults suite, and setup is marked complete so the
+tests never reach the install, camera or screen-recording prompts.
+
+The tests drive the real UI and take over the screen, so they are not part of
+the local checks. To run them by hand on a machine you are not using:
+
+```sh
+xcodebuild test -project IdleScreen.xcodeproj -scheme IdleScreenAppUITests \
+  -destination 'platform=macOS' -derivedDataPath /tmp/idlescreen-ui-smoke \
+  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+```
+
 ## Physical checks
 
 Scripts that install products, register services, open a camera, start the

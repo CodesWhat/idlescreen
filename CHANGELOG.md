@@ -27,6 +27,9 @@ All notable changes to idlescreen are documented here. The project follows
   and needs no signing credentials. Every file matches except `Assets.car`,
   where actool embeds a timestamp and random AppIcon rendition names; the
   script reports that as `ACTOOL-ONLY`. See `docs/BUILDING.md`.
+- Add a UI smoke test suite for the companion app. It launches the app under
+  XCUITest with isolated preferences, then checks the main window and each
+  top-level section. It runs in CI only, in the new UI Smoke workflow.
 
 ### Changed
 

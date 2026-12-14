@@ -188,6 +188,15 @@ schemes:
       targets:
         - IdleScreenAppCompileGateTests
 
+  IdleScreenAppUITests:
+    build:
+      targets:
+        IdleScreenApp: all
+        IdleScreenAppUITests: [test]
+    test:
+      targets:
+        - IdleScreenAppUITests
+
   # Deliberate C3 entry point. The outer app and nested helper use application-
   # shaped bundle targets (`.app` + `mh_execute`) because Xcode 26 registers
   # every `type: application` product unconditionally, including Archive-only
@@ -1228,6 +1237,20 @@ targets:
       - target: IdleScreenCamera
       - target: IdleScreenSystem
       - target: IdleScreenRenderer
+
+  IdleScreenAppUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: UITests/IdleScreenAppUITests
+    settings:
+      base:
+        PRODUCT_NAME: IdleScreenAppUITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.idlescreen.app-ui-tests
+        MACOSX_DEPLOYMENT_TARGET: "26.0"
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: IdleScreenApp
 
   IdleScreenApp:
     type: application
