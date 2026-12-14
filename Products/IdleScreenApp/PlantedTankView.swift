@@ -20,6 +20,7 @@ struct IdleScreenAquariumWorkspaceView: View {
       HStack {
         VStack(alignment: .leading) {
           Text("Aquarium").font(.title2.bold())
+            .accessibilityIdentifier("aquarium-title")
           Text("60 × 36 × 36 cm · Changes save automatically and show in the screen saver")
             .font(.caption).foregroundStyle(.secondary)
         }

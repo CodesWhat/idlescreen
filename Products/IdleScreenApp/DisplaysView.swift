@@ -26,6 +26,7 @@ struct DisplaysView: View {
           }
           .buttonStyle(.designSecondary)
           .accessibilityHint("Reads the display layout again")
+          .accessibilityIdentifier("displays-refresh")
         }
         arrangement
           .frame(maxWidth: .infinity, maxHeight: .infinity)

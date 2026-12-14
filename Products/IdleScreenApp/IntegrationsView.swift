@@ -32,6 +32,7 @@ struct IntegrationsView: View {
               "Prompt, transcript, tool, command, assistant, credential, and error content is never imported."
             )
             .font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
+            .accessibilityIdentifier("agents-privacy-note")
             details
           }
           .padding(24)

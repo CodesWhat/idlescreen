@@ -7,6 +7,16 @@ import XCTest
 final class IdleScreenAppSmokeTests: XCTestCase {
   private static let sections = ["Scene", "Aquarium", "Displays", "Agents", "Settings"]
 
+  /// An element that only exists inside each section's own root view, so a wrong
+  /// child behind the right wrapper identifier fails.
+  private static let contentIdentifiers = [
+    "Scene": "scene-library-picker",
+    "Aquarium": "aquarium-title",
+    "Displays": "displays-refresh",
+    "Agents": "agents-privacy-note",
+    "Settings": "settings-refresh",
+  ]
+
   private var app: XCUIApplication!
   private var storeDirectory: URL!
 
@@ -25,8 +35,10 @@ final class IdleScreenAppSmokeTests: XCTestCase {
   }
 
   override func tearDown() async throws {
-    app.terminate()
-    try? FileManager.default.removeItem(at: storeDirectory)
+    app?.terminate()
+    if let storeDirectory {
+      try? FileManager.default.removeItem(at: storeDirectory)
+    }
   }
 
   private func root(_ section: String) -> XCUIElement {
@@ -42,7 +54,15 @@ final class IdleScreenAppSmokeTests: XCTestCase {
     let control = sectionControl(section)
     XCTAssertTrue(control.waitForExistence(timeout: 10), "\(section) control is missing")
     control.click()
+    assertContent(of: section)
+  }
+
+  private func assertContent(of section: String) {
     XCTAssertTrue(root(section).waitForExistence(timeout: 10), "\(section) root never appeared")
+    let identifier = Self.contentIdentifiers[section] ?? ""
+    XCTAssertTrue(
+      app.descendants(matching: .any)[identifier].waitForExistence(timeout: 10),
+      "\(section) content (\(identifier)) never appeared")
   }
 
   func testMainWindowAppears() {
@@ -52,6 +72,7 @@ final class IdleScreenAppSmokeTests: XCTestCase {
 
   func testSceneIsTheInitialSection() {
     XCTAssertTrue(root("Scene").waitForExistence(timeout: 30))
+    assertContent(of: "Scene")
   }
 
   func testEverySectionControlExists() {

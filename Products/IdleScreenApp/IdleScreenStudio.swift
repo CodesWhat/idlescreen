@@ -822,6 +822,7 @@ struct StudioView: View {
       .pickerStyle(.segmented)
       .labelsHidden()
       .accessibilityLabel("Scene library")
+      .accessibilityIdentifier("scene-library-picker")
       .controlSize(.small)
       .padding(12)
       DesignHairline()
