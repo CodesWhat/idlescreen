@@ -9,6 +9,9 @@ pre-commit:
       glob: "*.swift"
       run: xcrun swift-format format --in-place {staged_files}
       stage_fixed: true
+    - name: swiftlint
+      glob: "*.swift"
+      run: ./scripts/check-swiftlint.sh files {staged_files}
 
 # pre-push is the fast gate. The rest of the former list (Qlty, contracts, Xcode
 # tests, release fixtures, Release build) lives in scripts/verify.sh, and CI
@@ -20,6 +23,8 @@ pre-push:
       run: test -z "$(git status --porcelain)"
     - name: swift-format
       run: ./scripts/check-swift-format.sh changed
+    - name: swiftlint
+      run: ./scripts/check-swiftlint.sh changed
     - name: workflow-lint
       glob: ".github/workflows/*.{yml,yaml}"
       run: ./scripts/verify-workflows.sh
