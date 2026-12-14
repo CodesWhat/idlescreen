@@ -7,6 +7,7 @@ included:
   - Sources
   - Products
   - Tests
+  - UITests
   - Support
   - Fuzz/Sources
   - scripts
