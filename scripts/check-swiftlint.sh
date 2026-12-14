@@ -4,9 +4,10 @@
 # in strict mode, so warnings fail. Findings recorded in .swiftlint-baseline.json
 # are ignored; anything new fails. Rules live in .swiftlint.yml.
 #
-# Usage: check-swiftlint.sh [all|changed]
+# Usage: check-swiftlint.sh [all|changed]   (changed lints all when it has no base)
 #        check-swiftlint.sh files <path>...   (used by the pre-commit hook)
-# To refresh the baseline after fixing findings:
+# To refresh the baseline after fixing findings (run `all --strict` first and fix
+# new findings, since --write-baseline records them too):
 #   swiftlint lint --write-baseline .swiftlint-baseline.json
 
 set -euo pipefail
@@ -67,12 +68,17 @@ else
      git rev-parse --verify --quiet "origin/$GITHUB_BASE_REF" >/dev/null; then
     base_ref="origin/$GITHUB_BASE_REF"
   fi
-  if ! git rev-parse --verify --quiet "$base_ref" >/dev/null; then
-    base_ref="HEAD^"
+  # Without a reliable base, a partial diff could miss earlier Swift commits, so
+  # lint everything instead.
+  merge_base=""
+  if git rev-parse --verify --quiet "$base_ref" >/dev/null; then
+    merge_base="$(git merge-base "$base_ref" HEAD 2>/dev/null)" || merge_base=""
   fi
-  if ! merge_base="$(git merge-base "$base_ref" HEAD)"; then
-    echo "FAIL: could not find a merge base between $base_ref and HEAD." >&2
-    exit 1
+  if [[ -z "$merge_base" ]]; then
+    echo "NOTE: no reliable base ($base_ref) for changed mode; linting all Swift files." >&2
+    swiftlint "${args[@]}"
+    echo "PASS: swiftlint found no new violations."
+    exit 0
   fi
   # Capture git's output first: a process substitution would hide its exit status
   # and an empty list would read as a clean run.

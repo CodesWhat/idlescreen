@@ -65,11 +65,17 @@ respective local commands and fail when unavailable.
 SwiftLint 0.65.1 runs as a strict lint gate next to swift-format. Install the
 pinned release with
 `./scripts/install-swiftlint.sh 0.65.1 c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0 ~/.local/bin`
-(or any version-matched binary on `PATH`), then run
-`./scripts/check-swiftlint.sh changed` or `all`. Rules live in `.swiftlint.yml`.
+(or any version-matched binary on `PATH`). The installer puts the binary in
+`~/.local/bin`, so that directory must be on `PATH`: add
+`export PATH="$HOME/.local/bin:$PATH"` to your shell profile. Then run
+`./scripts/check-swiftlint.sh changed` or `all`. When `changed` can't find a
+reliable base it lints everything. Rules live in `.swiftlint.yml`.
 Findings that predate the gate are recorded in `.swiftlint-baseline.json`, so
 only new violations fail. Fix a baselined finding and refresh the file with
-`swiftlint lint --write-baseline .swiftlint-baseline.json`. The pre-commit hook
+`swiftlint lint --write-baseline .swiftlint-baseline.json`. That command records
+new violations too, so run `./scripts/check-swiftlint.sh all --strict` and fix
+anything new first. The baseline diff in review should only remove entries,
+except for deliberate, explained additions. The pre-commit hook
 lints staged files and CI lints everything.
 
 ## Safe deterministic checks

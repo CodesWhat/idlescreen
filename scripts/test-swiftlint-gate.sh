@@ -104,6 +104,7 @@ git -C "$changed" -c user.name=gate -c user.email=gate@example.invalid commit --
 printf 'let two = 2\n' >"$changed/Sources/Two.swift"
 git -C "$changed" add Sources/Two.swift
 git -C "$changed" -c user.name=gate -c user.email=gate@example.invalid commit --quiet -m two
+git -C "$changed" update-ref refs/remotes/origin/main HEAD^
 
 real_git="$(command -v git)"
 cat >"$scratch/stubs/git" <<EOF
@@ -135,3 +136,17 @@ if [[ "$output" != *"git diff could not list changed Swift files"* ]]; then
   exit 1
 fi
 echo "PASS: git diff failure fails in changed mode."
+
+# changed mode with no reliable base must lint everything, not diff against HEAD^.
+git -C "$changed" update-ref -d refs/remotes/origin/main
+printf 'let badOptional: Int? = 3\nlet badValue = badOptional!\n' >"$changed/Sources/One.swift"
+if output="$(./scripts/check-swiftlint.sh changed 2>&1)"; then
+  echo "FAIL: changed mode without a base passed over a violation outside HEAD^..HEAD." >&2
+  exit 1
+fi
+if [[ "$output" != *"linting all"* || "$output" != *"One.swift"*"force_unwrapping"* ]]; then
+  echo "FAIL: changed mode without a base did not note the fallback and lint everything." >&2
+  echo "$output" >&2
+  exit 1
+fi
+echo "PASS: missing base lints everything in changed mode."
