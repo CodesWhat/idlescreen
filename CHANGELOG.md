@@ -7,7 +7,7 @@ All notable changes to idlescreen are documented here. The project follows
 
 ### Added
 
-- Add [GOVERNANCE.md](GOVERNANCE.md), which describes the single-maintainer
+- Add [GOVERNANCE.md](GOVERNANCE.md), which describes the lead-maintainer
   model, how decisions, review and releases work, and the project's roles, and
   a [security assurance case](docs/SECURITY_ASSURANCE.md) covering the threat
   model, trust boundaries, design principles and known residual risks.
@@ -21,6 +21,12 @@ All notable changes to idlescreen are documented here. The project follows
   Pixel Materials, display topology and health reports) against the real Core
   sources. `scripts/run-fuzz.sh` runs them, and a nightly `Fuzz` workflow does
   the same with a pinned swift.org toolchain.
+- Add `scripts/check-build-repeatable.sh`, which builds the unsigned Release
+  app twice from a clean export of one commit and compares the SHA-256 of every
+  file in the two `IdleScreen.app` bundles. It exits non-zero on any difference
+  and needs no signing credentials. Every file matches except `Assets.car`,
+  where actool embeds a timestamp and random AppIcon rendition names; the
+  script reports that as `ACTOOL-ONLY`. See `docs/BUILDING.md`.
 
 ### Changed
 
