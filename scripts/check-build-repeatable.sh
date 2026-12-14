@@ -106,6 +106,26 @@ car_dump() {
     { print }'
 }
 
+# Write the normalized dump of one catalog to a file. The assetutil and awk
+# stages both run under pipefail; a failed or empty dump is a failed check, never
+# an empty hash that two failures could share.
+car_dump_file() {
+  local out="$1" car="$2"
+  car_dump "$car" >"$out" || fail "assetutil dump or normalization failed for $car"
+  [[ -s "$out" ]] || fail "assetutil produced an empty dump for $car"
+}
+
+# True when the normalized dumps of one .car match in both builds. Hashes are
+# compared only after both dumps succeeded.
+car_dumps_match() {
+  local rel="$1" dump_a="$scratch/car-a.dump" dump_b="$scratch/car-b.dump" sha_a sha_b
+  car_dump_file "$dump_a" "$app_a/$rel"
+  car_dump_file "$dump_b" "$app_b/$rel"
+  sha_a="$(/usr/bin/shasum -a 256 <"$dump_a")"
+  sha_b="$(/usr/bin/shasum -a 256 <"$dump_b")"
+  [[ "$sha_a" == "$sha_b" ]]
+}
+
 # "<kind> <hash> <path>" -> lookup by path.
 lookup() { /usr/bin/awk -v p="$2" 'substr($0, index($0, $3)) == p { print $1 " " $2 }' "$1"; }
 
@@ -123,8 +143,7 @@ while IFS= read -r rel; do
   elif [[ "$line_a" == file* && "$(/usr/bin/file -b "$app_a/$rel")" == Mach-O* &&
           "$(unsigned_sha "$app_a/$rel")" == "$(unsigned_sha "$app_b/$rel")" ]]; then
     sigonly=$((sigonly + 1)); printf '%-9s %-64s %s\n' SIG-ONLY "${line_a#* }" "$rel"
-  elif [[ "$rel" == *.car ]] &&
-       [[ "$(car_dump "$app_a/$rel" | /usr/bin/shasum -a 256)" == "$(car_dump "$app_b/$rel" | /usr/bin/shasum -a 256)" ]]; then
+  elif [[ "$rel" == *.car ]] && car_dumps_match "$rel"; then
     actool=$((actool + 1)); printf '%-9s %s vs %s  %s\n' ACTOOL-ONLY "${line_a#* }" "${line_b#* }" "$rel"
   else
     different=$((different + 1))
