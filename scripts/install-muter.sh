@@ -22,10 +22,13 @@ curl --fail --silent --show-error --location --retry 3 \
 
 mkdir -p "$work/unpacked"
 tar -xzf "$work/$archive" -C "$work/unpacked" muter
-rm -rf "$dest"
+# Replace only the muter binary: dest may be a shared directory like ~/.local/bin.
 mkdir -p "$dest"
-cp "$work/unpacked/muter" "$dest/muter"
-chmod 755 "$dest/muter"
+staged="$(mktemp "$dest/.muter.XXXXXX")"
+trap 'rm -rf "$work" "$staged"' EXIT
+cp "$work/unpacked/muter" "$staged"
+chmod 755 "$staged"
+mv -f "$staged" "$dest/muter"
 
 observed="$("$dest/muter" --version)"
 [[ "$observed" == "$version" ]] || {

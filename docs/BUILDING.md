@@ -182,7 +182,8 @@ then run it from the repository root:
 
 ```sh
 ./scripts/install-muter.sh 17 77d8fd147fadb25d838e8673cfc78747bf6f17c1b73727197b77c20e3ab54210 "$HOME/.local/bin"
-muter run --skip-update-check --format json --output .muter/report.json \
+mkdir -p .muter
+"$HOME/.local/bin/muter" run --skip-update-check --format json --output .muter/report.json \
   --files-to-mutate Sources/IdleScreenCore/SavedLook.swift
 python3 -I scripts/muter_shards.py summary .muter/report.json
 ```

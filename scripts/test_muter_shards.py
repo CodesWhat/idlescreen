@@ -106,6 +106,27 @@ class MuterShardTests(unittest.TestCase):
         wrong.write_text(json.dumps({"fileReports": [{"fileName": "A.swift"}]}))
         self.assertNotEqual(self.run_script("summary", str(wrong)).returncode, 0)
 
+    def test_summary_rejects_wrong_typed_containers(self):
+        cases = {
+            "files.json": {"fileReports": {}},
+            "ops.json": {"fileReports": [{"fileName": "A.swift", "appliedOperators": {}}]},
+            "ops_str.json": {"fileReports": [{"fileName": "A.swift", "appliedOperators": "x"}]},
+        }
+        for name, body in cases.items():
+            path = self.root / name
+            path.write_text(json.dumps(body))
+            result = self.run_script("summary", str(path))
+            self.assertNotEqual(result.returncode, 0, name)
+            self.assertIn("must be a list", result.stderr, name)
+
+    def test_summary_accepts_empty_lists(self):
+        path = self.root / "empty.json"
+        path.write_text(json.dumps({"fileReports": []}))
+        self.assertEqual(self.run_script("summary", str(path)).returncode, 0)
+        path.write_text(json.dumps(
+            {"fileReports": [{"fileName": "A.swift", "appliedOperators": []}]}))
+        self.assertEqual(self.run_script("summary", str(path)).returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

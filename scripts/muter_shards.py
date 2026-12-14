@@ -66,9 +66,16 @@ def load_report(path):
     try:
         report = json.loads(Path(path).read_text("utf-8"))
         files = report["fileReports"]
+        if not isinstance(files, list):
+            raise TypeError("fileReports must be a list")
         for file_report in files:
             file_report["fileName"]
-            for applied in file_report["appliedOperators"]:
+            operators = file_report["appliedOperators"]
+            if not isinstance(operators, list):
+                raise TypeError(
+                    f"appliedOperators must be a list in {file_report['fileName']}"
+                )
+            for applied in operators:
                 applied["testSuiteOutcome"]
                 applied["mutationPoint"]["position"]["line"]
     except (OSError, ValueError, KeyError, TypeError) as error:
