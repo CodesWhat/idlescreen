@@ -50,13 +50,16 @@ The branch rulesets in the repository settings are the real rules.
 - These checks must pass on an up-to-date branch: `actionlint`,
   `build-and-test`, `dependency-review`, `gitleaks`, `qlty` and `zizmor`.
 - CodeQL alerts at high severity or above block the merge.
-- Release tags (`v*`) can't be deleted, moved or updated, and must be signed.
+- Release tags (`v*`) can't be deleted, moved or updated, and a tag push can
+  only introduce signed commits. The ruleset doesn't check the tag object
+  itself. The release procedure signs each tag.
 
 CodeRabbit reviews pull requests using [.coderabbit.yaml](.coderabbit.yaml).
 Its comments are read and answered, but a CodeRabbit review never counts as an
 approval. Review is capped at three passes per pull request. Whatever is still
-open after the third pass becomes a follow-up item and the pull request merges
-once checks are green.
+open after the third pass becomes a follow-up item. The thread is then fixed or
+answered and resolved, since the ruleset requires every thread resolved, and the
+pull request merges once checks are green.
 
 ## Releases
 
@@ -93,10 +96,11 @@ repository, close issues, restore maintainer access, manage Actions, and
 continue the pull request and release process.
 
 Source, issues, workflows and release artifacts are kept in GitHub, and every
-release carries GitHub provenance and SBOM attestations. If one maintainer
-becomes unavailable, the remaining organization owner can revoke stale access,
-update role assignments, merge approved work, and publish a release within one
-week.
+release after v0.4.0 carries GitHub provenance and SBOM attestations. If one
+maintainer becomes unavailable, the remaining organization owner can revoke
+stale access, update role assignments, merge approved work, and publish a
+release within one week. For that, they can rotate the release signing and
+notarization credentials under the organization's Apple developer account.
 
 ## If the maintainer changes
 

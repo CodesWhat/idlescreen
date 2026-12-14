@@ -23,7 +23,8 @@ Security requirements that follow:
 2. No process listens on the network.
 3. Any process that talks to the camera agent proves who it is.
 4. Input from other processes and from disk is bounded and validated before
-   use.
+   use. The one gap: `configuration.json` is read whole, with no size cap,
+   before it's decoded.
 5. Released binaries are signed, hardened, notarized and verifiable.
 
 ## Threat model
@@ -52,7 +53,7 @@ Out of scope:
 | Boundary | What crosses it | Control |
 | --- | --- | --- |
 | Companion app to camera agent (XPC) | Lease requests, device list, diagnostics | The client sets a code-signing requirement on the connection (Team ID and bundle identifier), and the agent applies a reciprocal listener requirement with live-code validation. Caller identity is never taken from the request body. See [CameraAgentXPCClient.swift](../Sources/IdleScreenCamera/CameraAgentXPCClient.swift) and [CameraXPCProtocol.swift](../Sources/IdleScreenCamera/CameraXPCProtocol.swift). |
-| Camera agent to saver and app (App Group mailbox) | Camera frames | A fixed-size, generation-fenced mailbox. Raw frames don't go through XPC. Mailbox files are validated without following symlinks ([CameraFrameMailboxWriter.swift](../Sources/IdleScreenCameraAgent/CameraFrameMailboxWriter.swift), [CameraFrameSource.swift](../Sources/IdleScreenCamera/CameraFrameSource.swift)). |
+| Camera agent to saver and app (App Group mailbox) | Camera frames | A fixed-size, generation-fenced mailbox. Raw frames don't go through XPC. Mailbox files are mode `0600`, which keeps other users out but doesn't stop a process running as the same user. On macOS 15 and later (the deployment target), the system also prompts before an app outside the App Group reads the container, and the user can allow it. Mailbox files are validated without following symlinks ([CameraFrameMailboxWriter.swift](../Sources/IdleScreenCameraAgent/CameraFrameMailboxWriter.swift), [CameraFrameSource.swift](../Sources/IdleScreenCamera/CameraFrameSource.swift)). |
 | Screen saver to camera demand | A request for frames | The saver may ask only after the checked-in activation decision and shipping policy accept the observed host surface. |
 | Agent hooks to `idlescreenctl` | JSON on standard input | Payload capped at 65,536 bytes, reduced to an `AgentSignal`, written as an atomic private snapshot with a TTL ([HookAdapter.swift](../Sources/IdleScreenAgent/HookAdapter.swift), [AgentSignalStore.swift](../Sources/IdleScreenCore/AgentSignalStore.swift)). No network listener. |
 | Aquarium web view in the saver | HTML and JavaScript loaded from the app bundle | Content-Security-Policy `default-src 'none'; script-src 'self'; connect-src 'none'` in [index.html](../Sources/IdleScreenRenderer/Resources/AquariumRuntime/index.html). |
@@ -83,8 +84,9 @@ are signed and protected by a ruleset.
 
 **Input validation and bounds.** Wire limits are named constants in
 `IdleScreenCameraWire` (frame size, FPS, lease count, string lengths). Hook
-payloads are capped. Configuration values are clamped in
-[Configuration.swift](../Sources/IdleScreenCore/Configuration.swift).
+payloads are capped. Legacy configuration values are clamped when they migrate
+in [Configuration.swift](../Sources/IdleScreenCore/Configuration.swift). The
+modern `appearance.glyphScale` and `contrast` decode without clamping.
 
 **Fall back, don't fail open.** A stale or missing camera frame makes the
 renderer use a procedural source. Capture stops when the last lease expires or
@@ -92,7 +94,9 @@ its connection closes.
 
 **No private content in diagnostics.** No camera pixels or private agent
 content enter diagnostics or retained evidence. The signal schema has no field
-for prompt text, transcripts, commands or tool payloads.
+for prompt text, transcripts, commands or tool payloads. It does have a free-text
+`message`. The hook adapter always sets it to `nil`, but a manual
+`idlescreenctl` status call can fill it.
 
 ## Countering common weaknesses
 
@@ -104,7 +108,7 @@ for prompt text, transcripts, commands or tool payloads.
 | Stale frame shown as live | Generation fencing | `CameraAgentStateMachineTests`, `CameraFrameSourceTests` |
 | Malformed saved tank state | Property-based tests on the checkpoint codec | [tank-checkpoint.property.test.js](../website/tests/tank-checkpoint.property.test.js) (fast-check) |
 | Data races | Swift 6 with `SWIFT_STRICT_CONCURRENCY: complete` in [project.yml](../project.yml), Swift warnings treated as errors in CI | `build-and-test` check |
-| Common code weaknesses | CodeQL on pull requests, pushes and a weekly schedule | [security-codeql.yml](../.github/workflows/security-codeql.yml) |
+| Common code weaknesses | CodeQL on pull requests, pushes and a weekly schedule. Pull requests into and pushes to `dev/*` skip the Swift scan and reuse a base analysis. On `main` it runs when Swift-related files change, and the weekly schedule always runs it. Other languages still scan on every pull request. | [security-codeql.yml](../.github/workflows/security-codeql.yml) |
 | Secrets in the repository | gitleaks as a required check | branch rulesets |
 | Unsafe CI and dependencies | zizmor, actionlint, dependency-review and Scorecard | [workflows](../.github/workflows) |
 | Web content reaching the network | `connect-src 'none'` CSP and no networking code in the saver | CSP in `index.html` (no automated test asserts it today) |
@@ -133,7 +137,7 @@ The Swift suites live under [Tests](../Tests) and run in CI. The required
   it, so a new advisory needs a manual bump.
 - **Signing happens on one workstation.** The Developer ID signature and
   notarization run on the lead maintainer's Mac, not in Actions. The
-  attestations bind each release to its workflow run, and
+  attestations bind each release after v0.4.0 to its workflow run, and
   [GOVERNANCE.md](../GOVERNANCE.md) covers access continuity.
 - **Builds aren't verified bit-for-bit.**
   `scripts/check-release-reproducibility.sh` compares source and project
