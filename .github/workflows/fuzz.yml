@@ -24,6 +24,7 @@ on:
     branches: [main, "dev/**"]
     paths:
       - "Fuzz/**"
+      - "Sources/IdleScreenCore/**"
       - "scripts/run-fuzz.sh"
       - "scripts/install-swift-toolchain.sh"
       - ".github/workflows/fuzz.yml"

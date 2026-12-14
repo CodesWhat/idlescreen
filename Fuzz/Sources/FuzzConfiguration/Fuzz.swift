@@ -7,7 +7,7 @@ import IdleScreenCore
 @_cdecl("LLVMFuzzerTestOneInput")
 public func fuzzOneInput(_ bytes: UnsafePointer<UInt8>?, _ count: Int) -> CInt {
   let data = fuzzData(bytes, count)
-  guard let url = Scratch.write(data, named: "config.json") else { return 0 }
+  let url = Scratch.write(data, named: "config.json")
 
   let configuration: IdleScreenConfiguration
   do {
@@ -57,8 +57,10 @@ public func fuzzOneInput(_ bytes: UnsafePointer<UInt8>?, _ count: Int) -> CInt {
     )
   }
 
-  // write() normalizes and stamps the current schema. Reading that back must
-  // give the same configuration the first read produced.
+  // write() normalizes and stamps the current schema, and persists dates at
+  // whole-second precision while read() accepts fractions. So the read-back
+  // must match the first read at the persisted precision (equal encodings),
+  // and a second write and read must change nothing at all.
   let output = Scratch.url(named: "written.json")
   let writer = IdleScreenConfigurationStore(fileURL: output)
   do {
@@ -73,6 +75,21 @@ public func fuzzOneInput(_ bytes: UnsafePointer<UInt8>?, _ count: Int) -> CInt {
   }
   var expected = configuration
   expected.schemaVersion = IdleScreenConfiguration.currentSchemaVersion
-  require(written == expected, "configuration changed across write and read")
+  let persistedWritten = try? makeEncoder().encode(written)
+  let persistedExpected = try? makeEncoder().encode(expected)
+  require(
+    persistedWritten != nil && persistedWritten == persistedExpected,
+    "configuration changed across write and read beyond date precision"
+  )
+
+  do {
+    try writer.write(written)
+  } catch {
+    invariantFailed("write() rejected a configuration it had just written: \(error)")
+  }
+  guard let rewritten = try? writer.read() else {
+    invariantFailed("a rewritten configuration could not be read back")
+  }
+  require(rewritten == written, "configuration is not stable across a second write and read")
   return 0
 }

@@ -9,7 +9,7 @@ private let referenceDate = Date(timeIntervalSince1970: 1_790_000_030)
 @_cdecl("LLVMFuzzerTestOneInput")
 public func fuzzOneInput(_ bytes: UnsafePointer<UInt8>?, _ count: Int) -> CInt {
   let data = fuzzData(bytes, count)
-  guard let url = Scratch.write(data, named: "agent-signals.json") else { return 0 }
+  let url = Scratch.write(data, named: "agent-signals.json")
   let store = IdleScreenAgentSignalStore(fileURL: url)
 
   if let raw = try? makeDecoder().decode(IdleScreenAgentSignalInbox.self, from: data) {

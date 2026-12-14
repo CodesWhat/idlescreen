@@ -7,7 +7,7 @@ import IdleScreenCore
 @_cdecl("LLVMFuzzerTestOneInput")
 public func fuzzOneInput(_ bytes: UnsafePointer<UInt8>?, _ count: Int) -> CInt {
   let data = fuzzData(bytes, count)
-  guard let url = Scratch.write(data, named: "legacy-config.json") else { return 0 }
+  let url = Scratch.write(data, named: "legacy-config.json")
 
   let migrated: IdleScreenConfiguration?
   do {

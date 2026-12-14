@@ -43,9 +43,11 @@ public func makeEncoder() -> JSONEncoder {
 }
 
 /// Asserts that a value the app decoded survives encode and decode. The
-/// comparison is on the persisted bytes: the iso8601 strategy keeps whole
-/// seconds, while Foundation's parser accepts fractional seconds, so in-memory
-/// dates from odd input can differ from their persisted form by design.
+/// comparison is on values, never bytes: the iso8601 strategy keeps whole
+/// seconds while Foundation's parser accepts fractional seconds, and a
+/// dictionary keyed by a plain enum encodes as an array in iteration order, so
+/// equal values can encode differently. One round trip may lose date
+/// precision; a second must be stable.
 public func checkRoundTrip<T: Codable & Equatable>(_ value: T) {
   let encoded: Data
   do {
@@ -65,9 +67,15 @@ public func checkRoundTrip<T: Codable & Equatable>(_ value: T) {
   } catch {
     invariantFailed("re-decoded \(T.self) failed to encode: \(error)")
   }
+  let thrice: T
+  do {
+    thrice = try makeDecoder().decode(T.self, from: reencoded)
+  } catch {
+    invariantFailed("twice-encoded \(T.self) failed to decode: \(error)")
+  }
   require(
-    reencoded == encoded,
-    "\(T.self) changed across encode and decode:\n\(String(decoding: encoded, as: UTF8.self))\n\(String(decoding: reencoded, as: UTF8.self))"
+    thrice == again,
+    "\(T.self) changed across a second encode and decode:\n\(String(decoding: encoded, as: UTF8.self))\n\(String(decoding: reencoded, as: UTF8.self))"
   )
 }
 
@@ -102,14 +110,16 @@ public enum Scratch {
     return url
   }()
 
-  /// Overwrites `name` in the scratch directory with `data`.
-  public static func write(_ data: Data, named name: String) -> URL? {
+  /// Overwrites `name` in the scratch directory with `data`. A failed write is
+  /// a broken environment, not rejected input, so it traps rather than letting
+  /// a run pass without exercising the decoder.
+  public static func write(_ data: Data, named name: String) -> URL {
     let url = directory.appendingPathComponent(name)
     do {
       try data.write(to: url)
       return url
     } catch {
-      return nil
+      fatalError("fuzz scratch write to \(url.path) failed: \(error)")
     }
   }
 
