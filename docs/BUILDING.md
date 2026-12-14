@@ -228,8 +228,8 @@ target. Crash, leak and timeout inputs land in `Fuzz/.build/artifacts`; copy a
 real reproducer to `Fuzz/Crashes/` and run `Fuzz/.build/release/Fuzz<Target>
 <file>` to replay it. Seed inputs live in `Fuzz/Corpus/<Target>/`; grown corpora
 stay in the ignored `Fuzz/.build/corpus`. The `Fuzz` workflow runs every target
-nightly, on demand and on pull requests that touch `Fuzz/`, and uploads the
-findings of a failed run. It is separate from the required checks.
+nightly, on demand and on pull requests that touch `Fuzz/` or the Core
+sources, and uploads the findings of a failed run. It is separate from the required checks.
 
 ## Physical checks
 

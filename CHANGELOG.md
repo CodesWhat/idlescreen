@@ -15,7 +15,6 @@ All notable changes to idlescreen are documented here. The project follows
   the `IdleScreenCore` scheme per mutant, and a weekly `Mutation Testing`
   workflow mutates all of Core in eight shards, then posts the combined score and
   the surviving mutants per file to the run summary. The score is advisory.
-
 - Fuzz the `IdleScreenCore` decoders with libFuzzer. A new `Fuzz/` package builds
   one harness per decoder (shared configuration and its legacy import, agent
   signals and inbox, agent integration, camera, creative settings, Saved Looks,
