@@ -5,6 +5,13 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+### Added
+
+- Add [GOVERNANCE.md](GOVERNANCE.md), which describes the single-maintainer
+  model, how decisions, review and releases work, and the project's roles, and
+  a [security assurance case](docs/SECURITY_ASSURANCE.md) covering the threat
+  model, trust boundaries, design principles and known residual risks.
+
 ### Changed
 
 - Add property-based tests (fast-check) for the aquarium tank checkpoint codec. They

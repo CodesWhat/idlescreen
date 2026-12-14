@@ -194,6 +194,9 @@ for chat. Report vulnerabilities privately through the
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before
 changing product topology, camera lifecycle, signing, or release tooling.
 
+Project governance is in [GOVERNANCE.md](GOVERNANCE.md), and the threat model
+and security design are in the [security assurance case](docs/SECURITY_ASSURANCE.md).
+
 ## CodesWhat Ecosystem
 
 - [dilated](https://dilated.app) keeps your Mac awake from the menu bar.
