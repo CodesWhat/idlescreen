@@ -60,6 +60,18 @@ It reports a skip when either tool is unavailable because CI remains the
 authoritative workflow-security gate. Lefthook and Qlty are required for their
 respective local commands and fail when unavailable.
 
+## Linting
+
+SwiftLint 0.65.1 runs as a strict lint gate next to swift-format. Install the
+pinned release with
+`./scripts/install-swiftlint.sh 0.65.1 c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0 ~/.local/bin`
+(or any version-matched binary on `PATH`), then run
+`./scripts/check-swiftlint.sh changed` or `all`. Rules live in `.swiftlint.yml`.
+Findings that predate the gate are recorded in `.swiftlint-baseline.json`, so
+only new violations fail. Fix a baselined finding and refresh the file with
+`swiftlint lint --write-baseline .swiftlint-baseline.json`. The pre-commit hook
+lints staged files and CI lints everything.
+
 ## Safe deterministic checks
 
 These checks do not install the app, register a helper or screen saver, request

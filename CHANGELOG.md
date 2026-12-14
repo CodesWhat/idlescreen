@@ -30,6 +30,12 @@ All notable changes to idlescreen are documented here. The project follows
 - Add a UI smoke test suite for the companion app. It launches the app under
   XCUITest with isolated preferences, then checks the main window and each
   top-level section. It runs in CI only, in the new UI Smoke workflow.
+- Add SwiftLint 0.65.1 as a strict lint gate. `.swiftlint.yml` keeps the default
+  correctness rules and a few opt-ins, leaves layout to swift-format, and
+  `.swiftlint-baseline.json` records existing findings so only new ones fail.
+  `scripts/check-swiftlint.sh` runs in the pre-commit and pre-push hooks and in
+  CI, and the release is installed with a sha256 check by
+  `scripts/install-swiftlint.sh`.
 
 ### Changed
 

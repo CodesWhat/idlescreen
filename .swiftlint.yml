@@ -1,0 +1,63 @@
+# SwiftLint 0.65.1 (pinned in scripts/install-swiftlint.sh and ci-verify.yml).
+# Formatting belongs to swift-format (scripts/check-swift-format.sh), so rules
+# that only restate layout are off. Existing findings live in
+# .swiftlint-baseline.json; scripts/check-swiftlint.sh fails on anything new.
+
+included:
+  - Sources
+  - Products
+  - Tests
+  - Support
+  - Fuzz/Sources
+  - scripts
+
+excluded:
+  - Fuzz/.build
+  - "**/.build"
+  - "**/DerivedData"
+  - IdleScreen.xcodeproj
+  - website/node_modules
+  - docs-site/node_modules
+  - .claude
+  - .planning
+
+disabled_rules:
+  # Layout rules swift-format owns.
+  - line_length
+  - trailing_comma
+  - opening_brace
+  - vertical_parameter_alignment
+  - vertical_parameter_alignment_on_call
+  - indentation_width
+  - trailing_whitespace
+  - vertical_whitespace
+  - statement_position
+  - closure_parameter_position
+  # Size and naming heuristics that are noise for this codebase.
+  - file_length
+  - type_body_length
+  - function_body_length
+  - function_parameter_count
+  - cyclomatic_complexity
+  - large_tuple
+  - type_name
+  - identifier_name
+  - nesting
+  - todo
+
+opt_in_rules:
+  - empty_count
+  - force_unwrapping
+  - empty_string
+  - first_where
+  - contains_over_first_not_nil
+  - contains_over_filter_is_empty
+  - contains_over_range_nil_comparison
+  - redundant_nil_coalescing
+  - reduce_into
+  - sorted_first_last
+  - last_where
+  - flatmap_over_map_reduce
+  - toggle_bool
+  - overridden_super_call
+  - prohibited_super_call
