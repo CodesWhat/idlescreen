@@ -183,7 +183,10 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
     window.delegate = self
     window.isReleasedWhenClosed = false
     window.center()
-    window.setFrameAutosaveName("IdleScreenMainWindow")
+    // A UI-test launch must not read or persist the real window frame.
+    if !IdleScreenLaunchPolicy.isUITesting(arguments: ProcessInfo.processInfo.arguments) {
+      window.setFrameAutosaveName("IdleScreenMainWindow")
+    }
     applyScreenAspectRatio(to: window)
     mainWindow = window
     window.makeKeyAndOrderFront(nil)

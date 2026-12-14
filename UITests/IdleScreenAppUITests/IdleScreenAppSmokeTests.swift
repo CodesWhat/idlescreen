@@ -8,19 +8,25 @@ final class IdleScreenAppSmokeTests: XCTestCase {
   private static let sections = ["Scene", "Aquarium", "Displays", "Agents", "Settings"]
 
   private var app: XCUIApplication!
+  private var storeDirectory: URL!
 
   override func setUp() async throws {
     continueAfterFailure = false
+    storeDirectory = FileManager.default.temporaryDirectory
+      .appending(path: "idlescreen-ui-smoke-\(UUID().uuidString)", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
     app = XCUIApplication()
     app.launchArguments = [
       "-IdleScreenUITesting", "YES",
       "-IdleScreenSetupCompleted", "YES",
+      "--aquarium-store-path", storeDirectory.appending(path: "aquarium.json").path,
     ]
     app.launch()
   }
 
   override func tearDown() async throws {
     app.terminate()
+    try? FileManager.default.removeItem(at: storeDirectory)
   }
 
   private func root(_ section: String) -> XCUIElement {

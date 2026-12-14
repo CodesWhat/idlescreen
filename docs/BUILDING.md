@@ -236,8 +236,12 @@ sources, and uploads the findings of a failed run. It is separate from the requi
 The `IdleScreenAppUITests` scheme launches the companion app with XCUITest and
 checks that the main window appears and that each top-level section (Scene,
 Aquarium, Displays, Agents, Settings) can be selected. The `UI Smoke` workflow
-runs it on `macos-26` for pull requests and pushes that touch Swift or project
-files. The app is launched with `-IdleScreenUITesting YES`, which points window
+runs it on `macos-26` for pushes and pull requests to `main` and `dev/**`, but
+only when the change touches `Products/`, `Sources/`, `UITests/`,
+`project.yml`, `IdleScreen.xcodeproj/` or the workflow file itself. Changes
+outside those paths, such as `scripts/IdleScreenLaunchPolicyProbe.swift`, don't
+trigger it, so run the suite by hand or start the workflow with
+`workflow_dispatch` when you change them. The app is launched with `-IdleScreenUITesting YES`, which points window
 preferences at a throwaway defaults suite, and setup is marked complete so the
 tests never reach the install, camera or screen-recording prompts.
 
