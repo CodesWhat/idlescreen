@@ -5,11 +5,13 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-14
+
 ### Added
 
-- Add [GOVERNANCE.md](GOVERNANCE.md), which describes the lead-maintainer
+- Add [GOVERNANCE.md](https://github.com/CodesWhat/idlescreen/blob/main/GOVERNANCE.md), which describes the lead-maintainer
   model, how decisions, review and releases work, and the project's roles, and
-  a [security assurance case](docs/SECURITY_ASSURANCE.md) covering the threat
+  a [security assurance case](https://github.com/CodesWhat/idlescreen/blob/main/docs/SECURITY_ASSURANCE.md) covering the threat
   model, trust boundaries, design principles and known residual risks.
 - Add mutation testing for `IdleScreenCore` with Muter 17. `muter.conf.yml` runs
   the `IdleScreenCore` scheme per mutant, and a weekly `Mutation Testing`
@@ -40,8 +42,9 @@ All notable changes to idlescreen are documented here. The project follows
 ### Changed
 
 - Add property-based tests (fast-check) for the aquarium tank checkpoint codec. They
-  check that valid checkpoints round-trip unchanged and that malformed input is
-  rejected with the codec's own errors. They run with the website unit tests.
+  check that valid checkpoints round-trip unchanged and that malformed input
+  either loads or fails with the codec's own errors, never an uncaught one.
+  They run with the website unit tests.
 
 ### Fixed
 
@@ -397,7 +400,8 @@ Initial public release.
 - Private planning, raw evidence, design exports, and legacy recovery material
   are no longer part of the public source tree.
 
-[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/CodesWhat/idlescreen/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/CodesWhat/idlescreen/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/CodesWhat/idlescreen/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/CodesWhat/idlescreen/compare/v0.4.0...v0.5.0
