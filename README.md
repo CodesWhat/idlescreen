@@ -113,7 +113,7 @@ every connection.
 Version 0.6.2 fixes one bug: a Saved Look name cut at the 64-character cap
 could end in a space, which the next load trimmed, so the stored name changed.
 The rest is test and build hardening: libFuzzer harnesses for the Core
-decoders, Muter mutation testing, an XCUITest smoke suite for the companion, a
+decoders (run manually), an XCUITest smoke suite for the companion, a
 SwiftLint gate, a repeatable-build check, and governance and security assurance
 docs. See the [changelog](CHANGELOG.md) for the complete release notes.
 

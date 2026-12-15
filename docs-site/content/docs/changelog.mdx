@@ -10,6 +10,9 @@ All notable changes to idlescreen are documented here. The project follows
 
 ### Changed
 
+- Mutation testing and scheduled fuzzing are gone. The Muter setup and the
+  `Mutation Testing` workflow are removed, and the `Fuzz` workflow now runs only
+  on demand. The `Fuzz/` harnesses and `scripts/run-fuzz.sh` stay for manual runs.
 - The UI smoke tests now run as the `ui-smoke` job inside `ci-verify.yml`, so
   the required `build-and-test` check covers them on every pull request. The
   standalone UI Smoke workflow is manual-only.
@@ -18,7 +21,7 @@ All notable changes to idlescreen are documented here. The project follows
   checkout on a different branch used to lint the wrong code and skip the
   pushed branch.
 - Tests now pin the SHA-256 hex digit boundaries and the scene library
-  partition, killing the mutation survivors from the first CI Muter run.
+  partition, killing mutation survivors found earlier.
 - Core tests now kill the remaining mutation survivors in agent signals, health
   and display topology.
 - Force unwraps are gone from the sources and tests, and the SwiftLint baseline

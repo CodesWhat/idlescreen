@@ -190,34 +190,6 @@ check is the last step of the `coverage` job, after the upload, so a miss
 still publishes the report and the build job's later checks still run. `codecov.yml`
 sets the same 80% project target.
 
-### Mutation testing
-
-[Muter](https://github.com/muter-mutation-testing/muter) mutates
-`Sources/IdleScreenCore` and reruns the `IdleScreenCore` scheme once per mutant,
-so it is slow. Run it on a file or two locally and leave all of Core to CI. Install
-the pinned release (`.github/workflows/mutation.yml` holds the version and sha256),
-then run it from the repository root:
-
-```sh
-./scripts/install-muter.sh 17 77d8fd147fadb25d838e8673cfc78747bf6f17c1b73727197b77c20e3ab54210 "$HOME/.local/bin"
-mkdir -p .muter
-"$HOME/.local/bin/muter" run --skip-update-check --format json --output .muter/report.json \
-  --files-to-mutate Sources/IdleScreenCore/SavedLook.swift
-python3 -I scripts/muter_shards.py summary .muter/report.json
-```
-
-`muter.conf.yml` holds the `xcodebuild` command. Muter works in a copy of the
-project next to the checkout (`<checkout>_mutated`, with its logs in
-`<checkout>_muter_logs`), so delete both when you're done. `--files-to-mutate`
-skips the config's `exclude` list; `scripts/muter_shards.py` leaves out the
-generated and empty Core files for the CI shards.
-
-The `Mutation Testing` workflow runs weekly and on demand. It splits Core into
-eight shards by line count, writes the score and a per-file survivor list to the
-run summary, and uploads each shard's JSON report. A pull request that changes the
-Muter setup runs three small files instead. The score is advisory and gates
-nothing.
-
 ### Fuzzing the Core decoders
 
 `Fuzz/` is a standalone SwiftPM package of libFuzzer harnesses over the
@@ -245,13 +217,14 @@ The script prints executions per second and the final coverage line for each
 target. Crash, leak and timeout inputs land in `Fuzz/.build/artifacts`; copy a
 real reproducer to `Fuzz/Crashes/` and run `Fuzz/.build/release/Fuzz<Target>
 <file>` to replay it. Seed inputs live in `Fuzz/Corpus/<Target>/`; grown corpora
-stay in the ignored `Fuzz/.build/corpus`. The `Fuzz` workflow runs every target
-nightly, on demand and on pull requests that touch `Fuzz/` or the Core
-sources, and uploads the findings of a failed run. A manual run takes a
+stay in the ignored `Fuzz/.build/corpus`. The harness is kept
+and run manually: the `Fuzz` workflow is `workflow_dispatch` only (no nightly or
+pull request runs), and it uploads the findings of a failed run. The project
+has no mutation testing. A run takes a
 seconds-per-target input from 1 to 240 (blank uses 120). The cap keeps the 11
 targets to 44 minutes at most, which leaves roughly 16 minutes of the 60 minute
 job timeout for the toolchain install and build. The workflow rejects any other
-value. The job is separate from the required checks.
+value. The job is not part of the required checks.
 
 ## UI smoke tests
 

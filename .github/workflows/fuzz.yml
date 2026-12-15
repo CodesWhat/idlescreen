@@ -1,18 +1,15 @@
 name: Fuzz
 
-run-name: >-
-  ${{
-    github.event_name == 'schedule' && 'Fuzz - Nightly' ||
-    github.event_name == 'pull_request' && format('Fuzz - PR #{0}', github.event.pull_request.number) ||
-    format('Fuzz - {0}', github.ref_name)
-  }}
+run-name: Fuzz - ${{ github.ref_name }}
 
+# Fuzzing is manual-only (workflow_dispatch). There is no nightly or pull
+# request run. The harness stays so Scorecard's Fuzzing check and ad hoc runs
+# keep working.
+#
 # libFuzzer over the IdleScreenCore decoders. Xcode's Swift cannot link
 # -sanitize=fuzzer on macOS, so the harnesses in Fuzz/ build with the swift.org
 # toolchain pinned (version and sha256) in Fuzz/toolchain.pin.
 on:
-  schedule:
-    - cron: "23 5 * * *"
   workflow_dispatch:
     inputs:
       seconds:
@@ -20,18 +17,10 @@ on:
         required: false
         default: "120"
         type: string
-  pull_request:
-    branches: [main, "dev/**"]
-    paths:
-      - "Fuzz/**"
-      - "Sources/IdleScreenCore/**"
-      - "scripts/run-fuzz.sh"
-      - "scripts/install-swift-toolchain.sh"
-      - ".github/workflows/fuzz.yml"
 
 concurrency:
-  group: fuzz-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
