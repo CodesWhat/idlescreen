@@ -10,6 +10,10 @@ All notable changes to idlescreen are documented here. The project follows
 
 ### Changed
 
+- The pre-push swift-format and SwiftLint checks now lint the commits being
+  pushed, as pushed, instead of HEAD. `git push origin other-branch` from a
+  checkout on a different branch used to lint the wrong code and skip the
+  pushed branch.
 - Tests now pin the SHA-256 hex digit boundaries and the scene library
   partition, killing the mutation survivors from the first CI Muter run.
 - Core tests now kill the remaining mutation survivors in agent signals, health
