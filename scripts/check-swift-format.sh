@@ -1,18 +1,64 @@
 #!/bin/bash
 
+# Usage: check-swift-format.sh [all|changed]
+#        check-swift-format.sh pushed <updates-file>   (pre-push: checks the Swift
+#          files of the commits being pushed, as pushed, not HEAD; the file holds
+#          git's pre-push stdin)
+
 set -euo pipefail
 
 mode="${1:-changed}"
 case "$mode" in
-  all | changed) ;;
+  all | changed | pushed) ;;
   *)
-    echo "Usage: $0 [all|changed]" >&2
+    echo "Usage: $0 [all|changed] | pushed <updates-file>" >&2
     exit 64
     ;;
 esac
 
 project_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$project_root"
+
+if [[ "$mode" == pushed ]]; then
+  updates="${2:-}"
+  if [[ -z "$updates" || ! -f "$updates" ]]; then
+    echo "FAIL: pushed mode needs the pre-push updates file." >&2
+    exit 64
+  fi
+  # shellcheck source=lib/pushed-swift-export.sh
+  source "$project_root/scripts/lib/pushed-swift-export.sh"
+  export_root="$(mktemp -d "$(cd "$(git rev-parse --git-dir)" && pwd -P)/swift-format-pushed.XXXXXX")"
+  trap '/bin/rm -rf "${export_root:?}"' EXIT
+  pushed_swift_export "$updates" "$export_root"
+  total=0
+  failed=0
+  while IFS= read -r dir; do
+    while IFS= read -r -d '' file; do
+      total=$((total + 1))
+      xcrun swift-format format "$dir/$file" >"$export_root/formatted"
+      if ! /usr/bin/cmp -s "$dir/$file" "$export_root/formatted"; then
+        current_sha="$(/usr/bin/shasum -a 256 "$dir/$file" | /usr/bin/awk '{ print $1 }')"
+        if [[ -f "$dir/.swift-format-baseline" ]] &&
+           /usr/bin/grep -Fxq "$current_sha  $file" "$dir/.swift-format-baseline"; then
+          echo "BASELINE: $file retains its reviewed pre-adoption formatting."
+          continue
+        fi
+        echo "FAIL: $file is not formatted with Xcode's swift-format." >&2
+        /usr/bin/diff -u "$dir/$file" "$export_root/formatted" || true
+        failed=1
+      fi
+    done <"$dir.list"
+  done <"$export_root/dirs"
+  if [[ "$failed" -ne 0 ]]; then
+    exit 1
+  fi
+  if [[ $total -eq 0 ]]; then
+    echo "PASS: no pushed Swift files require a format check."
+  else
+    echo "PASS: $total pushed Swift files match swift-format."
+  fi
+  exit 0
+fi
 
 files=()
 if [[ "$mode" == all ]]; then

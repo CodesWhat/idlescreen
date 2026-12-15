@@ -21,10 +21,11 @@ pre-push:
   jobs:
     - name: clean-tree
       run: test -z "$(git status --porcelain)"
-    - name: swift-format
-      run: ./scripts/check-swift-format.sh changed
-    - name: swiftlint
-      run: ./scripts/check-swiftlint.sh changed
+    # swift-format and swiftlint check the commits being pushed (git's pre-push
+    # stdin), not HEAD. stdin is read once, so one script runs both.
+    - name: swift-lint
+      use_stdin: true
+      run: ./scripts/pre-push-swift-checks.sh
     - name: workflow-lint
       glob: ".github/workflows/*.{yml,yaml}"
       run: ./scripts/verify-workflows.sh
