@@ -1359,3 +1359,169 @@ private final class DiagnosticRecorder: @unchecked Sendable {
     }
   }
 }
+
+extension AgentSignalInboxTests {
+  @Test("clear and acknowledge address the exact provider and session pair")
+  func addressesExactProviderSessionPair() throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = IdleScreenAgentSignalStore(fileURL: root.appending(path: "inbox-v1.json"))
+    let now = Date(timeIntervalSince1970: 1_786_295_958)
+    for (provider, session) in [
+      (IdleScreenAgentProvider.codex, "session-1"),
+      (.codex, "session-2"),
+      (.claude, "session-1"),
+    ] {
+      _ = try store.apply(
+        .set(
+          try capacitySignal(
+            provider: provider, session: session, state: .done, createdAt: now)),
+        at: now
+      )
+    }
+
+    let acknowledged = try store.apply(
+      .acknowledge(provider: .codex, sessionID: "session-1", eventID: "ack-1"),
+      at: now.addingTimeInterval(1)
+    )
+    func acknowledgedAt(_ provider: IdleScreenAgentProvider, _ session: String) -> Date? {
+      acknowledged.signals.first { $0.provider == provider && $0.sessionID == session }?
+        .acknowledgedAt
+    }
+    #expect(acknowledgedAt(.codex, "session-1") == now.addingTimeInterval(1))
+    #expect(acknowledgedAt(.codex, "session-2") == nil)
+    #expect(acknowledgedAt(.claude, "session-1") == nil)
+
+    let cleared = try store.apply(
+      .clear(provider: .codex, sessionID: "session-1", eventID: "clear-1"),
+      at: now.addingTimeInterval(2)
+    )
+    #expect(
+      cleared.signals.map { "\($0.provider.rawValue):\($0.sessionID)" }
+        == ["claude:session-1", "codex:session-2"])
+  }
+
+  @Test("waiting on a foreign lock sleeps between attempts instead of spinning")
+  func foreignHolderWaitDoesNotSpin() throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let fileURL = root.appending(path: "inbox-v1.json")
+    let store = IdleScreenAgentSignalStore(fileURL: fileURL)
+    let now = Date(timeIntervalSince1970: 1_786_295_958)
+    _ = try store.apply(.clearAll, at: now)
+    let worker = try launchWorker([
+      "hold-lock",
+      fileURL.appendingPathExtension("lock").path,
+    ])
+    defer { stop(worker) }
+    #expect(try worker.output.read(upToCount: 1) == Data([0x52]))
+
+    // The store polls for 250 ms. A retry loop that never sleeps burns about
+    // that much CPU on this thread; one that sleeps burns a few milliseconds.
+    let cpuStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+    #expect(throws: IdleScreenAgentSignalStore.StoreError.coordinationTimedOut) {
+      _ = try store.apply(.recordIgnored(provider: .codex), at: now)
+    }
+    let cpuSeconds = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuStart) / 1e9
+    #expect(cpuSeconds < 0.1)
+
+    try worker.input.write(contentsOf: Data([0x47]))
+    try worker.input.close()
+    worker.process.waitUntilExit()
+  }
+
+  @Test("a symlinked inbox directory is refused with the system error")
+  func rejectsSymlinkedDirectory() throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let realDirectory = root.appending(path: "real", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: realDirectory, withIntermediateDirectories: true)
+    let linkURL = root.appending(path: "link")
+    try FileManager.default.createSymbolicLink(at: linkURL, withDestinationURL: realDirectory)
+    let store = IdleScreenAgentSignalStore(fileURL: linkURL.appending(path: "inbox-v1.json"))
+    let now = Date(timeIntervalSince1970: 1_786_295_958)
+
+    // O_DIRECTORY with O_NOFOLLOW reports a symlink leaf as ENOTDIR, not ELOOP.
+    #expect(
+      throws: IdleScreenAgentSignalStore.StoreError.posix(
+        operation: "open-directory", code: ENOTDIR)
+    ) {
+      _ = try store.apply(.clearAll, at: now)
+    }
+  }
+
+  @Test("a lock path that is not a file reports the system error, not a symlink")
+  func lockDirectoryReportsPosixError() throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let fileURL = root.appending(path: "inbox-v1.json")
+    try FileManager.default.createDirectory(
+      at: fileURL.appendingPathExtension("lock"), withIntermediateDirectories: true)
+    let store = IdleScreenAgentSignalStore(fileURL: fileURL)
+    let now = Date(timeIntervalSince1970: 1_786_295_958)
+
+    #expect(
+      throws: IdleScreenAgentSignalStore.StoreError.posix(operation: "open-lock", code: EISDIR)
+    ) {
+      _ = try store.apply(.clearAll, at: now)
+    }
+  }
+
+  @Test("a stale temporary file is replaced and a stale temporary directory fails closed")
+  func staleTemporaryHandling() throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    let fileURL = root.appending(path: "inbox-v1.json")
+    let temporaryURL = root.appending(path: ".inbox-v1.json.tmp")
+    let store = IdleScreenAgentSignalStore(fileURL: fileURL)
+    let now = Date(timeIntervalSince1970: 1_786_295_958)
+
+    try Data("stale".utf8).write(to: temporaryURL)
+    let written = try store.apply(.clearAll, at: now)
+    #expect(written.revision == 1)
+    #expect(!FileManager.default.fileExists(atPath: temporaryURL.path))
+
+    try FileManager.default.createDirectory(
+      at: temporaryURL, withIntermediateDirectories: false)
+    #expect(
+      performing: {
+        _ = try store.apply(.clearAll, at: now.addingTimeInterval(1))
+      },
+      throws: { error in
+        guard case IdleScreenAgentSignalStore.StoreError.posix(let operation, _) = error else {
+          return false
+        }
+        return operation == "remove-stale-temporary"
+      })
+  }
+
+  @Test("a backup path that cannot be replaced is reported as a publish failure")
+  func unpublishableBackupReportsPosixError() throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let fileURL = root.appending(path: "inbox-v1.json")
+    let store = IdleScreenAgentSignalStore(fileURL: fileURL)
+    let now = Date(timeIntervalSince1970: 1_786_295_958)
+    _ = try store.apply(.clearAll, at: now)
+    try FileManager.default.createDirectory(
+      at: fileURL.appendingPathExtension("previous"), withIntermediateDirectories: false)
+
+    #expect(
+      performing: {
+        _ = try store.apply(.clearAll, at: now.addingTimeInterval(1))
+      },
+      throws: { error in
+        guard case IdleScreenAgentSignalStore.StoreError.posix(let operation, _) = error else {
+          return false
+        }
+        return operation == "publish-snapshot"
+      })
+  }
+}

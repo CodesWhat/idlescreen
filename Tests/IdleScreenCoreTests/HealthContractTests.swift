@@ -596,3 +596,91 @@ private final class LockedBox<Value>: @unchecked Sendable {
     return value
   }
 }
+
+extension HealthContractTests {
+  @Test("among live reports of one process the most recently updated is preferred")
+  func preferredLiveReportIsMostRecent() {
+    for lifecycle in [IdleScreenLifecyclePhase.detached, .animating] {
+      let older = retentionReport(
+        .screenSaverExtension, pid: 4242, instance: "older", at: 100, lifecycle: lifecycle)
+      let newer = retentionReport(
+        .screenSaverExtension, pid: 4242, instance: "newer", at: 200, lifecycle: lifecycle)
+      let live: Set<String> = [older.reportIdentifier, newer.reportIdentifier]
+
+      for reports in [[older, newer], [newer, older]] {
+        #expect(
+          IdleScreenHealthSelection.preferredReport(
+            for: .screenSaverExtension, in: reports, liveReportIdentifiers: live) == newer)
+      }
+    }
+  }
+
+  @Test("a pid-bearing report retires the legacy per-process file and a pid-less one keeps its own")
+  func legacyFileRetirement() throws {
+    let directory = retentionDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = IdleScreenHealthStore(directoryURL: directory)
+    let build = IdleScreenBuildIdentity(
+      version: "0.1", buildNumber: "1", bundleIdentifier: "com.idlescreen.tests")
+    let legacy = IdleScreenProcessHealth(
+      process: .companionApp,
+      processIdentifier: nil,
+      lifecycle: .attached,
+      build: build,
+      updatedAt: Date(timeIntervalSince1970: 1),
+      issue: nil
+    )
+
+    try store.write(legacy)
+    #expect(try store.readAll() == [legacy])
+
+    let current = retentionReport(.companionApp, pid: 77, at: 2)
+    try store.write(current)
+    #expect(try store.readAll() == [current])
+  }
+
+  @Test("a writer waits out a briefly held directory lock instead of giving up")
+  func retentionWaitsForBrieflyHeldLock() throws {
+    let directory = retentionDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = IdleScreenHealthStore(directoryURL: directory, lockTimeout: 5)
+    for pid in 1...3 {
+      try store.write(retentionReport(.companionApp, pid: Int32(pid), at: Double(pid)))
+    }
+    let descriptor = open(directory.path, O_RDONLY)
+    #expect(descriptor >= 0)
+    #expect(flock(descriptor, LOCK_EX | LOCK_NB) == 0)
+    DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(150)) {
+      flock(descriptor, LOCK_UN)
+      close(descriptor)
+    }
+
+    let result = try store.enforceRetention(historicalLimitPerProcess: 0)
+
+    #expect(!result.skippedPruning)
+    #expect(result.retained.isEmpty)
+    #expect(result.removedReportIdentifiers.count == 3)
+  }
+
+  @Test("waiting on a held directory lock sleeps between attempts instead of spinning")
+  func lockWaitDoesNotSpin() throws {
+    let directory = retentionDirectory()
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = IdleScreenHealthStore(directoryURL: directory, lockTimeout: 0.3)
+    try store.write(retentionReport(.companionApp, pid: 1, at: 1))
+    let descriptor = open(directory.path, O_RDONLY)
+    #expect(descriptor >= 0)
+    #expect(flock(descriptor, LOCK_EX | LOCK_NB) == 0)
+
+    // The wait lasts 300 ms. A poll loop with no sleep burns about that much
+    // CPU on this thread; one that sleeps burns a few milliseconds.
+    let cpuStart = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
+    let result = try store.enforceRetention(historicalLimitPerProcess: 0)
+    let cpuSeconds = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - cpuStart) / 1e9
+    flock(descriptor, LOCK_UN)
+    close(descriptor)
+
+    #expect(result.skippedPruning)
+    #expect(cpuSeconds < 0.1)
+  }
+}
