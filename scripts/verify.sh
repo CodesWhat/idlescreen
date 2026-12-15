@@ -50,7 +50,6 @@ release_fixtures() {
   python3 ./scripts/test_xccov_to_lcov.py &&
     ./scripts/test-coverage-floor.sh &&
     python3 ./scripts/test_performance_r1_report.py &&
-    python3 ./scripts/test_muter_shards.py &&
     ./scripts/test-run-performance-r1.sh &&
     ./scripts/test-camera-gate-c8-soak-planner.py &&
     ./scripts/test-controlled-physical-soak.py &&

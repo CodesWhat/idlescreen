@@ -16,8 +16,8 @@ Build 71 shipped on December 14, 2026. See the
 
 - Trim a Saved Look name after the 64-character cut as well as before it, so
   the stored name no longer changes on the next load.
-- Fuzz the Core decoders with libFuzzer, mutation-test `IdleScreenCore` with
-  Muter, and add an XCUITest smoke suite for the companion app.
+- Add libFuzzer harnesses for the Core decoders, run manually, and an XCUITest
+  smoke suite for the companion app.
 - Add a strict SwiftLint gate with a baseline, a bit-for-bit repeatable-build
   check, a governance document and a security assurance case.
 
