@@ -268,6 +268,61 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             SWIFT_TREAT_WARNINGS_AS_ERRORS=YES
 
+  # The XCUITest smoke for the companion app. It lives here, not in its own
+  # path-filtered workflow, so build-and-test (the required check) covers it
+  # without a ruleset change. It uses the same fail-open gate as macos-verify
+  # and a skipped run counts as a pass in the aggregate.
+  ui-smoke:
+    name: ui-smoke
+    needs: [changes, receipt-check]
+    if: >-
+      ${{ !cancelled() &&
+      (needs.changes.result != 'success' || needs.changes.outputs.native != 'false') &&
+      (github.event_name != 'pull_request' ||
+      needs.receipt-check.result != 'success' ||
+      needs.receipt-check.outputs.reuse != 'true') }}
+    runs-on: macos-26
+    timeout-minutes: 30
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+            github.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            results-receiver.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the companion UI smoke tests
+        run: |
+          xcodebuild test \
+            -project IdleScreen.xcodeproj \
+            -scheme IdleScreenAppUITests \
+            -destination 'platform=macOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            -resultBundlePath "$RUNNER_TEMP/ui-smoke.xcresult" \
+            CODE_SIGN_IDENTITY=- \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM=
+
+      - name: Upload the result bundle
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ui-smoke-xcresult
+          path: ${{ runner.temp }}/ui-smoke.xcresult
+          if-no-files-found: warn
+          retention-days: 7
+
   # Website and docs browser checks. Still on macOS: the egress list and the
   # three-browser install are proven there, and moving them to Linux is a
   # separate change. Skipped for Swift-only and Markdown-only pull requests.
@@ -452,7 +507,7 @@ jobs:
   # jobs. Only success and skipped are passing results.
   build-and-test:
     name: build-and-test
-    needs: [changes, receipt-check, macos-verify, website, script-checks]
+    needs: [changes, receipt-check, macos-verify, ui-smoke, website, script-checks]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -481,7 +536,7 @@ jobs:
   # push, so any result other than success is a failure. Pull requests never
   # reach this job, so they never get a status-writing credential.
   receipt:
-    needs: [changes, receipt-check, macos-verify, website, coverage, qlty, script-checks]
+    needs: [changes, receipt-check, macos-verify, ui-smoke, website, coverage, qlty, script-checks]
     if: ${{ always() && github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

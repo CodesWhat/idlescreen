@@ -257,13 +257,11 @@ value. The job is separate from the required checks.
 
 The `IdleScreenAppUITests` scheme launches the companion app with XCUITest and
 checks that the main window appears and that each top-level section (Scene,
-Aquarium, Displays, Agents, Settings) can be selected. The `UI Smoke` workflow
-runs it on `macos-26` for pushes and pull requests to `main` and `dev/**`, but
-only when the change touches `Products/`, `Sources/`, `UITests/`,
-`project.yml`, `IdleScreen.xcodeproj/` or the workflow file itself. Changes
-outside those paths, such as `scripts/IdleScreenLaunchPolicyProbe.swift`, don't
-trigger it, so run the suite by hand or start the workflow with
-`workflow_dispatch` when you change them. The app is launched with `-IdleScreenUITesting YES`, which points window
+Aquarium, Displays, Agents, Settings) can be selected. The `ui-smoke` job in `ci-verify.yml` runs
+it on `macos-26` as part of the required `build-and-test` check. It uses the
+same gate as `macos-verify`, so it is skipped for changes that don't touch
+native code and for pull requests with a verified receipt for the same tree. To
+rerun it by hand, start the `UI Smoke` workflow with `workflow_dispatch`. The app is launched with `-IdleScreenUITesting YES`, which points window
 preferences at a throwaway defaults suite, and setup is marked complete so the
 tests never reach the install, camera or screen-recording prompts.
 

@@ -94,9 +94,9 @@ checkout_pin="uses: actions/checkout@$pin_comment"
 codecov_pin="uses: codecov/codecov-action@$pin_comment"
 harden_runner_pin="uses: step-security/harden-runner@$pin_comment"
 ci_coverage_block="$(sed -n '/^  coverage:$/,/^  qlty:$/p' "$ci_workflow")"
-if [[ "$(grep -Ec "$checkout_pin" "$ci_workflow" || true)" -ne 7 ]] ||
-   [[ "$(grep -Ec "$harden_runner_pin" "$ci_workflow" || true)" -ne 9 ]] ||
-   [[ "$(grep -Fc 'persist-credentials: false' "$ci_workflow" || true)" -ne 7 ]] ||
+if [[ "$(grep -Ec "$checkout_pin" "$ci_workflow" || true)" -ne 8 ]] ||
+   [[ "$(grep -Ec "$harden_runner_pin" "$ci_workflow" || true)" -ne 10 ]] ||
+   [[ "$(grep -Fc 'persist-credentials: false' "$ci_workflow" || true)" -ne 8 ]] ||
    ! grep -Fq 'permissions:' <<<"$ci_coverage_block" ||
    ! grep -Fq 'contents: read' <<<"$ci_coverage_block" ||
    ! grep -Fq 'id-token: write' <<<"$ci_coverage_block" ||
@@ -189,9 +189,9 @@ if [[ "$(grep -Fc "uses: CodesWhat/.github/actions/changes-gate@$reviewed_gate_s
    ! grep -Fq './scripts/verify-website-browsers.sh' <<<"$ci_website_block" ||
    [[ "$(grep -Fc './scripts/verify-website-browsers.sh' "$ci_workflow" || true)" -ne 1 ]] ||
    ! grep -Fq "if: \${{ always() && github.event_name == 'push' }}" <<<"$ci_receipt_block" ||
-   ! grep -Fq 'needs: [changes, receipt-check, macos-verify, website, coverage, qlty, script-checks]' <<<"$ci_receipt_block" ||
+   ! grep -Fq 'needs: [changes, receipt-check, macos-verify, ui-smoke, website, coverage, qlty, script-checks]' <<<"$ci_receipt_block" ||
    ! grep -Fq 'cancel-in-progress: ${{ github.event_name == '"'pull_request'"' }}' "$ci_workflow" ||
-   ! grep -Fq 'needs: [changes, receipt-check, macos-verify, website, script-checks]' "$ci_workflow" ||
+   ! grep -Fq 'needs: [changes, receipt-check, macos-verify, ui-smoke, website, script-checks]' "$ci_workflow" ||
    ! grep -Fq 'NEEDS: ${{ toJSON(needs) }}' "$ci_workflow" ||
    ! grep -Fq '            CHANGELOG.md' <<<"$ci_changes_block" ||
    ! grep -Fq './scripts/test-repository-layout.sh' <<<"$ci_script_checks_block" ||
@@ -203,11 +203,11 @@ if [[ "$(grep -Fc "uses: CodesWhat/.github/actions/changes-gate@$reviewed_gate_s
   echo "FAIL: CI must gate macOS work with the fail-open changes gate, keep required job names reporting, and record push-only tree receipts." >&2
   exit 1
 fi
-if [[ "$(grep -Fc 'runs-on: macos-26' "$ci_workflow" || true)" -ne 2 ]] ||
+if [[ "$(grep -Fc 'runs-on: macos-26' "$ci_workflow" || true)" -ne 3 ]] ||
    grep -Fq 'runs-on: macos-26' <<<"$ci_changes_block" ||
    grep -Fq 'runs-on: macos-26' <<<"$ci_receipt_check_block" ||
    grep -Fq 'runs-on: macos-26' <<<"$ci_receipt_block"; then
-  echo "FAIL: only macos-verify and website may use macOS in ci-verify.yml." >&2
+  echo "FAIL: only macos-verify, ui-smoke and website may use macOS in ci-verify.yml." >&2
   exit 1
 fi
 # Exercise the required check with the runner result GitHub reports when no host takes a job.
