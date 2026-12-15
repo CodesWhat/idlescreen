@@ -5,6 +5,11 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+### Changed
+
+- Tests now pin the SHA-256 hex digit boundaries and the scene library
+  partition, killing the mutation survivors from the first CI Muter run.
+
 ## [0.6.2] - 2026-12-14
 
 ### Added
