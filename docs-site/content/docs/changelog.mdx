@@ -10,6 +10,9 @@ All notable changes to idlescreen are documented here. The project follows
 
 ### Changed
 
+- The UI smoke tests now run as the `ui-smoke` job inside `ci-verify.yml`, so
+  the required `build-and-test` check covers them on every pull request. The
+  standalone UI Smoke workflow is manual-only.
 - The pre-push swift-format and SwiftLint checks now lint the commits being
   pushed, as pushed, instead of HEAD. `git push origin other-branch` from a
   checkout on a different branch used to lint the wrong code and skip the
