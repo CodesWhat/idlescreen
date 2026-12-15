@@ -200,13 +200,14 @@ struct CameraLeaseControllerTests {
     first.completeBegin(with: acceptedBeginReply())
     harness.scheduler.advance(by: 2)
 
+    let heartbeatReply = try #require(
+      IdleScreenCameraHeartbeatReply(
+        accepted: false,
+        errorCode: .invalidRequest,
+        errorMessage: "Lease expired"
+      ))
     first.completeHeartbeat(
-      with: try #require(
-        IdleScreenCameraHeartbeatReply(
-          accepted: false,
-          errorCode: .invalidRequest,
-          errorMessage: "Lease expired"
-        )))
+      with: heartbeatReply)
 
     #expect(first.invalidationCount == 1)
     #expect(harness.scheduler.nextPendingDelay == 0.25)
@@ -220,16 +221,17 @@ struct CameraLeaseControllerTests {
     harness.controller.start()
     let session = harness.connector.sessions[0]
 
+    let beginReply = try #require(
+      IdleScreenCameraBeginStreamReply(
+        accepted: false,
+        errorCode: .notAuthorized,
+        errorMessage: "Permission required",
+        leaseIdentifier: nil,
+        producerStreamEpoch: 0,
+        transportIdentifier: nil
+      ))
     session.completeBegin(
-      with: try #require(
-        IdleScreenCameraBeginStreamReply(
-          accepted: false,
-          errorCode: .notAuthorized,
-          errorMessage: "Permission required",
-          leaseIdentifier: nil,
-          producerStreamEpoch: 0,
-          transportIdentifier: nil
-        )))
+      with: beginReply)
 
     #expect(harness.controller.state == .fallback(reason: .authorizationDenied))
     #expect(harness.scheduler.nextPendingDelay == 0.25)

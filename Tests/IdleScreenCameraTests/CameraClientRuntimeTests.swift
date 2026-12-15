@@ -124,13 +124,14 @@ struct CameraClientRuntimeTests {
         ])
       #expect(harness.connections.transports[0].invalidationCount == 0)
 
+      let endReply = try #require(
+        IdleScreenCameraEndStreamReply(
+          accepted: true,
+          errorCode: .none,
+          errorMessage: nil
+        ))
       harness.remote.completeEnd(
-        with: try #require(
-          IdleScreenCameraEndStreamReply(
-            accepted: true,
-            errorCode: .none,
-            errorMessage: nil
-          )))
+        with: endReply)
 
       #expect(harness.connections.transports[0].invalidationCount == 1)
       harness.scheduler.advance(by: 30)
@@ -249,6 +250,7 @@ struct CameraClientRuntimeTests {
     let connections = RuntimeConnectionFactory(remote: RuntimeCameraRemote())
     let mappingFactory = RuntimeMappingFactory()
     let clock = RuntimeFrameClock()
+    let groupContainerURL = try #require(URL(string: "https://example.invalid/group-container"))
     let regularFileURL = FileManager.default.temporaryDirectory
       .appendingPathComponent("idlescreen-runtime-file-\(UUID().uuidString)")
     #expect(
@@ -259,7 +261,7 @@ struct CameraClientRuntimeTests {
     defer { try? FileManager.default.removeItem(at: regularFileURL) }
 
     for invalidURL in [
-      URL(string: "https://example.invalid/group-container")!,
+      groupContainerURL,
       regularFileURL,
       regularFileURL.appendingPathComponent("missing-container"),
     ] {
