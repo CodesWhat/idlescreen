@@ -86,7 +86,7 @@ struct CameraAgentSystemSourcesTests {
     // The dispatch source installs its kevent asynchronously, and SIGTERM is
     // ignored until then, so keep signalling until the handler fires.
     let deadline = Date().addingTimeInterval(5)
-    while terminations.count == 0 && Date() < deadline {
+    while terminations.count < 1 && Date() < deadline {
       kill(getpid(), SIGTERM)
       try? await Task.sleep(for: .milliseconds(50))
     }

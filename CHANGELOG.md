@@ -20,6 +20,8 @@ All notable changes to idlescreen are documented here. The project follows
   and display topology.
 - Force unwraps are gone from the sources and tests, and the SwiftLint baseline
   no longer carries any `force_unwrapping` entries.
+- The remaining SwiftLint findings are fixed and `.swiftlint-baseline.json` is
+  empty, so every SwiftLint finding now fails the gate.
 
 ## [0.6.2] - 2026-12-14
 

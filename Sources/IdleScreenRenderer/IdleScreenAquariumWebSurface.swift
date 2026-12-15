@@ -298,7 +298,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
   public func exportTank(id: String, name: String) async throws -> Data {
     let identity = try JSONEncoder().encode(["id": id, "name": name])
     let json = try await jsonQuery(
-      "window.idleScreenScene.exportTank(\(String(decoding: identity, as: UTF8.self)))")
+      "window.idleScreenScene.exportTank(\(try identity.jsonText()))")
     let data = Data(json.utf8)
     guard data.count <= 4_194_304 else {
       throw EditorError.rejected("Tank checkpoint is too large.")
@@ -310,7 +310,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     guard state == .paused else { throw SurfaceError.invalidState }
     let request = try JSONEncoder().encode(["assetID": assetID, "id": id])
     return try await editorQuery(
-      "window.idleScreenScene.addStock(\(String(decoding: request, as: UTF8.self)))")
+      "window.idleScreenScene.addStock(\(try request.jsonText()))")
   }
 
   public func prepareStockRemovalHistory(animalID: String, id: String, name: String) async throws
@@ -319,7 +319,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     guard state == .paused else { throw SurfaceError.invalidState }
     let request = try JSONEncoder().encode(["animalID": animalID, "id": id, "name": name])
     let result = try await stockQuery(
-      "window.idleScreenScene.prepareStockRemovalHistory(\(String(decoding: request, as: UTF8.self)))"
+      "window.idleScreenScene.prepareStockRemovalHistory(\(try request.jsonText()))"
     )
     guard let archive = result.archive else { throw EditorError.invalidResponse }
     return StockRemoval(checkpoint: result.checkpoint, archive: archive)
@@ -333,13 +333,13 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     }
     let request = try JSONEncoder().encode(["archive": text, "id": id, "name": name])
     return try await stockQuery(
-      "window.idleScreenScene.prepareStockRestoration(\(String(decoding: request, as: UTF8.self)))"
+      "window.idleScreenScene.prepareStockRestoration(\(try request.jsonText()))"
     ).checkpoint
   }
 
   public func reconcileStockPose(id: String) async throws -> EditorSnapshot {
     guard state == .paused else { throw SurfaceError.invalidState }
-    let argument = String(decoding: try JSONEncoder().encode(id), as: UTF8.self)
+    let argument = try JSONEncoder().encode(id).jsonText()
     return try await editorQuery("window.idleScreenScene.reconcileStockPose(\(argument))")
   }
 
@@ -354,7 +354,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     }
     let request = try JSONEncoder().encode(Request(settings: settings, id: id, name: name))
     return try await stockQuery(
-      "window.idleScreenScene.prepareSettings(\(String(decoding: request, as: UTF8.self)))"
+      "window.idleScreenScene.prepareSettings(\(try request.jsonText()))"
     ).checkpoint
   }
 
@@ -375,7 +375,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     guard state == .paused else { throw SurfaceError.invalidState }
     let request = try JSONEncoder().encode(["animalID": animalID, "id": id, "name": name])
     let json = try await jsonQuery(
-      "window.idleScreenScene.prepareStockRemoval(\(String(decoding: request, as: UTF8.self)))")
+      "window.idleScreenScene.prepareStockRemoval(\(try request.jsonText()))")
     let data = Data(json.utf8)
     guard data.count <= 4_194_304 else {
       throw EditorError.rejected("Tank checkpoint is too large.")
@@ -388,14 +388,14 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     guard data.count <= 4_194_304, let text = String(data: data, encoding: .utf8) else {
       throw EditorError.rejected("Tank checkpoint must be UTF-8 JSON under 4 MiB.")
     }
-    let argument = String(decoding: try JSONEncoder().encode(text), as: UTF8.self)
+    let argument = try JSONEncoder().encode(text).jsonText()
     return try await editorQuery("window.idleScreenScene.restoreTankJSON(\(argument))")
   }
 
   /// Rebuilds the tank in a built-in layout. Animals already in the tank stay.
   public func loadLayout(id: String) async throws -> EditorSnapshot {
     guard state == .paused else { throw SurfaceError.invalidState }
-    let argument = String(decoding: try JSONEncoder().encode(id), as: UTF8.self)
+    let argument = try JSONEncoder().encode(id).jsonText()
     return try await editorQuery("window.idleScreenScene.loadLayout(\(argument))")
   }
 
@@ -412,7 +412,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
   {
     let request = EditRequest(expectedRevision: expectedRevision, objects: objects)
     let data = try JSONEncoder().encode(request)
-    let json = String(decoding: data, as: UTF8.self)
+    let json = try data.jsonText()
     return try await editorQuery("window.idleScreenScene.applyPresetObjects(\(json))")
   }
 
@@ -421,7 +421,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
   {
     let request = EditRequest(expectedRevision: expectedRevision, objects: objects)
     let data = try JSONEncoder().encode(request)
-    let json = String(decoding: data, as: UTF8.self)
+    let json = try data.jsonText()
     return try await editorQuery("window.idleScreenScene.applyPlacedObjects(\(json))")
   }
 
@@ -429,7 +429,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     -> EditorSnapshot
   {
     let request = EditRequest(expectedRevision: expectedRevision, objects: objects)
-    let json = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
+    let json = try JSONEncoder().encode(request).jsonText()
     return try await editorQuery("window.idleScreenScene.applyEquipmentObjects(\(json))")
   }
 
@@ -439,7 +439,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     toolGeneration += 1
     let request = ToolRequest(
       tool: tool, generation: toolGeneration, selectedId: selectedID, assetId: assetID)
-    let argument = String(decoding: try JSONEncoder().encode(request), as: UTF8.self)
+    let argument = try JSONEncoder().encode(request).jsonText()
     return try await editorQuery("window.idleScreenScene.setEditorTool(\(argument))")
   }
 
@@ -675,5 +675,16 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
         }
       }
     }
+  }
+}
+
+extension Data {
+  /// JSON the encoder produced, as the text spliced into a script. Encoder
+  /// output is always UTF-8, so a failure here means the bytes weren't JSON.
+  fileprivate func jsonText() throws -> String {
+    guard let text = String(validating: self, as: UTF8.self) else {
+      throw IdleScreenAquariumWebSurface.EditorError.invalidResponse
+    }
+    return text
   }
 }

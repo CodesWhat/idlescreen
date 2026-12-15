@@ -5,7 +5,7 @@ import Testing
 
 @Suite("Security camera agent artifact provider")
 struct CameraAgentArtifactProviderTests {
-  private final class Bundle {
+  private final class HelperBundle {
     let root: URL
     let applicationURL: URL
     let helperURL: URL
@@ -99,7 +99,7 @@ struct CameraAgentArtifactProviderTests {
   }
 
   private func fingerprintError(
-    _ bundle: Bundle
+    _ bundle: HelperBundle
   ) -> CameraAgentArtifactProviderError? {
     do {
       _ = try SecurityCameraAgentEmbeddedArtifactProvider().fingerprint(for: bundle.request)
@@ -113,20 +113,20 @@ struct CameraAgentArtifactProviderTests {
 
   @Test("a helper directory without a launch agent plist is reported")
   func launchAgentMissing() throws {
-    let bundle = try Bundle()
+    let bundle = try HelperBundle()
     #expect(fingerprintError(bundle) == .launchAgentMissing(bundle.launchAgentURL.path))
   }
 
   @Test("a helper without bundle metadata is malformed")
   func malformedBundle() throws {
-    let bundle = try Bundle()
+    let bundle = try HelperBundle()
     try bundle.writeLaunchAgent()
     #expect(fingerprintError(bundle) == .malformedBundle(bundle.helperURL.path))
   }
 
   @Test("a bundle that names no executable is reported")
   func executableMissing() throws {
-    let bundle = try Bundle()
+    let bundle = try HelperBundle()
     try bundle.writeLaunchAgent()
     try bundle.writeInfoPlist(includeExecutable: false)
     #expect(fingerprintError(bundle) == .executableMissing(bundle.helperURL.path))
@@ -134,7 +134,7 @@ struct CameraAgentArtifactProviderTests {
 
   @Test("an executable symlinked outside the helper bundle is refused")
   func executableEscapesBundle() throws {
-    let bundle = try Bundle()
+    let bundle = try HelperBundle()
     try bundle.writeLaunchAgent()
     try bundle.writeInfoPlist()
     try FileManager.default.createSymbolicLink(
@@ -147,7 +147,7 @@ struct CameraAgentArtifactProviderTests {
 
   @Test("a missing provisioning profile is reported with its path")
   func provisioningProfileMissing() throws {
-    let bundle = try Bundle()
+    let bundle = try HelperBundle()
     try bundle.writeLaunchAgent()
     try bundle.writeInfoPlist()
     try bundle.installExecutable()
@@ -162,7 +162,7 @@ struct CameraAgentArtifactProviderTests {
 
   @Test("a provisioning profile symlinked outside the bundle is refused")
   func profileEscapesBundle() throws {
-    let bundle = try Bundle()
+    let bundle = try HelperBundle()
     try bundle.writeLaunchAgent()
     try bundle.writeInfoPlist()
     try bundle.installExecutable()
@@ -182,7 +182,7 @@ struct CameraAgentArtifactProviderTests {
       ("com.example.other", nil),
       (nil, "Contents/MacOS/Other"),
     ] as [(String?, String?)] {
-      let bundle = try Bundle()
+      let bundle = try HelperBundle()
       if let program {
         try bundle.writeLaunchAgent(label: label, program: program)
       } else {
@@ -198,7 +198,7 @@ struct CameraAgentArtifactProviderTests {
 
   @Test("an unreadable launch agent is not mistaken for a valid one")
   func garbageLaunchAgent() throws {
-    let bundle = try Bundle()
+    let bundle = try HelperBundle()
     try FileManager.default.createDirectory(
       at: bundle.launchAgentURL.deletingLastPathComponent(),
       withIntermediateDirectories: true
@@ -213,7 +213,7 @@ struct CameraAgentArtifactProviderTests {
 
   @Test("an unsigned helper fails static code validation")
   func unsignedHelper() throws {
-    let bundle = try Bundle()
+    let bundle = try HelperBundle()
     try bundle.writeLaunchAgent()
     try bundle.writeInfoPlist()
     try bundle.installExecutable()
@@ -228,7 +228,7 @@ struct CameraAgentArtifactProviderTests {
 
   @Test("an ad-hoc signed helper has no team identifier and is refused")
   func adHocSignedHelperHasNoTeam() throws {
-    let bundle = try Bundle()
+    let bundle = try HelperBundle()
     try bundle.writeLaunchAgent()
     try bundle.writeInfoPlist()
     try bundle.installExecutable()

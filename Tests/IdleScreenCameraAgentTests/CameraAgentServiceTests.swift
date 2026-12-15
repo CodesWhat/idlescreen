@@ -140,7 +140,7 @@ struct CameraAgentServiceTests {
     #expect(refreshed.status == .authorized)
     #expect(reply.accepted)
     #expect(harness.authorizationChecker.statusCount == 2)
-    #expect(harness.driver.invocations.filter(\.action.isPermissionRequest).isEmpty)
+    #expect(!harness.driver.invocations.contains { $0.action.isPermissionRequest })
     #expect(
       harness.driver.invocations.filter {
         if case .startCapture = $0.action { return true }
@@ -176,7 +176,7 @@ struct CameraAgentServiceTests {
     #expect(!diagnostic.captureActive)
     #expect(diagnostic.activeLeaseCount == 1)
     #expect(diagnostic.summary.contains("fallback-authorization-denied"))
-    #expect(harness.driver.invocations.filter(\.action.isPermissionRequest).isEmpty)
+    #expect(!harness.driver.invocations.contains { $0.action.isPermissionRequest })
   }
 
   @Test("the active-demand probe falls back on revocation and resumes after regrant")
@@ -213,7 +213,7 @@ struct CameraAgentServiceTests {
         if case .startCapture = $0.action { return true }
         return false
       }.count == 2)
-    #expect(harness.driver.invocations.filter(\.action.isPermissionRequest).isEmpty)
+    #expect(!harness.driver.invocations.contains { $0.action.isPermissionRequest })
   }
 
   @Test("the authorization probe stays inert without active lease demand")
@@ -258,7 +258,7 @@ struct CameraAgentServiceTests {
         if case .startCapture = $0.action { return true }
         return false
       }.count == 1)
-    #expect(harness.driver.invocations.filter(\.action.isPermissionRequest).isEmpty)
+    #expect(!harness.driver.invocations.contains { $0.action.isPermissionRequest })
   }
 
   @Test("multiple display leases share one clamped capture and stop only after the final release")
@@ -927,11 +927,11 @@ struct CameraAgentServiceTests {
 
     #expect(streaming.captureActive)
     #expect(streaming.summary.contains("status=streaming"))
-    #expect(harness.driver.invocations.filter(\.action.isPermissionRequest).isEmpty)
+    #expect(!harness.driver.invocations.contains { $0.action.isPermissionRequest })
 
     harness.service.receiveCaptureDriverEvent(.sleep)
     #expect(stopActionCount(in: harness.driver.invocations) == 1)
-    #expect(harness.driver.invocations.filter(\.action.isPermissionRequest).isEmpty)
+    #expect(!harness.driver.invocations.contains { $0.action.isPermissionRequest })
   }
 }
 

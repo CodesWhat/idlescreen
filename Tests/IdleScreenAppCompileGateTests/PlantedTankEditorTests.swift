@@ -1071,7 +1071,7 @@ private final class CheckpointHarness {
   }
 
   func savedCheckpointContains(_ id: String) async throws -> Bool? {
-    try await store.read().data.map { String(decoding: $0, as: UTF8.self).contains(id) }
+    try await store.read().data.map { String(validating: $0, as: UTF8.self)?.contains(id) ?? false }
   }
 
   func release() async {

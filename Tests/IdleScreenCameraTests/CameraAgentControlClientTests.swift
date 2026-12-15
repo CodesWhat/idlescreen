@@ -344,7 +344,7 @@ struct CameraAgentControlClientTests {
     #expect(callbackCount.value == 3)
     #expect(harness.scheduler.cancelledTaskCount == 3)
     #expect(events.values == [.invalidated(attempt: 48)])
-    #expect(harness.transport.events.filter { $0 == .invalidated }.isEmpty)
+    #expect(!harness.transport.events.contains(.invalidated))
 
     harness.scheduler.fireAll()
     session.authorizationStatus(

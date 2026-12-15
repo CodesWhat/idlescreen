@@ -45,7 +45,7 @@ extension WebGLSurfaceSuites {
       for _ in 0..<40 where released.contains(where: { $0.view != nil }) {
         try await Task.sleep(for: .milliseconds(50))
       }
-      #expect(released.filter { $0.view != nil }.count == 0)
+      #expect(!released.contains { $0.view != nil })
     }
 
     /// Hosted runners cap WebGL contexts, so each torn-down surface has to give back its web view and
@@ -68,9 +68,9 @@ extension WebGLSurfaceSuites {
       {
         try await Task.sleep(for: .milliseconds(50))
       }
-      #expect(released.filter { $0.view != nil }.isEmpty, "a torn-down surface kept its web view")
+      #expect(!released.contains { $0.view != nil }, "a torn-down surface kept its web view")
       #expect(
-        processes.filter(Self.isAlive).isEmpty, "a torn-down surface kept its WebContent process")
+        !processes.contains(where: Self.isAlive), "a torn-down surface kept its WebContent process")
     }
 
     @Test func aFailedLoadStillFreesItsWebViewOnceReleased() async throws {

@@ -78,12 +78,12 @@ struct HookConfigurationManagerTests {
       JSONSerialization.jsonObject(with: once) as? [String: Any]
     )
     #expect(installed["theme"] as? String == "dark")
-    #expect(String(decoding: once, as: UTF8.self).contains("my-existing-hook"))
+    #expect(try #require(String(validating: once, as: UTF8.self)).contains("my-existing-hook"))
 
     try manager.uninstall()
     #expect(!(try manager.isInstalled()))
     let removed = try Data(contentsOf: settingsURL)
-    let removedText = String(decoding: removed, as: UTF8.self)
+    let removedText = try #require(String(validating: removed, as: UTF8.self))
     #expect(removedText.contains("my-existing-hook"))
     #expect(!removedText.contains("--installation idlescreen-v1"))
     #expect(removedText.contains("\"theme\" : \"dark\""))

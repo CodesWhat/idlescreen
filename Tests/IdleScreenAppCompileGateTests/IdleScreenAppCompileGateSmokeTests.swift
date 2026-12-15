@@ -168,7 +168,7 @@ struct IdleScreenAppCompileGateSmokeTests {
     #expect(typed.shown == "IDLE")
     #expect(typed.phrase == "IDLE")
     let cleared = StudioScrollerPhraseField.cleaned("")
-    #expect(cleared.shown == "")
+    #expect(cleared.shown.isEmpty)
     #expect(cleared.phrase == nil)
   }
 

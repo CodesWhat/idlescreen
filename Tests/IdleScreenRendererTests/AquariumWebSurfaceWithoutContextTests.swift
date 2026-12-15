@@ -41,11 +41,10 @@ extension WebGLSurfaceSuites {
           at: directory, includingPropertiesForKeys: [.isRegularFileKey])
       )
       var files: Set<String> = []
-      for case let url as URL in enumerator {
-        if try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
-          files.insert(
-            String(url.resolvingSymlinksInPath().path.dropFirst(directory.path.count + 1)))
-        }
+      for case let url as URL in enumerator
+      where try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true {
+        files.insert(
+          String(url.resolvingSymlinksInPath().path.dropFirst(directory.path.count + 1)))
       }
       #expect(files == Set(scripts + ["index.html", "PROVENANCE.json", "vendor/LICENSE"]))
       #expect(

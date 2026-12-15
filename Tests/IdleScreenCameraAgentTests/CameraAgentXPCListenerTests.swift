@@ -470,7 +470,7 @@ private final class LockedConnections: @unchecked Sendable {
   }
 
   var isEmpty: Bool {
-    count == 0
+    lock.withLock { storage.isEmpty }
   }
 
   func append(_ connection: NSXPCConnection) {
