@@ -188,6 +188,14 @@ schemes:
       targets:
         - IdleScreenAppCompileGateTests
 
+  IdleScreenAppUITests:
+    build:
+      targets:
+        IdleScreenAppUITests: [test]
+    test:
+      targets:
+        - IdleScreenAppUITests
+
   # Deliberate C3 entry point. The outer app and nested helper use application-
   # shaped bundle targets (`.app` + `mh_execute`) because Xcode 26 registers
   # every `type: application` product unconditionally, including Archive-only
@@ -515,8 +523,8 @@ targets:
         CFBundleDisplayName: IdleScreen
         CFBundleExecutable: IdleScreenCameraAgent
         CFBundlePackageType: APPL
-        CFBundleVersion: "70"
-        CFBundleShortVersionString: "0.6.1"
+        CFBundleVersion: "71"
+        CFBundleShortVersionString: "0.6.2"
         LSBackgroundOnly: true
         LSUIElement: true
         NSCameraUsageDescription: "IdleScreen uses the camera only for camera-based screen saver effects you explicitly enable."
@@ -582,8 +590,8 @@ targets:
         CFBundleDisplayName: IdleScreen
         CFBundleExecutable: IdleScreenCameraAgent
         CFBundlePackageType: APPL
-        CFBundleVersion: "70"
-        CFBundleShortVersionString: "0.6.1"
+        CFBundleVersion: "71"
+        CFBundleShortVersionString: "0.6.2"
         LSBackgroundOnly: true
         LSUIElement: true
         NSCameraUsageDescription: "IdleScreen uses the camera only for camera-based screen saver effects you explicitly enable."
@@ -935,8 +943,8 @@ targets:
         ENABLE_APP_SANDBOX: YES
         APPLICATION_EXTENSION_API_ONLY: YES
         SKIP_INSTALL: YES
-        CURRENT_PROJECT_VERSION: "70"
-        MARKETING_VERSION: "0.6.1"
+        CURRENT_PROJECT_VERSION: "71"
+        MARKETING_VERSION: "0.6.2"
         CODE_SIGN_ENTITLEMENTS: Products/IdleScreenScreenSaver/IdleScreenScreenSaver.entitlements
         SWIFT_OBJC_BRIDGING_HEADER: Products/IdleScreenScreenSaver/Private/ScreenSaverPrivate.h
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../../../../Frameworks"
@@ -1229,6 +1237,20 @@ targets:
       - target: IdleScreenSystem
       - target: IdleScreenRenderer
 
+  IdleScreenAppUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: UITests/IdleScreenAppUITests
+    settings:
+      base:
+        PRODUCT_NAME: IdleScreenAppUITests
+        PRODUCT_BUNDLE_IDENTIFIER: com.idlescreen.app-ui-tests
+        MACOSX_DEPLOYMENT_TARGET: "26.0"
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: IdleScreenApp
+
   IdleScreenApp:
     type: application
     platform: macOS
@@ -1256,8 +1278,8 @@ targets:
         CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
         CFBundleName: IdleScreen
         CFBundleExecutable: IdleScreen
-        CFBundleShortVersionString: "0.6.1"
-        CFBundleVersion: "70"
+        CFBundleShortVersionString: "0.6.2"
+        CFBundleVersion: "71"
         IdleScreenAppGroupIdentifier: $(IDLESCREEN_APP_GROUP_IDENTIFIER)
         IdleScreenCameraAgentAppGroupIdentifier: $(IDLESCREEN_APP_GROUP_IDENTIFIER)
         IdleScreenCameraAgentMachServiceName: $(IDLESCREEN_CAMERA_AGENT_MACH_SERVICE_NAME)
@@ -1354,8 +1376,8 @@ targets:
         CFBundleName: IdleScreen
         CFBundleExecutable: IdleScreen
         CFBundlePackageType: APPL
-        CFBundleShortVersionString: "0.6.1"
-        CFBundleVersion: "70"
+        CFBundleShortVersionString: "0.6.2"
+        CFBundleVersion: "71"
         IdleScreenAppGroupIdentifier: $(IDLESCREEN_APP_GROUP_IDENTIFIER)
         IdleScreenCameraAgentAppGroupIdentifier: $(IDLESCREEN_APP_GROUP_IDENTIFIER)
         IdleScreenCameraAgentMachServiceName: $(IDLESCREEN_CAMERA_AGENT_MACH_SERVICE_NAME)

@@ -25,6 +25,7 @@
   <br>
   <a href="https://github.com/CodesWhat/idlescreen/actions/workflows/ci-verify.yml"><img src="https://github.com/CodesWhat/idlescreen/actions/workflows/ci-verify.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="https://securityscorecards.dev/viewer/?uri=github.com/CodesWhat/idlescreen"><img src="https://api.scorecard.dev/projects/github.com/CodesWhat/idlescreen/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://www.bestpractices.dev/projects/18129"><img src="https://www.bestpractices.dev/projects/18129/badge" alt="OpenSSF Best Practices"></a>
   <a href="https://codecov.io/gh/CodesWhat/idlescreen"><img src="https://codecov.io/gh/CodesWhat/idlescreen/graph/badge.svg" alt="Coverage"></a>
   <a href="https://qlty.sh/gh/CodesWhat/projects/idlescreen"><img src="https://qlty.sh/gh/CodesWhat/projects/idlescreen/maintainability.svg" alt="Maintainability"></a>
   <br>
@@ -37,8 +38,8 @@ companion Studio. The companion controls the look, the embedded extension
 renders it, and a separately signed camera agent owns the complete camera
 lifecycle.
 
-Current release: [v0.6.1](https://github.com/CodesWhat/idlescreen/releases/tag/v0.6.1)
-(build 70, December 6, 2026). Apple silicon only, macOS 26 (Tahoe); macOS 27 is untested.
+Current release: [v0.6.2](https://github.com/CodesWhat/idlescreen/releases/tag/v0.6.2)
+(build 71, December 14, 2026). Apple silicon only, macOS 26 (Tahoe); macOS 27 is untested.
 
 ## Contents
 
@@ -76,7 +77,7 @@ that copy and installs the new one.
 
 ## Not verified on a device
 
-Not verified on a device for 0.6.1:
+Not verified on a device for 0.6.2:
 
 - Sleep and wake.
 - Reboot and login.
@@ -109,10 +110,12 @@ WebKit's GPU process won't start without it. Nothing connects out: the
 aquarium page loads from the app bundle and its Content-Security-Policy blocks
 every connection.
 
-Version 0.6.1 holds the 3D aquarium still under Reduce Motion in the Scene tab
-preview and the Aquarium tab editor too, fixes fractional cell drift in the
-Scroller, and makes release verification replay the same in any shell locale.
-See the [changelog](CHANGELOG.md) for the complete release notes.
+Version 0.6.2 fixes one bug: a Saved Look name cut at the 64-character cap
+could end in a space, which the next load trimmed, so the stored name changed.
+The rest is test and build hardening: libFuzzer harnesses for the Core
+decoders, Muter mutation testing, an XCUITest smoke suite for the companion, a
+SwiftLint gate, a repeatable-build check, and governance and security assurance
+docs. See the [changelog](CHANGELOG.md) for the complete release notes.
 
 ## Screenshot
 
@@ -192,6 +195,9 @@ for chat. Report vulnerabilities privately through the
 
 Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before
 changing product topology, camera lifecycle, signing, or release tooling.
+
+Project governance is in [GOVERNANCE.md](GOVERNANCE.md), and the threat model
+and security design are in the [security assurance case](docs/SECURITY_ASSURANCE.md).
 
 ## CodesWhat Ecosystem
 

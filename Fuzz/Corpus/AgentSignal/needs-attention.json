@@ -1,0 +1,1 @@
+{"createdAt":"2026-09-21T14:13:20Z","eventID":"evt-1","expiresAt":"2026-09-21T14:15:20Z","message":"Two tests failed\nsee the log","nonce":"nonce-1","priority":10,"provider":"codex","schemaVersion":1,"sessionID":"sess-1","state":"needsAttention","title":"Build finished"}

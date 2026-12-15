@@ -50,6 +50,7 @@ release_fixtures() {
   python3 ./scripts/test_xccov_to_lcov.py &&
     ./scripts/test-coverage-floor.sh &&
     python3 ./scripts/test_performance_r1_report.py &&
+    python3 ./scripts/test_muter_shards.py &&
     ./scripts/test-run-performance-r1.sh &&
     ./scripts/test-camera-gate-c8-soak-planner.py &&
     ./scripts/test-controlled-physical-soak.py &&
@@ -96,6 +97,8 @@ release_build() {
 
 run_step clean-tree clean_tree
 run_step swift-format ./scripts/check-swift-format.sh changed
+run_step swiftlint ./scripts/check-swiftlint.sh all
+run_step swiftlint-gate-test ./scripts/test-swiftlint-gate.sh
 run_step qlty ./scripts/qlty-check-gate.sh all
 run_step workflow-security ./scripts/verify-workflows.sh
 run_step repository-contracts repository_contracts

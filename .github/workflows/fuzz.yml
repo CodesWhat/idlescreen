@@ -1,0 +1,94 @@
+name: Fuzz
+
+run-name: >-
+  ${{
+    github.event_name == 'schedule' && 'Fuzz - Nightly' ||
+    github.event_name == 'pull_request' && format('Fuzz - PR #{0}', github.event.pull_request.number) ||
+    format('Fuzz - {0}', github.ref_name)
+  }}
+
+# libFuzzer over the IdleScreenCore decoders. Xcode's Swift cannot link
+# -sanitize=fuzzer on macOS, so the harnesses in Fuzz/ build with the swift.org
+# toolchain pinned (version and sha256) in Fuzz/toolchain.pin.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds to fuzz each target (1 to 240, blank uses 120)
+        required: false
+        default: "120"
+        type: string
+  pull_request:
+    branches: [main, "dev/**"]
+    paths:
+      - "Fuzz/**"
+      - "Sources/IdleScreenCore/**"
+      - "scripts/run-fuzz.sh"
+      - "scripts/install-swift-toolchain.sh"
+      - ".github/workflows/fuzz.yml"
+
+concurrency:
+  group: fuzz-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: fuzz
+    runs-on: macos-26
+    timeout-minutes: 60
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+            download.swift.org:443
+            github.com:443
+            objects.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            results-receiver.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # 11 targets at 240 s is 44 min of fuzzing, which leaves roughly 16 min
+      # of the 60 min job timeout for the toolchain install and the release
+      # build. The cap is a margin, not a guarantee: a slow install can still
+      # eat it. Anything above it is rejected before the build starts.
+      - name: Validate the fuzz duration
+        env:
+          FUZZ_SECONDS: ${{ inputs.seconds || '120' }}
+        run: |
+          if [[ ! "$FUZZ_SECONDS" =~ ^[1-9][0-9]{0,2}$ ]] || (( FUZZ_SECONDS > 240 )); then
+            echo "::error::seconds must be a whole number from 1 to 240 with no leading zeros (got '$FUZZ_SECONDS'): longer runs leave too little of the 60 minute job timeout for the build"
+            exit 1
+          fi
+
+      - name: Install the pinned swift.org toolchain
+        run: ./scripts/install-swift-toolchain.sh
+
+      - name: Fuzz every decoder
+        env:
+          FUZZ_SECONDS: ${{ inputs.seconds || '120' }}
+        run: ./scripts/run-fuzz.sh all "$FUZZ_SECONDS"
+
+      - name: Upload crash and leak artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-findings
+          path: |
+            Fuzz/.build/artifacts/
+            Fuzz/.build/logs/
+          if-no-files-found: warn
+          retention-days: 14

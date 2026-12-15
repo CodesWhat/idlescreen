@@ -8,6 +8,57 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## Unreleased
 
+## 0.6.2 - 2026-12-14
+
+### Added
+
+- Add [GOVERNANCE.md](https://github.com/CodesWhat/idlescreen/blob/main/GOVERNANCE.md), which describes the lead-maintainer
+  model, how decisions, review and releases work, and the project's roles, and
+  a [security assurance case](https://github.com/CodesWhat/idlescreen/blob/main/docs/SECURITY_ASSURANCE.md) covering the threat
+  model, trust boundaries, design principles and known residual risks.
+- Add mutation testing for `IdleScreenCore` with Muter 17. `muter.conf.yml` runs
+  the `IdleScreenCore` scheme per mutant, and a weekly `Mutation Testing`
+  workflow mutates all of Core in eight shards, then posts the combined score and
+  the surviving mutants per file to the run summary. The score is advisory.
+- Fuzz the `IdleScreenCore` decoders with libFuzzer. A new `Fuzz/` package builds
+  one harness per decoder (shared configuration and its legacy import, agent
+  signals and inbox, agent integration, camera, creative settings, Saved Looks,
+  Pixel Materials, display topology and health reports) against the real Core
+  sources. `scripts/run-fuzz.sh` runs them, and a nightly `Fuzz` workflow does
+  the same with a pinned swift.org toolchain.
+- Add `scripts/check-build-repeatable.sh`, which builds the unsigned Release
+  app twice from a clean export of one commit and compares the SHA-256 of every
+  file in the two `IdleScreen.app` bundles. It exits non-zero on any difference
+  and needs no signing credentials. Every file matches except `Assets.car`,
+  where actool embeds a timestamp and random AppIcon rendition names; the
+  script reports that as `ACTOOL-ONLY`. See `docs/BUILDING.md`.
+- Add a UI smoke test suite for the companion app. It launches the app under
+  XCUITest with isolated preferences, then checks the main window and each
+  top-level section. It runs in CI only, in the new UI Smoke workflow.
+- Add SwiftLint 0.65.1 as a strict lint gate. `.swiftlint.yml` keeps the default
+  correctness rules and a few opt-ins, leaves layout to swift-format, and
+  `.swiftlint-baseline.json` records existing findings so only new ones fail.
+  `scripts/check-swiftlint.sh` runs in the pre-commit and pre-push hooks and in
+  CI, and the release is installed with a sha256 check by
+  `scripts/install-swiftlint.sh`.
+
+### Changed
+
+- Add property-based tests (fast-check) for the aquarium tank checkpoint codec. They
+  check that valid checkpoints round-trip unchanged and that malformed input
+  either loads or fails with the codec's own errors, never an uncaught one.
+  They run with the website unit tests.
+
+### Fixed
+
+- A Saved Look name cut at the 64-character cap could end in a space, which the
+  next load trimmed, so the stored name changed. The name is now trimmed after
+  the cut as well as before it.
+- A manual `Fuzz` run with a large `seconds` input could run into the 60 minute
+  job timeout and be killed with no output. The workflow now rejects anything
+  that is not a whole number from 1 to 240 before it builds, and a blank input
+  uses 120.
+
 ## 0.6.1 - 2026-12-06
 
 ### Added
@@ -26,6 +77,17 @@ All notable changes to idlescreen are documented here. The project follows
 
 ### Fixed
 
+- Release verification replays the same in any shell locale. The C3 archive
+  inventory and the R1 distribution tree inventory were hashed in `find -s`
+  order, which follows the caller's collation, so the same v0.6.0 archive gave
+  a different `archive_tree_sha256` under `LC_ALL=C.UTF-8` than under
+  `en_US.UTF-8`. Inventories are now bytewise, and new C3 and R1 manifests
+  record `archive_inventory_order=bytewise-v1` and `tree_inventory_order=bytewise-v1`.
+  Manifests from v0.4.0 through v0.6.0 have no such field and replay under
+  `en_US.UTF-8` collation, set explicitly, so they still match from any shell.
+  The C4 gate tree inventories, the SBOM symlink scan and the C3 profile
+  lookup use bytewise order too, so a C4 binding prepared before this change
+  needs to be prepared again.
 - The Scroller's cells are now a whole number of device pixels at any screen
   width and backing scale. Before, the grid was stretched to fill the display,
   so a cell could be a fraction of a pixel off and letter spacing drifted by up
@@ -341,7 +403,8 @@ Initial public release.
 - Private planning, raw evidence, design exports, and legacy recovery material
   are no longer part of the public source tree.
 
-[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/CodesWhat/idlescreen/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/CodesWhat/idlescreen/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/CodesWhat/idlescreen/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/CodesWhat/idlescreen/compare/v0.4.0...v0.5.0

@@ -23,7 +23,9 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
   private let logger = Logger(subsystem: "com.idlescreen.app", category: "WindowLifecycle")
   private var mainWindow: NSWindow?
   private var mainWindowIsEnteringFullScreen = false
-  private let navigation = IdleScreenCompanionNavigation(preferences: .standard)
+  private let navigation = IdleScreenCompanionNavigation(
+    preferences: IdleScreenAppDelegate.navigationPreferences(
+      arguments: ProcessInfo.processInfo.arguments))
   private let displayCoordinator = DisplaySceneCoordinator.shared
   private var displayHostToken: DisplaySceneHostToken?
   private lazy var cameraClient = Self.makeCameraClient(
@@ -33,6 +35,16 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
     model: IdleScreenAppModel.shared,
     cameraClient: cameraClient
   )
+
+  /// A UI-test launch gets a throwaway defaults suite, cleared on each launch,
+  /// so it never reads or writes the real window preferences.
+  nonisolated static func navigationPreferences(arguments: [String]) -> UserDefaults {
+    guard IdleScreenLaunchPolicy.isUITesting(arguments: arguments),
+      let suite = UserDefaults(suiteName: "com.idlescreen.app.ui-testing")
+    else { return .standard }
+    suite.removePersistentDomain(forName: "com.idlescreen.app.ui-testing")
+    return suite
+  }
 
   override init() {
     super.init()
@@ -171,7 +183,10 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
     window.delegate = self
     window.isReleasedWhenClosed = false
     window.center()
-    window.setFrameAutosaveName("IdleScreenMainWindow")
+    // A UI-test launch must not read or persist the real window frame.
+    if !IdleScreenLaunchPolicy.isUITesting(arguments: ProcessInfo.processInfo.arguments) {
+      window.setFrameAutosaveName("IdleScreenMainWindow")
+    }
     applyScreenAspectRatio(to: window)
     mainWindow = window
     window.makeKeyAndOrderFront(nil)

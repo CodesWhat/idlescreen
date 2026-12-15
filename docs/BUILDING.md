@@ -60,6 +60,24 @@ It reports a skip when either tool is unavailable because CI remains the
 authoritative workflow-security gate. Lefthook and Qlty are required for their
 respective local commands and fail when unavailable.
 
+## Linting
+
+SwiftLint 0.65.1 runs as a strict lint gate next to swift-format. Install the
+pinned release with
+`./scripts/install-swiftlint.sh 0.65.1 c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0 ~/.local/bin`
+(or any version-matched binary on `PATH`). The installer puts the binary in
+`~/.local/bin`, so that directory must be on `PATH`: add
+`export PATH="$HOME/.local/bin:$PATH"` to your shell profile. Then run
+`./scripts/check-swiftlint.sh changed` or `all`. When `changed` can't find a
+reliable base it lints everything. Rules live in `.swiftlint.yml`.
+Findings that predate the gate are recorded in `.swiftlint-baseline.json`, so
+only new violations fail. Fix a baselined finding and refresh the file with
+`swiftlint lint --write-baseline .swiftlint-baseline.json`. That command records
+new violations too, so run `./scripts/check-swiftlint.sh all --strict` and fix
+anything new first. The baseline diff in review should only remove entries,
+except for deliberate, explained additions. The pre-commit hook
+lints staged files and CI lints everything.
+
 ## Safe deterministic checks
 
 These checks do not install the app, register a helper or screen saver, request
@@ -172,6 +190,92 @@ check is the last step of the `coverage` job, after the upload, so a miss
 still publishes the report and the build job's later checks still run. `codecov.yml`
 sets the same 80% project target.
 
+### Mutation testing
+
+[Muter](https://github.com/muter-mutation-testing/muter) mutates
+`Sources/IdleScreenCore` and reruns the `IdleScreenCore` scheme once per mutant,
+so it is slow. Run it on a file or two locally and leave all of Core to CI. Install
+the pinned release (`.github/workflows/mutation.yml` holds the version and sha256),
+then run it from the repository root:
+
+```sh
+./scripts/install-muter.sh 17 77d8fd147fadb25d838e8673cfc78747bf6f17c1b73727197b77c20e3ab54210 "$HOME/.local/bin"
+mkdir -p .muter
+"$HOME/.local/bin/muter" run --skip-update-check --format json --output .muter/report.json \
+  --files-to-mutate Sources/IdleScreenCore/SavedLook.swift
+python3 -I scripts/muter_shards.py summary .muter/report.json
+```
+
+`muter.conf.yml` holds the `xcodebuild` command. Muter works in a copy of the
+project next to the checkout (`<checkout>_mutated`, with its logs in
+`<checkout>_muter_logs`), so delete both when you're done. `--files-to-mutate`
+skips the config's `exclude` list; `scripts/muter_shards.py` leaves out the
+generated and empty Core files for the CI shards.
+
+The `Mutation Testing` workflow runs weekly and on demand. It splits Core into
+eight shards by line count, writes the score and a per-file survivor list to the
+run summary, and uploads each shard's JSON report. A pull request that changes the
+Muter setup runs three small files instead. The score is advisory and gates
+nothing.
+
+### Fuzzing the Core decoders
+
+`Fuzz/` is a standalone SwiftPM package of libFuzzer harnesses over the
+`IdleScreenCore` decoders: the shared configuration and its legacy import, the
+agent signal inbox and single signals, agent integration settings, camera
+selection, creative settings, Saved Looks, Pixel Materials, display topology
+and health reports. `Fuzz/Sources/IdleScreenCore` is a symlink to the app's
+real sources, so the harnesses compile exactly the files that ship. Each one
+calls the decoder the app calls, then checks the invariants Core promises:
+values clamp into range, and a decoded value encodes and decodes to an equal
+value. Bad input must never trap.
+
+Xcode's Swift cannot link `-sanitize=fuzzer` on macOS, so the harnesses build
+with the swift.org toolchain pinned in `Fuzz/toolchain.pin`. Install it once
+into `~/Library/Developer/Toolchains` (no sudo; it checks the pinned sha256),
+then run a target or all of them for a bounded time:
+
+```sh
+./scripts/install-swift-toolchain.sh
+./scripts/run-fuzz.sh Configuration 60
+./scripts/run-fuzz.sh all 120
+```
+
+The script prints executions per second and the final coverage line for each
+target. Crash, leak and timeout inputs land in `Fuzz/.build/artifacts`; copy a
+real reproducer to `Fuzz/Crashes/` and run `Fuzz/.build/release/Fuzz<Target>
+<file>` to replay it. Seed inputs live in `Fuzz/Corpus/<Target>/`; grown corpora
+stay in the ignored `Fuzz/.build/corpus`. The `Fuzz` workflow runs every target
+nightly, on demand and on pull requests that touch `Fuzz/` or the Core
+sources, and uploads the findings of a failed run. A manual run takes a
+seconds-per-target input from 1 to 240 (blank uses 120). The cap keeps the 11
+targets to 44 minutes at most, which leaves roughly 16 minutes of the 60 minute
+job timeout for the toolchain install and build. The workflow rejects any other
+value. The job is separate from the required checks.
+
+## UI smoke tests
+
+The `IdleScreenAppUITests` scheme launches the companion app with XCUITest and
+checks that the main window appears and that each top-level section (Scene,
+Aquarium, Displays, Agents, Settings) can be selected. The `UI Smoke` workflow
+runs it on `macos-26` for pushes and pull requests to `main` and `dev/**`, but
+only when the change touches `Products/`, `Sources/`, `UITests/`,
+`project.yml`, `IdleScreen.xcodeproj/` or the workflow file itself. Changes
+outside those paths, such as `scripts/IdleScreenLaunchPolicyProbe.swift`, don't
+trigger it, so run the suite by hand or start the workflow with
+`workflow_dispatch` when you change them. The app is launched with `-IdleScreenUITesting YES`, which points window
+preferences at a throwaway defaults suite, and setup is marked complete so the
+tests never reach the install, camera or screen-recording prompts.
+
+The tests drive the real UI and take over the screen, so they are not part of
+the local checks. To run them by hand on a machine you are not using:
+
+```sh
+xcodebuild test -project IdleScreen.xcodeproj -scheme IdleScreenAppUITests \
+  -destination 'platform=macOS' -derivedDataPath /tmp/idlescreen-ui-smoke \
+  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+```
+
 ## Physical checks
 
 Scripts that install products, register services, open a camera, start the
@@ -257,6 +361,39 @@ manifest records no unsigned per-binary digests, so binaries are not compared.
 The comparison logic is covered by `scripts/test-release-reproducibility-fixtures.sh`,
 which runs without a build.
 
+### Repeatable build check
+
+`scripts/check-build-repeatable.sh [ref]` (default `HEAD`) checks that building
+the same source twice gives the same unsigned products. It needs no signing
+credentials. It exports the commit with `git archive` into a clean directory,
+builds the unsigned Release `IdleScreenApp` (`CODE_SIGNING_ALLOWED=NO`), moves
+`IdleScreen.app` aside, repeats with a fresh export at the same absolute path,
+and compares the SHA-256 of every file and symlink target in the two bundles,
+including the nested screen saver, the camera agent, `idlescreenctl` and the
+renderer framework. It prints one row per file and exits non-zero on any
+difference. Set `IDLESCREEN_REPEATABLE_KEEP=1` to keep the two bundles for
+diffing.
+
+The builds must run at the same path. The linker records the absolute path of
+every object file in each Mach-O debug map, so two different build directories
+change five binaries (`IdleScreen`, the screen saver, the camera agent,
+`idlescreenctl` and `IdleScreenRenderer`) for a reason unrelated to the source. Same-path builds need no extra build settings
+and `project.yml` is untouched. Ad-hoc linker signatures match, so nothing is
+stripped.
+
+One file never matches: `Contents/Resources/Assets.car`. Apple's actool writes
+the wall-clock build time into it and gives the AppIcon system-appearance
+renditions (from `design/icon/AppIcon.icon`) random UUID and pid names, which
+changes the bytes and the digests of those renditions. `SOURCE_DATE_EPOCH`
+doesn't affect it. The script compares an `assetutil --info` dump with only
+those timestamp, name and digest fields removed, reports the file as
+`ACTOOL-ONLY`, and fails unless `IDLESCREEN_ALLOW_ACTOOL_NONDETERMINISM=1` is
+set. Every other field in the catalog matches.
+
+Result on `02f29ad42d133cdf69da1d7278d9aa7bf8514f56`: 93 files compared, 92
+byte-identical, 1 `ACTOOL-ONLY` (`Assets.car`), 0 different, 0 missing. The run
+takes about 70 seconds.
+
 ### Notarization credentials
 
 When all three of these variables are set, the builder notarizes with the App
@@ -291,7 +428,7 @@ Replay a completed candidate with:
 
 ```sh
 ./scripts/verify-r1-release-candidate.sh \
-  /absolute/candidate/Distribution/idlescreen-0.6.1-build70.dmg \
+  /absolute/candidate/Distribution/idlescreen-0.6.2-build71.dmg \
   /absolute/candidate/IdleScreenR1ReleaseCandidateV1.txt
 ```
 
@@ -326,7 +463,7 @@ Generate and publish the SPDX 2.3 SBOM from the same verified manifest:
 ```sh
 ./scripts/generate-release-sbom.sh \
   /absolute/candidate/IdleScreenR1ReleaseCandidateV1.txt \
-  /absolute/output/idlescreen-0.6.1-build70.spdx.json
+  /absolute/output/idlescreen-0.6.2-build71.spdx.json
 ```
 
 The SBOM generator replays the candidate verifier, binds the final DMG SHA-256,
@@ -360,10 +497,10 @@ gh workflow run release-attest.yml --ref v0.4.0 -f tag=v0.4.0
 Verify each downloaded file with:
 
 ```sh
-gh attestation verify idlescreen-0.6.1-build70.dmg --repo CodesWhat/idlescreen
+gh attestation verify idlescreen-0.6.2-build71.dmg --repo CodesWhat/idlescreen
 gh attestation verify IdleScreenR1ReleaseCandidateV1.txt --repo CodesWhat/idlescreen
-gh attestation verify idlescreen-0.6.1-build70.spdx.json --repo CodesWhat/idlescreen
-gh attestation verify idlescreen-0.6.1-build70.dmg --repo CodesWhat/idlescreen \
+gh attestation verify idlescreen-0.6.2-build71.spdx.json --repo CodesWhat/idlescreen
+gh attestation verify idlescreen-0.6.2-build71.dmg --repo CodesWhat/idlescreen \
   --predicate-type https://spdx.dev/Document/v2.3
 ```
 

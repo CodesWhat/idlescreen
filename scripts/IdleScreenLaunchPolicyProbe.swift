@@ -83,6 +83,12 @@ enum IdleScreenLaunchPolicyProbe {
         ]
       )
     )
+    precondition(
+      IdleScreenLaunchPolicy.isUITesting(arguments: ["IdleScreen", "-IdleScreenUITesting", "YES"])
+    )
+    precondition(
+      !IdleScreenLaunchPolicy.isUITesting(arguments: ["IdleScreen", "-IdleScreenUITesting"]))
+    precondition(!IdleScreenLaunchPolicy.isUITesting(arguments: ["IdleScreen"]))
     print("PASS: companion launch policy distinguishes normal and background-probe launches.")
   }
 }

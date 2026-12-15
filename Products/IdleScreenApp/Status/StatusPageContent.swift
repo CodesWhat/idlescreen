@@ -19,6 +19,7 @@ struct StatusPageContent<Technical: View>: View {
           Button("Refresh", action: refresh)
             .buttonStyle(.designSecondary)
             .accessibilityHint("Checks IdleScreen again")
+            .accessibilityIdentifier("settings-refresh")
             .disabled(isRefreshing)
         }
         ScrollView {
