@@ -309,7 +309,7 @@ struct AgentSpriteLatticeTests {
     geometry.sceneColumns = 200
     geometry.width = 1_600
     let uncapped = AgentSpriteLayout.layer(poses: poses, geometry: geometry, cap: 100_000)
-    #expect(uncapped.halo.count > 0 && uncapped.quads.count > 100)
+    #expect(!uncapped.halo.isEmpty && uncapped.quads.count > 100)
 
     let quadsOnly = AgentSpriteLayout.layer(
       poses: poses, geometry: geometry, cap: uncapped.quads.count)

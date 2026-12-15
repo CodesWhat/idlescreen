@@ -214,10 +214,11 @@ struct SavedLookTests {
       try JSONDecoder().decode(IdleScreenSavedLook.self, from: encoded)
         == configuration.savedLooks[0])
 
-    let snapshotJSON = String(
-      decoding: try JSONEncoder().encode(configuration.savedLooks[0].snapshot),
-      as: UTF8.self
-    )
+    let snapshotJSON = try #require(
+      String(
+        validating: try JSONEncoder().encode(configuration.savedLooks[0].snapshot),
+        as: UTF8.self
+      ))
     let damaged = Data(
       """
       {"id":"\(id.uuidString)","name":"\\n\\n","snapshot":\(snapshotJSON)}

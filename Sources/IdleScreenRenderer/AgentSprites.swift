@@ -588,7 +588,7 @@ enum AgentSpriteLayout {
     /// Distance from the top of the view to the sprites' feet.
     var groundY: Double
     /// Set when the cells are not the view divided evenly.
-    var cellGrid: CellGrid? = nil
+    var cellGrid: CellGrid?
 
     var cellWidth: Double { cellGrid?.cellWidth ?? width / Double(max(1, columns)) }
     var cellHeight: Double { cellGrid?.cellHeight ?? height / Double(max(1, rows)) }

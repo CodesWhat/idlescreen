@@ -75,7 +75,7 @@ public func checkRoundTrip<T: Codable & Equatable>(_ value: T) {
   }
   require(
     thrice == again,
-    "\(T.self) changed across a second encode and decode:\n\(String(decoding: encoded, as: UTF8.self))\n\(String(decoding: reencoded, as: UTF8.self))"
+    "\(T.self) changed across a second encode and decode:\n\(String(bytes: encoded, encoding: .utf8) ?? "<invalid UTF-8>")\n\(String(bytes: reencoded, encoding: .utf8) ?? "<invalid UTF-8>")"
   )
 }
 

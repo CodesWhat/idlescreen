@@ -40,7 +40,10 @@ public struct IdleScreenAgentHookConfigurationManager: Sendable {
       withJSONObject: ["hooks": manager.managedHooks],
       options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
     )
-    return String(decoding: data, as: UTF8.self)
+    guard let text = String(validating: data, as: UTF8.self) else {
+      throw Error.malformedSettings
+    }
+    return text
   }
 
   public func install() throws {

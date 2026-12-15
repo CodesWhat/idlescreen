@@ -394,7 +394,7 @@ struct LegacyConfigurationMigrationTests {
     #expect(try decode("camera") == .camera)
     #expect(throws: DecodingError.self) { try decode("holographic") }
     #expect(
-      String(decoding: try JSONEncoder().encode([IdleScreenSource.camera]), as: UTF8.self)
+      String(validating: try JSONEncoder().encode([IdleScreenSource.camera]), as: UTF8.self)
         == "[\"camera\"]"
     )
   }

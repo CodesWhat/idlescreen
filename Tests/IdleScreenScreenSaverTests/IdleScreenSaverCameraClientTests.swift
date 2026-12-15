@@ -887,13 +887,14 @@ struct IdleScreenCompactMailboxSamplingTests {
     let read = try mailbox.mapping.withStablePointSamples(
       columns: IdleScreenRendererCameraFrame.productionColumns,
       rows: IdleScreenRendererCameraFrame.productionRows,
-      copyingSamplesWhen: { _ in true }
-    ) { descriptor, samples in
-      IdleScreenCameraGlyphSampler.rendererSample(
-        descriptor: descriptor,
-        samples: samples
-      )
-    }
+      copyingSamplesWhen: { _ in true },
+      { descriptor, samples in
+        IdleScreenCameraGlyphSampler.rendererSample(
+          descriptor: descriptor,
+          samples: samples
+        )
+      }
+    )
     guard case .frame(let sample)? = read else { return nil }
     return sample
   }
@@ -906,7 +907,7 @@ struct IdleScreenCompactMailboxSamplingTests {
         descriptor: descriptor,
         pixels: pixels
       )
-    } ?? nil
+    }.flatMap { $0 }
   }
 
   @Test(

@@ -178,7 +178,7 @@ private final class IdleScreenCameraPOSIXMappedRegion: IdleScreenCameraMappedReg
         mappedByteCount: byteCount
       )
     }
-    guard destination.count > 0 else { return }
+    guard !destination.isEmpty else { return }
     guard let destinationAddress = destination.baseAddress else {
       throw IdleScreenCameraFrameMappingError.invalidCopyRange(
         offset: offset,

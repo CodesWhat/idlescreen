@@ -547,7 +547,7 @@ struct CameraFrameMappingTests {
         return "unknown"
       }
       let terminated = brand.prefix { $0 != 0 }
-      return String(decoding: terminated, as: UTF8.self)
+      return String(validating: terminated, as: UTF8.self) ?? "unknown"
     #else
       return "unknown"
     #endif

@@ -40,10 +40,9 @@ struct StatusView: View {
       showsInspector: navigation.isInspectorVisible,
       detailsInitiallyExpanded: detailsInitiallyExpanded,
       perform: perform,
-      refresh: { model.refresh() }
-    ) {
-      technicalRows
-    }
+      refresh: { model.refresh() },
+      technical: { technicalRows }
+    )
     .onAppear {
       model.refresh()
       cameraClient.cameraDiagnosticsDidAppear()

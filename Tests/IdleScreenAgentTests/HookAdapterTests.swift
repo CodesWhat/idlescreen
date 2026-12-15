@@ -35,7 +35,8 @@ struct HookAdapterTests {
       nonce: "nonce-1"
     )
     let signal = try #require(mutation.signal)
-    let encoded = try String(decoding: JSONEncoder().encode(signal), as: UTF8.self)
+    let encoded = try #require(
+      String(validating: JSONEncoder().encode(signal), as: UTF8.self))
 
     #expect(signal.state == state)
     #expect(signal.provider == .codex)
