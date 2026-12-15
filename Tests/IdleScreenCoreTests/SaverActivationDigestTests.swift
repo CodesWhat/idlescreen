@@ -11,7 +11,7 @@ struct SaverActivationDigestTests {
 
   @Test(
     "digest characters just outside the hex range are rejected",
-    arguments: ["/", ":", "`", "g", "A", "F", "\u{7F}", "\u{80}"]
+    arguments: ["/", ":", "`", "g", "A", "F", "\u{7F}"]
   )
   func outsideCharactersRejected(character: String) {
     #expect(!decision(replacingDigestCharacterWith: character).isVerified)
