@@ -10,8 +10,8 @@ useful after it ships.
 
 ## v0.6.2
 
-Status: in progress. The last GA is `v0.6.1` (build 70, December 6, 2026).
-This release is prepared as `0.6.2` build 71. The
+Build 71 shipped on December 14, 2026. See the
+[GitHub release](https://github.com/CodesWhat/idlescreen/releases/tag/v0.6.2). The
 [changelog](../CHANGELOG.md) has the user-facing detail.
 
 - Trim a Saved Look name after the 64-character cut as well as before it, so
