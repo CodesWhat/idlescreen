@@ -272,9 +272,9 @@ struct DesignLanguageRenderTests {
   }
 
   @Test("the palette resolves from the appearance it is given, with no workspace state")
-  func paletteFollowsAppearance() {
-    let light = NSAppearance(named: .aqua)!
-    let dark = NSAppearance(named: .darkAqua)!
+  func paletteFollowsAppearance() throws {
+    let light = try #require(NSAppearance(named: .aqua))
+    let dark = try #require(NSAppearance(named: .darkAqua))
     #expect(!light.isDarkAqua && !light.isHighContrast)
     #expect(dark.isDarkAqua && !dark.isHighContrast)
     func resolve(_ color: NSColor, _ appearance: NSAppearance) -> NSColor {
@@ -286,11 +286,11 @@ struct DesignLanguageRenderTests {
   }
 
   @Test("every Aqua variant resolves through bestMatch, never by name alone")
-  func appearanceVariantsResolveThroughBestMatch() {
-    #expect(NSAppearance(named: .aqua)!.variant == .aqua)
-    #expect(NSAppearance(named: .darkAqua)!.variant == .darkAqua)
+  func appearanceVariantsResolveThroughBestMatch() throws {
+    #expect(try #require(NSAppearance(named: .aqua)).variant == .aqua)
+    #expect(try #require(NSAppearance(named: .darkAqua)).variant == .darkAqua)
     for name in NSAppearance.variants {
-      let appearance = NSAppearance(named: name)!
+      let appearance = try #require(NSAppearance(named: name))
       let variant = appearance.variant
       #expect(variant == appearance.bestMatch(from: NSAppearance.variants))
       #expect(variant != nil)

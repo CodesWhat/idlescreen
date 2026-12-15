@@ -1153,8 +1153,9 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     guard let buffer = spriteQuadBuffers[bufferIndex] else { return false }
     let count = min(quads.count, capacity)
     quads.withUnsafeBytes { source in
+      guard let sourceAddress = source.baseAddress else { return }
       buffer.contents().copyMemory(
-        from: source.baseAddress!,
+        from: sourceAddress,
         byteCount: count * MemoryLayout<AgentSpriteQuad>.stride
       )
     }
@@ -1194,8 +1195,9 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     }
     let count = min(overrides.count, AgentSpriteLayout.hardCap)
     overrides.withUnsafeBytes { source in
+      guard let sourceAddress = source.baseAddress else { return }
       spriteBuffer.contents().copyMemory(
-        from: source.baseAddress!,
+        from: sourceAddress,
         byteCount: count * MemoryLayout<AgentSpriteCellOverride>.stride
       )
     }

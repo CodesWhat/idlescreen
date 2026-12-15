@@ -631,10 +631,11 @@ public final class CameraFrameMailboxWriter: @unchecked Sendable {
     at byteOffset: Int
   ) {
     var littleEndian = value.littleEndian
-    _ = withUnsafeBytes(of: &littleEndian) { bytes in
+    withUnsafeBytes(of: &littleEndian) { bytes in
+      guard let source = bytes.baseAddress else { return }
       memcpy(
         mappedAddress.advanced(by: byteOffset),
-        bytes.baseAddress!,
+        source,
         bytes.count
       )
     }

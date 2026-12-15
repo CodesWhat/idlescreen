@@ -239,7 +239,7 @@ struct DemoScrollerTests {
   }
 
   @Test("a longest phrase under Reduce Motion fits a finer grid; short phrases keep theirs")
-  func reduceMotionLongPhraseFits() {
+  func reduceMotionLongPhraseFits() throws {
     let size = CGSize(width: 1920, height: 1080)
     let text = String(repeating: "W", count: 32)
     let need = Scroller.stillTextCells(characterCount: 32)
@@ -264,8 +264,10 @@ struct DemoScrollerTests {
     #expect(block >= 1)
     #expect(origin >= 0)
     #expect(origin + need <= layout.sceneColumns)
-    #expect(ink.first! >= 0 && ink.last! < layout.sceneColumns)
-    #expect(ink.first! > 0 && ink.last! < layout.sceneColumns - 1)
+    let inkFirst = try #require(ink.first)
+    let inkLast = try #require(ink.last)
+    #expect(inkFirst >= 0 && inkLast < layout.sceneColumns)
+    #expect(inkFirst > 0 && inkLast < layout.sceneColumns - 1)
 
     // A short phrase already fits, so its layout is the same as before.
     let shortNeed = Scroller.stillTextCells(characterCount: 5)
@@ -424,9 +426,9 @@ struct DemoScrollerTests {
   }
 
   @Test("the clock text is HH:MM")
-  func clockText() {
+  func clockText() throws {
     var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(identifier: "UTC")!
+    calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
     let date = Date(timeIntervalSince1970: 1_700_000_000 + 7 * 3600 + 5 * 60 - 22 * 3600)
     let text = Scroller.clockText(at: date, calendar: calendar)
     #expect(text.count == 5)

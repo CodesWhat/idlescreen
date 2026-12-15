@@ -59,9 +59,8 @@ private final class SampledMailboxRegion: IdleScreenCameraMappedRegion {
         mappedByteCount: byteCount
       )
     }
-    _ = source.withUnsafeBytes {
-      memcpy(address, $0.baseAddress!.advanced(by: start), destination.count)
-    }
+    UnsafeMutableRawBufferPointer(start: address, count: destination.count)
+      .copyBytes(from: source[start..<(start + destination.count)])
   }
 }
 

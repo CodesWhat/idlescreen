@@ -981,7 +981,10 @@ private final class TestEnvironment: @unchecked Sendable {
 
   func makeIdentifier() -> UUID {
     defer { nextIdentifier += 1 }
-    return UUID(uuidString: String(format: "00000000-0000-0000-0000-%012llu", nextIdentifier))!
+    let identifier = UUID(
+      uuidString: String(format: "00000000-0000-0000-0000-%012llu", nextIdentifier))
+    guard let identifier else { preconditionFailure("Fixture identifier is not a valid UUID") }
+    return identifier
   }
 }
 

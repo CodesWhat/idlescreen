@@ -153,12 +153,13 @@ struct SiteCaptureTests {
       bytes.swapAt(index, index + 2)
       bytes[index + 3] = 255
     }
+    let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
     let image = try #require(
       bytes.withUnsafeMutableBytes { buffer in
         CGContext(
           data: buffer.baseAddress, width: width, height: height,
           bitsPerComponent: 8, bytesPerRow: width * 4,
-          space: CGColorSpace(name: CGColorSpace.sRGB)!,
+          space: colorSpace,
           bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
         )?.makeImage()
       })
