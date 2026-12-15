@@ -627,8 +627,10 @@ public struct IdleScreenCameraBGRAPointSamples: Equatable, Sendable {
       columns: columns,
       rows: rows
     ) { offset, destination in
-      guard let address = destination.baseAddress else { return }
-      memcpy(address, pixels.baseAddress!.advanced(by: offset), destination.count)
+      guard let address = destination.baseAddress,
+        let source = pixels.baseAddress
+      else { return }
+      memcpy(address, source.advanced(by: offset), destination.count)
     }
   }
 

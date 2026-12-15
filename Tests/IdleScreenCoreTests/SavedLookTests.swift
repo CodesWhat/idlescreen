@@ -70,12 +70,9 @@ struct SavedLookTests {
     #expect(replaced.savedLooks[0].snapshot.creative.pattern == .aurora)
     #expect(replaced.savedLooks[0].snapshot.source == .generative)
     #expect(replaced.savedLooks[1].snapshot.creative.pattern == .plasma)
-    #expect(
-      throws: IdleScreenSavedLookError.notFound(
-        UUID(uuidString: "00000000-0000-0000-0000-000000000001")!)
-    ) {
-      try configuration.replacingSavedLook(
-        id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!)
+    let missingID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+    #expect(throws: IdleScreenSavedLookError.notFound(missingID)) {
+      try configuration.replacingSavedLook(id: missingID)
     }
   }
 

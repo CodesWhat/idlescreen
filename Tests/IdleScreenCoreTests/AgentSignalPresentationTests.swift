@@ -71,7 +71,7 @@ struct AgentSignalPresentationTests {
   @Test("temporary looks overlay the renderer input without mutating durable configuration")
   func appliesTemporaryLookInMemory() throws {
     let now = Date(timeIntervalSince1970: 1_786_295_958)
-    let lookID = UUID(uuidString: "B3882715-1CDD-4EA0-AB97-38CB66772DD7")!
+    let lookID = try #require(UUID(uuidString: "B3882715-1CDD-4EA0-AB97-38CB66772DD7"))
     var lookSource = IdleScreenConfiguration.default
     lookSource.appearance.palette = "Ocean"
     let withLook = try lookSource.savingCurrentLook(id: lookID, named: "Ocean")

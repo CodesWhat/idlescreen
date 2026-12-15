@@ -1836,34 +1836,37 @@ private final class ManualCompanionScheduledWork: IdleScreenCompanionCameraSched
 private func authorizationReply(
   _ status: IdleScreenCameraAuthorizationStatus
 ) -> IdleScreenCameraAuthorizationReply {
-  IdleScreenCameraAuthorizationReply(
-    accepted: true,
-    status: status,
-    errorCode: .none,
-    errorMessage: nil
-  )!
+  wireFixture(
+    IdleScreenCameraAuthorizationReply(
+      accepted: true,
+      status: status,
+      errorCode: .none,
+      errorMessage: nil
+    ))
 }
 
 private func rejectedAuthorizationReply() -> IdleScreenCameraAuthorizationReply {
-  IdleScreenCameraAuthorizationReply(
-    accepted: false,
-    status: .unavailable,
-    errorCode: .notAuthorized,
-    errorMessage: "Camera agent rejected the request"
-  )!
+  wireFixture(
+    IdleScreenCameraAuthorizationReply(
+      accepted: false,
+      status: .unavailable,
+      errorCode: .notAuthorized,
+      errorMessage: "Camera agent rejected the request"
+    ))
 }
 
 private func rejectedDiagnosticSnapshot() -> IdleScreenCameraDiagnosticSnapshot {
-  IdleScreenCameraDiagnosticSnapshot(
-    accepted: false,
-    errorCode: .notAuthorized,
-    errorMessage: "Camera agent rejected the diagnostic request",
-    authorizationStatus: .unavailable,
-    captureActive: false,
-    activeLeaseCount: 0,
-    producerStreamEpoch: 0,
-    summary: "rejected"
-  )!
+  wireFixture(
+    IdleScreenCameraDiagnosticSnapshot(
+      accepted: false,
+      errorCode: .notAuthorized,
+      errorMessage: "Camera agent rejected the diagnostic request",
+      authorizationStatus: .unavailable,
+      captureActive: false,
+      activeLeaseCount: 0,
+      producerStreamEpoch: 0,
+      summary: "rejected"
+    ))
 }
 
 private func diagnosticSnapshot(
@@ -1875,20 +1878,21 @@ private func diagnosticSnapshot(
   processIdentifier: Int32 = fixtureAgentProcessIdentifier,
   processIncarnationEpoch: UInt64 = 70_001
 ) -> IdleScreenCameraDiagnosticSnapshot {
-  IdleScreenCameraDiagnosticSnapshot(
-    accepted: true,
-    errorCode: .none,
-    errorMessage: nil,
-    agentIdentity: cameraAgentIdentity(
-      processIdentifier: processIdentifier,
-      processIncarnationEpoch: processIncarnationEpoch
-    ),
-    authorizationStatus: authorizationStatus,
-    captureActive: captureActive,
-    activeLeaseCount: activeLeaseCount,
-    producerStreamEpoch: producerStreamEpoch,
-    summary: summary
-  )!
+  wireFixture(
+    IdleScreenCameraDiagnosticSnapshot(
+      accepted: true,
+      errorCode: .none,
+      errorMessage: nil,
+      agentIdentity: cameraAgentIdentity(
+        processIdentifier: processIdentifier,
+        processIncarnationEpoch: processIncarnationEpoch
+      ),
+      authorizationStatus: authorizationStatus,
+      captureActive: captureActive,
+      activeLeaseCount: activeLeaseCount,
+      producerStreamEpoch: producerStreamEpoch,
+      summary: summary
+    ))
 }
 
 private func makeDiagnosticSnapshot(
@@ -1915,25 +1919,33 @@ private func cameraAgentIdentity(
   processIdentifier: Int32,
   processIncarnationEpoch: UInt64
 ) -> IdleScreenCameraAgentIdentity {
-  IdleScreenCameraAgentIdentity(
-    processIdentifier: processIdentifier,
-    processIncarnationEpoch: processIncarnationEpoch,
-    bundleIdentifier: "com.idlescreen.camera-agent.dev",
-    serviceIdentifier: "com.idlescreen.camera-agent.dev",
-    bundleVersion: "1",
-    marketingVersion: "1.0",
-    signingIdentifier: "com.idlescreen.camera-agent.dev",
-    teamIdentifier: "ABCDE12345",
-    codeDirectoryHash: String(repeating: "a", count: 40),
-    executableSHA256: String(repeating: "b", count: 64),
-    launchAgentSHA256: String(repeating: "c", count: 64),
-    provisioningProfileSHA256: String(repeating: "d", count: 64),
-    sourceAppPath: "/Applications/IdleScreen.app"
-  )!
+  wireFixture(
+    IdleScreenCameraAgentIdentity(
+      processIdentifier: processIdentifier,
+      processIncarnationEpoch: processIncarnationEpoch,
+      bundleIdentifier: "com.idlescreen.camera-agent.dev",
+      serviceIdentifier: "com.idlescreen.camera-agent.dev",
+      bundleVersion: "1",
+      marketingVersion: "1.0",
+      signingIdentifier: "com.idlescreen.camera-agent.dev",
+      teamIdentifier: "ABCDE12345",
+      codeDirectoryHash: String(repeating: "a", count: 40),
+      executableSHA256: String(repeating: "b", count: 64),
+      launchAgentSHA256: String(repeating: "c", count: 64),
+      provisioningProfileSHA256: String(repeating: "d", count: 64),
+      sourceAppPath: "/Applications/IdleScreen.app"
+    ))
 }
 
 @MainActor
 private func settleCallbacks() async {
   await Task.yield()
   await Task.yield()
+}
+
+/// The wire initializers return nil when a field fails validation. These
+/// fixtures are constant and valid, so a nil is a test bug and traps.
+private func wireFixture<Value>(_ value: Value?) -> Value {
+  guard let value else { preconditionFailure("Fixture failed wire validation") }
+  return value
 }

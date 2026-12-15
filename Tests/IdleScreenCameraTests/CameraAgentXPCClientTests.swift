@@ -239,12 +239,13 @@ private final class RecordingCameraRemote: NSObject,
   ) {
     _ = request
     reply(
-      IdleScreenCameraAuthorizationReply(
-        accepted: true,
-        status: .authorized,
-        errorCode: .none,
-        errorMessage: nil
-      )!)
+      wireFixture(
+        IdleScreenCameraAuthorizationReply(
+          accepted: true,
+          status: .authorized,
+          errorCode: .none,
+          errorMessage: nil
+        )))
   }
 
   func requestAuthorization(
@@ -253,12 +254,13 @@ private final class RecordingCameraRemote: NSObject,
   ) {
     _ = request
     reply(
-      IdleScreenCameraAuthorizationReply(
-        accepted: false,
-        status: .authorized,
-        errorCode: .notAuthorized,
-        errorMessage: "Not available to this client"
-      )!)
+      wireFixture(
+        IdleScreenCameraAuthorizationReply(
+          accepted: false,
+          status: .authorized,
+          errorCode: .notAuthorized,
+          errorMessage: "Not available to this client"
+        )))
   }
 
   func beginStream(
@@ -267,14 +269,15 @@ private final class RecordingCameraRemote: NSObject,
   ) {
     beginRequests.append(request)
     reply(
-      IdleScreenCameraBeginStreamReply(
-        accepted: true,
-        errorCode: .none,
-        errorMessage: nil,
-        leaseIdentifier: "lease_test-3",
-        producerStreamEpoch: 8,
-        transportIdentifier: "camera/frame-mailbox.bin"
-      )!)
+      wireFixture(
+        IdleScreenCameraBeginStreamReply(
+          accepted: true,
+          errorCode: .none,
+          errorMessage: nil,
+          leaseIdentifier: "lease_test-3",
+          producerStreamEpoch: 8,
+          transportIdentifier: "camera/frame-mailbox.bin"
+        )))
   }
 
   func heartbeat(
@@ -283,11 +286,12 @@ private final class RecordingCameraRemote: NSObject,
   ) {
     heartbeatRequests.append(request)
     reply(
-      IdleScreenCameraHeartbeatReply(
-        accepted: true,
-        errorCode: .none,
-        errorMessage: nil
-      )!)
+      wireFixture(
+        IdleScreenCameraHeartbeatReply(
+          accepted: true,
+          errorCode: .none,
+          errorMessage: nil
+        )))
   }
 
   func endStream(
@@ -296,11 +300,12 @@ private final class RecordingCameraRemote: NSObject,
   ) {
     endRequests.append(request)
     reply(
-      IdleScreenCameraEndStreamReply(
-        accepted: true,
-        errorCode: .none,
-        errorMessage: nil
-      )!)
+      wireFixture(
+        IdleScreenCameraEndStreamReply(
+          accepted: true,
+          errorCode: .none,
+          errorMessage: nil
+        )))
   }
 
   func diagnosticSnapshot(
@@ -309,17 +314,18 @@ private final class RecordingCameraRemote: NSObject,
   ) {
     _ = request
     reply(
-      IdleScreenCameraDiagnosticSnapshot(
-        accepted: true,
-        errorCode: .none,
-        errorMessage: nil,
-        agentIdentity: makeXPCClientAgentIdentity(),
-        authorizationStatus: .authorized,
-        captureActive: false,
-        activeLeaseCount: 0,
-        producerStreamEpoch: 0,
-        summary: "idle"
-      )!)
+      wireFixture(
+        IdleScreenCameraDiagnosticSnapshot(
+          accepted: true,
+          errorCode: .none,
+          errorMessage: nil,
+          agentIdentity: makeXPCClientAgentIdentity(),
+          authorizationStatus: .authorized,
+          captureActive: false,
+          activeLeaseCount: 0,
+          producerStreamEpoch: 0,
+          summary: "idle"
+        )))
   }
 
   func cameraDeviceSnapshot(
@@ -356,4 +362,11 @@ private func beginRequest() -> IdleScreenCameraBeginStreamRequest? {
     maximumFramesPerSecond: 30,
     mailboxSlotCount: 2
   )
+}
+
+/// The wire initializers return nil when a field fails validation. These
+/// fixtures are constant and valid, so a nil is a test bug and traps.
+private func wireFixture<Value>(_ value: Value?) -> Value {
+  guard let value else { preconditionFailure("Fixture failed wire validation") }
+  return value
 }

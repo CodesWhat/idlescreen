@@ -346,12 +346,13 @@ struct SaverThumbnailCaptureTests {
 
   private func write(bytes input: [UInt8], width: Int, height: Int, to url: URL) throws -> Double {
     var bytes = input
+    let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
     let image = try #require(
       bytes.withUnsafeMutableBytes { buffer in
         CGContext(
           data: buffer.baseAddress, width: width, height: height,
           bitsPerComponent: 8, bytesPerRow: width * 4,
-          space: CGColorSpace(name: CGColorSpace.sRGB)!,
+          space: colorSpace,
           bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
         )?.makeImage()
       })

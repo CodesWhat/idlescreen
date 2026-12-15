@@ -151,31 +151,40 @@ struct IdleScreenSyntheticHostedGateViewControllerTests {
     activeLeaseCount: Int = 0,
     producerStreamEpoch: UInt64 = 0
   ) -> IdleScreenCameraDiagnosticSnapshot {
-    let identity = IdleScreenCameraAgentIdentity(
-      processIdentifier: processIdentifier,
-      processIncarnationEpoch: 7,
-      bundleIdentifier: "com.idlescreen.camera-agent",
-      serviceIdentifier: "group.com.idlescreen.shared.camera-agent",
-      bundleVersion: "1",
-      marketingVersion: "0.1",
-      signingIdentifier: "com.idlescreen.camera-agent",
-      teamIdentifier: "3524374A2S",
-      codeDirectoryHash: String(repeating: "a", count: 40),
-      executableSHA256: String(repeating: "b", count: 64),
-      launchAgentSHA256: String(repeating: "c", count: 64),
-      provisioningProfileSHA256: String(repeating: "d", count: 64),
-      sourceAppPath: "/Applications/IdleScreen.app"
-    )!
-    return IdleScreenCameraDiagnosticSnapshot(
-      accepted: true,
-      errorCode: .none,
-      errorMessage: nil,
-      agentIdentity: identity,
-      authorizationStatus: .authorized,
-      captureActive: captureActive,
-      activeLeaseCount: activeLeaseCount,
-      producerStreamEpoch: producerStreamEpoch,
-      summary: "fixture"
-    )!
+    let identity = wireFixture(
+      IdleScreenCameraAgentIdentity(
+        processIdentifier: processIdentifier,
+        processIncarnationEpoch: 7,
+        bundleIdentifier: "com.idlescreen.camera-agent",
+        serviceIdentifier: "group.com.idlescreen.shared.camera-agent",
+        bundleVersion: "1",
+        marketingVersion: "0.1",
+        signingIdentifier: "com.idlescreen.camera-agent",
+        teamIdentifier: "3524374A2S",
+        codeDirectoryHash: String(repeating: "a", count: 40),
+        executableSHA256: String(repeating: "b", count: 64),
+        launchAgentSHA256: String(repeating: "c", count: 64),
+        provisioningProfileSHA256: String(repeating: "d", count: 64),
+        sourceAppPath: "/Applications/IdleScreen.app"
+      ))
+    return wireFixture(
+      IdleScreenCameraDiagnosticSnapshot(
+        accepted: true,
+        errorCode: .none,
+        errorMessage: nil,
+        agentIdentity: identity,
+        authorizationStatus: .authorized,
+        captureActive: captureActive,
+        activeLeaseCount: activeLeaseCount,
+        producerStreamEpoch: producerStreamEpoch,
+        summary: "fixture"
+      ))
   }
+}
+
+/// The wire initializers return nil when a field fails validation. These
+/// fixtures are constant and valid, so a nil is a test bug and traps.
+private func wireFixture<Value>(_ value: Value?) -> Value {
+  guard let value else { preconditionFailure("Fixture failed wire validation") }
+  return value
 }
