@@ -32,7 +32,7 @@ All notable changes to idlescreen are documented here. The project follows
 
 - A few buffer copies now return early on a nil address instead of crashing.
 - The app's executable-path lookup returns nil for a path that isn't valid
-  UTF-8 instead of crashing.
+  UTF-8, instead of a path with the bad bytes replaced.
 
 ## [0.6.2] - 2026-12-14
 
