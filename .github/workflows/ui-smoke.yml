@@ -1,24 +1,8 @@
+# CI runs the UI smoke inside ci-verify.yml's build-and-test, so it is a
+# required check. This workflow is only for a manual rerun.
 name: UI Smoke
 
 on:
-  push:
-    branches: [main, "dev/**"]
-    paths:
-      - "Products/**"
-      - "Sources/**"
-      - "UITests/**"
-      - "project.yml"
-      - "IdleScreen.xcodeproj/**"
-      - ".github/workflows/ui-smoke.yml"
-  pull_request:
-    branches: [main, "dev/**"]
-    paths:
-      - "Products/**"
-      - "Sources/**"
-      - "UITests/**"
-      - "project.yml"
-      - "IdleScreen.xcodeproj/**"
-      - ".github/workflows/ui-smoke.yml"
   workflow_dispatch:
 
 concurrency:

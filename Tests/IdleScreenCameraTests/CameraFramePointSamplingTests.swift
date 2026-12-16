@@ -59,9 +59,8 @@ private final class SampledMailboxRegion: IdleScreenCameraMappedRegion {
         mappedByteCount: byteCount
       )
     }
-    _ = source.withUnsafeBytes {
-      memcpy(address, $0.baseAddress!.advanced(by: start), destination.count)
-    }
+    UnsafeMutableRawBufferPointer(start: address, count: destination.count)
+      .copyBytes(from: source[start..<(start + destination.count)])
   }
 }
 
@@ -198,8 +197,9 @@ struct CameraFramePointSamplingTests {
     let read = try fixture.mapping.withStablePointSamples(
       columns: columns,
       rows: rows,
-      copyingSamplesWhen: { _ in true }
-    ) { descriptor, samples in (descriptor, samples) }
+      copyingSamplesWhen: { _ in true },
+      { descriptor, samples in (descriptor, samples) }
+    )
     guard case .frame((let descriptor, let samples))? = read else {
       Issue.record("Expected stable samples")
       return
@@ -247,11 +247,12 @@ struct CameraFramePointSamplingTests {
     }
     var bodyCount = 0
     let read = try fixture.mapping.withStablePointSamples(
-      columns: 16, rows: 9, copyingSamplesWhen: { _ in true }
-    ) { _, samples in
-      bodyCount += 1
-      return samples.bytes
-    }
+      columns: 16, rows: 9, copyingSamplesWhen: { _ in true },
+      { _, samples in
+        bodyCount += 1
+        return samples.bytes
+      }
+    )
     guard case .frame(let bytes)? = read else {
       Issue.record("Expected a retried stable result")
       return
@@ -273,8 +274,9 @@ struct CameraFramePointSamplingTests {
     )
     var bodyCount = 0
     let read = try fixture.mapping.withStablePointSamples(
-      columns: 4, rows: 4, copyingSamplesWhen: { _ in true }
-    ) { _, _ in bodyCount += 1 }
+      columns: 4, rows: 4, copyingSamplesWhen: { _ in true },
+      { _, _ in bodyCount += 1 }
+    )
     #expect(read == nil)
     #expect(bodyCount == 0)
   }
@@ -283,8 +285,9 @@ struct CameraFramePointSamplingTests {
   func rejectedDescriptorCopiesNoSamples() throws {
     let fixture = try SamplingFixture(width: 8, height: 8, paddingBytes: 0)
     let read = try fixture.mapping.withStablePointSamples(
-      columns: 4, rows: 4, copyingSamplesWhen: { _ in false }
-    ) { _, _ in () }
+      columns: 4, rows: 4, copyingSamplesWhen: { _ in false },
+      { _, _ in () }
+    )
     guard case .descriptor(let descriptor)? = read else {
       Issue.record("Expected descriptor-only read")
       return
@@ -301,15 +304,17 @@ struct CameraFramePointSamplingTests {
       throws: IdleScreenCameraBGRAPointSamples.SamplingError.invalidGrid(columns: 0, rows: 4)
     ) {
       try fixture.mapping.withStablePointSamples(
-        columns: 0, rows: 4, copyingSamplesWhen: { _ in true }
-      ) { _, _ in () }
+        columns: 0, rows: 4, copyingSamplesWhen: { _ in true },
+        { _, _ in () }
+      )
     }
     let odd = try SamplingFixture(
       width: 8, height: 8, paddingBytes: 0, generations: [3, 3, 3]
     )
     let read = try odd.mapping.withStablePointSamples(
-      columns: 4, rows: 4, copyingSamplesWhen: { _ in true }
-    ) { _, _ in () }
+      columns: 4, rows: 4, copyingSamplesWhen: { _ in true },
+      { _, _ in () }
+    )
     #expect(read == nil)
   }
 }

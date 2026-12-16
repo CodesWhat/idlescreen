@@ -872,7 +872,7 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
           ? Double(view.drawableSize.height / view.bounds.height) : 1
       )
       let grid = prepared.dimensions
-      guard grid.count > 0,
+      guard !grid.isEmpty,
         let instanceBuffer = instanceBuffers[bufferIndex],
         let drawable = view.currentDrawable,
         let renderPassDescriptor = view.currentRenderPassDescriptor,
@@ -1153,8 +1153,9 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     guard let buffer = spriteQuadBuffers[bufferIndex] else { return false }
     let count = min(quads.count, capacity)
     quads.withUnsafeBytes { source in
+      guard let sourceAddress = source.baseAddress else { return }
       buffer.contents().copyMemory(
-        from: source.baseAddress!,
+        from: sourceAddress,
         byteCount: count * MemoryLayout<AgentSpriteQuad>.stride
       )
     }
@@ -1194,8 +1195,9 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     }
     let count = min(overrides.count, AgentSpriteLayout.hardCap)
     overrides.withUnsafeBytes { source in
+      guard let sourceAddress = source.baseAddress else { return }
       spriteBuffer.contents().copyMemory(
-        from: source.baseAddress!,
+        from: sourceAddress,
         byteCount: count * MemoryLayout<AgentSpriteCellOverride>.stride
       )
     }
@@ -2080,6 +2082,7 @@ private struct GridDimensions {
   let rows: Int
 
   var count: Int { columns * rows }
+  var isEmpty: Bool { columns == 0 || rows == 0 }
 
   static let empty = GridDimensions(columns: 0, rows: 0)
 }
@@ -2089,13 +2092,13 @@ private struct PreparedGrid {
   let cameraInput: CameraComputeInput?
   let pixelMaterialsInput: PixelMaterialsComputeInput?
   let usesProceduralCompute: Bool
-  var aquariumInput: AquariumComputeInput? = nil
+  var aquariumInput: AquariumComputeInput?
   /// One cell's share of the view, when it isn't 1 over the grid size because
   /// the grid is cut to whole device pixels and runs past the view's edge.
-  var cellExtent: SIMD2<Float>? = nil
+  var cellExtent: SIMD2<Float>?
   /// The Scroller's slice of the shared scene, which the sprite layer needs to
   /// place its halo on the Scroller's real cells.
-  var scrollerLayout: IdleScreenDemoScroller.SceneLayout? = nil
+  var scrollerLayout: IdleScreenDemoScroller.SceneLayout?
 
   /// True when a GPU kernel fills the instance buffer, so sparse overrides
   /// must follow it on the GPU rather than touch the buffer from the CPU.

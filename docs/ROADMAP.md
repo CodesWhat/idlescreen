@@ -1,6 +1,6 @@
 # IdleScreen roadmap
 
-Last updated: December 14, 2026
+Last updated: December 16, 2026
 
 IdleScreen 0.1 is a released public product. The companion app, modern
 screen-saver extension, Metal renderer, camera agent, multi-display planner,
@@ -8,16 +8,28 @@ Pixel Materials, Saved Looks, and optional local agent signals are implemented.
 This roadmap tracks the current release and the compatibility work that remains
 useful after it ships.
 
+## v0.6.3
+
+Status: in progress. The last GA is `v0.6.2` (build 71, December 14, 2026).
+This release is prepared as `0.6.3` build 72. The
+[changelog](../CHANGELOG.md) has the user-facing detail.
+
+- Return early on a nil address in a few buffer copies, and return nil from the
+  app's executable-path lookup for a non-UTF-8 path.
+- Remove force unwraps and fix every SwiftLint finding, so the baseline is empty.
+- Gate `build-and-test` on the UI smoke tests, lint the pushed commits in the
+  pre-push hook, and drop mutation testing and scheduled fuzzing.
+
 ## v0.6.2
 
-Status: in progress. The last GA is `v0.6.1` (build 70, December 6, 2026).
-This release is prepared as `0.6.2` build 71. The
+Build 71 shipped on December 14, 2026. See the
+[GitHub release](https://github.com/CodesWhat/idlescreen/releases/tag/v0.6.2). The
 [changelog](../CHANGELOG.md) has the user-facing detail.
 
 - Trim a Saved Look name after the 64-character cut as well as before it, so
   the stored name no longer changes on the next load.
-- Fuzz the Core decoders with libFuzzer, mutation-test `IdleScreenCore` with
-  Muter, and add an XCUITest smoke suite for the companion app.
+- Add libFuzzer harnesses for the Core decoders, run manually, and an XCUITest
+  smoke suite for the companion app.
 - Add a strict SwiftLint gate with a baseline, a bit-for-bit repeatable-build
   check, a governance document and a security assurance case.
 

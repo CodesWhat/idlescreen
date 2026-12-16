@@ -178,7 +178,7 @@ private final class IdleScreenCameraPOSIXMappedRegion: IdleScreenCameraMappedReg
         mappedByteCount: byteCount
       )
     }
-    guard destination.count > 0 else { return }
+    guard !destination.isEmpty else { return }
     guard let destinationAddress = destination.baseAddress else {
       throw IdleScreenCameraFrameMappingError.invalidCopyRange(
         offset: offset,
@@ -627,8 +627,10 @@ public struct IdleScreenCameraBGRAPointSamples: Equatable, Sendable {
       columns: columns,
       rows: rows
     ) { offset, destination in
-      guard let address = destination.baseAddress else { return }
-      memcpy(address, pixels.baseAddress!.advanced(by: offset), destination.count)
+      guard let address = destination.baseAddress,
+        let source = pixels.baseAddress
+      else { return }
+      memcpy(address, source.advanced(by: offset), destination.count)
     }
   }
 

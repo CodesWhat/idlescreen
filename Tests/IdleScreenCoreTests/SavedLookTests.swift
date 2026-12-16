@@ -70,12 +70,9 @@ struct SavedLookTests {
     #expect(replaced.savedLooks[0].snapshot.creative.pattern == .aurora)
     #expect(replaced.savedLooks[0].snapshot.source == .generative)
     #expect(replaced.savedLooks[1].snapshot.creative.pattern == .plasma)
-    #expect(
-      throws: IdleScreenSavedLookError.notFound(
-        UUID(uuidString: "00000000-0000-0000-0000-000000000001")!)
-    ) {
-      try configuration.replacingSavedLook(
-        id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!)
+    let missingID = try #require(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+    #expect(throws: IdleScreenSavedLookError.notFound(missingID)) {
+      try configuration.replacingSavedLook(id: missingID)
     }
   }
 
@@ -217,10 +214,11 @@ struct SavedLookTests {
       try JSONDecoder().decode(IdleScreenSavedLook.self, from: encoded)
         == configuration.savedLooks[0])
 
-    let snapshotJSON = String(
-      decoding: try JSONEncoder().encode(configuration.savedLooks[0].snapshot),
-      as: UTF8.self
-    )
+    let snapshotJSON = try #require(
+      String(
+        validating: try JSONEncoder().encode(configuration.savedLooks[0].snapshot),
+        as: UTF8.self
+      ))
     let damaged = Data(
       """
       {"id":"\(id.uuidString)","name":"\\n\\n","snapshot":\(snapshotJSON)}

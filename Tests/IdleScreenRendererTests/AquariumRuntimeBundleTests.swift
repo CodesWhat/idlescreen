@@ -958,7 +958,8 @@ extension WebGLSurfaceSuites {
           injectionTime: .atDocumentStart, forMainFrameOnly: true))
       try await source.loadRetryingTransientWebGLFailure(
         sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
-      let setupJSON = String(decoding: try JSONEncoder().encode(setup), as: UTF8.self)
+      let setupJSON = try #require(
+        String(validating: try JSONEncoder().encode(setup), as: UTF8.self))
       _ = try await tankScript(
         source, "aquariumStudy.setSceneStyle(\(setupJSON)); JSON.stringify(true)")
       _ = try await source.beginEditing()
@@ -983,7 +984,7 @@ extension WebGLSurfaceSuites {
       _ = try await snapshot(source, frames: 5)
       try await source.pause()
       let savedData = try await source.exportTank(id: "tank-one", name: "Living tank")
-      let saved = String(decoding: savedData, as: UTF8.self)
+      let saved = try #require(String(validating: savedData, as: UTF8.self))
       let savedValue = try #require(
         JSONSerialization.jsonObject(with: Data(saved.utf8)) as? [String: Any])
       let target = IdleScreenAquariumWebSurface()
@@ -1301,7 +1302,8 @@ extension WebGLSurfaceSuites {
       _ surface: IdleScreenAquariumWebSurface,
       point: IdleScreenAquariumWebSurface.PositionCm
     ) async throws {
-      let argument = String(decoding: try JSONEncoder().encode(point), as: UTF8.self)
+      let argument = try #require(
+        String(validating: try JSONEncoder().encode(point), as: UTF8.self))
       _ = try await tankScript(
         surface,
         """

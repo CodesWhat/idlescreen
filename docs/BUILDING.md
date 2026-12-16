@@ -190,34 +190,6 @@ check is the last step of the `coverage` job, after the upload, so a miss
 still publishes the report and the build job's later checks still run. `codecov.yml`
 sets the same 80% project target.
 
-### Mutation testing
-
-[Muter](https://github.com/muter-mutation-testing/muter) mutates
-`Sources/IdleScreenCore` and reruns the `IdleScreenCore` scheme once per mutant,
-so it is slow. Run it on a file or two locally and leave all of Core to CI. Install
-the pinned release (`.github/workflows/mutation.yml` holds the version and sha256),
-then run it from the repository root:
-
-```sh
-./scripts/install-muter.sh 17 77d8fd147fadb25d838e8673cfc78747bf6f17c1b73727197b77c20e3ab54210 "$HOME/.local/bin"
-mkdir -p .muter
-"$HOME/.local/bin/muter" run --skip-update-check --format json --output .muter/report.json \
-  --files-to-mutate Sources/IdleScreenCore/SavedLook.swift
-python3 -I scripts/muter_shards.py summary .muter/report.json
-```
-
-`muter.conf.yml` holds the `xcodebuild` command. Muter works in a copy of the
-project next to the checkout (`<checkout>_mutated`, with its logs in
-`<checkout>_muter_logs`), so delete both when you're done. `--files-to-mutate`
-skips the config's `exclude` list; `scripts/muter_shards.py` leaves out the
-generated and empty Core files for the CI shards.
-
-The `Mutation Testing` workflow runs weekly and on demand. It splits Core into
-eight shards by line count, writes the score and a per-file survivor list to the
-run summary, and uploads each shard's JSON report. A pull request that changes the
-Muter setup runs three small files instead. The score is advisory and gates
-nothing.
-
 ### Fuzzing the Core decoders
 
 `Fuzz/` is a standalone SwiftPM package of libFuzzer harnesses over the
@@ -245,25 +217,24 @@ The script prints executions per second and the final coverage line for each
 target. Crash, leak and timeout inputs land in `Fuzz/.build/artifacts`; copy a
 real reproducer to `Fuzz/Crashes/` and run `Fuzz/.build/release/Fuzz<Target>
 <file>` to replay it. Seed inputs live in `Fuzz/Corpus/<Target>/`; grown corpora
-stay in the ignored `Fuzz/.build/corpus`. The `Fuzz` workflow runs every target
-nightly, on demand and on pull requests that touch `Fuzz/` or the Core
-sources, and uploads the findings of a failed run. A manual run takes a
+stay in the ignored `Fuzz/.build/corpus`. The harness is kept
+and run manually: the `Fuzz` workflow is `workflow_dispatch` only (no nightly or
+pull request runs), and it uploads the findings of a failed run. The project
+has no mutation testing. A run takes a
 seconds-per-target input from 1 to 240 (blank uses 120). The cap keeps the 11
 targets to 44 minutes at most, which leaves roughly 16 minutes of the 60 minute
 job timeout for the toolchain install and build. The workflow rejects any other
-value. The job is separate from the required checks.
+value. The job is not part of the required checks.
 
 ## UI smoke tests
 
 The `IdleScreenAppUITests` scheme launches the companion app with XCUITest and
 checks that the main window appears and that each top-level section (Scene,
-Aquarium, Displays, Agents, Settings) can be selected. The `UI Smoke` workflow
-runs it on `macos-26` for pushes and pull requests to `main` and `dev/**`, but
-only when the change touches `Products/`, `Sources/`, `UITests/`,
-`project.yml`, `IdleScreen.xcodeproj/` or the workflow file itself. Changes
-outside those paths, such as `scripts/IdleScreenLaunchPolicyProbe.swift`, don't
-trigger it, so run the suite by hand or start the workflow with
-`workflow_dispatch` when you change them. The app is launched with `-IdleScreenUITesting YES`, which points window
+Aquarium, Displays, Agents, Settings) can be selected. The `ui-smoke` job in `ci-verify.yml` runs
+it on `macos-26` as part of the required `build-and-test` check. It uses the
+same gate as `macos-verify`, so it is skipped for changes that don't touch
+native code and for pull requests with a verified receipt for the same tree. To
+rerun it by hand, start the `UI Smoke` workflow with `workflow_dispatch`. The app is launched with `-IdleScreenUITesting YES`, which points window
 preferences at a throwaway defaults suite, and setup is marked complete so the
 tests never reach the install, camera or screen-recording prompts.
 
@@ -428,7 +399,7 @@ Replay a completed candidate with:
 
 ```sh
 ./scripts/verify-r1-release-candidate.sh \
-  /absolute/candidate/Distribution/idlescreen-0.6.2-build71.dmg \
+  /absolute/candidate/Distribution/idlescreen-0.6.3-build72.dmg \
   /absolute/candidate/IdleScreenR1ReleaseCandidateV1.txt
 ```
 
@@ -463,7 +434,7 @@ Generate and publish the SPDX 2.3 SBOM from the same verified manifest:
 ```sh
 ./scripts/generate-release-sbom.sh \
   /absolute/candidate/IdleScreenR1ReleaseCandidateV1.txt \
-  /absolute/output/idlescreen-0.6.2-build71.spdx.json
+  /absolute/output/idlescreen-0.6.3-build72.spdx.json
 ```
 
 The SBOM generator replays the candidate verifier, binds the final DMG SHA-256,
@@ -497,10 +468,10 @@ gh workflow run release-attest.yml --ref v0.4.0 -f tag=v0.4.0
 Verify each downloaded file with:
 
 ```sh
-gh attestation verify idlescreen-0.6.2-build71.dmg --repo CodesWhat/idlescreen
+gh attestation verify idlescreen-0.6.3-build72.dmg --repo CodesWhat/idlescreen
 gh attestation verify IdleScreenR1ReleaseCandidateV1.txt --repo CodesWhat/idlescreen
-gh attestation verify idlescreen-0.6.2-build71.spdx.json --repo CodesWhat/idlescreen
-gh attestation verify idlescreen-0.6.2-build71.dmg --repo CodesWhat/idlescreen \
+gh attestation verify idlescreen-0.6.3-build72.spdx.json --repo CodesWhat/idlescreen
+gh attestation verify idlescreen-0.6.3-build72.dmg --repo CodesWhat/idlescreen \
   --predicate-type https://spdx.dev/Document/v2.3
 ```
 

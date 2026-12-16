@@ -381,10 +381,8 @@ struct CameraFrameMailboxWriterTests {
       memset(baseAddress, 0, bytesPerRow * 2)
       let firstRow: [UInt8] = [1, 3, 5, 7, 9, 11, 13, 15]
       let secondRow: [UInt8] = [2, 4, 6, 8, 10, 12, 14, 16]
-      _ = firstRow.withUnsafeBytes { memcpy(baseAddress, $0.baseAddress!, 8) }
-      _ = secondRow.withUnsafeBytes {
-        memcpy(baseAddress.advanced(by: bytesPerRow), $0.baseAddress!, 8)
-      }
+      _ = memcpy(baseAddress, firstRow, 8)
+      _ = memcpy(baseAddress.advanced(by: bytesPerRow), secondRow, 8)
       CVPixelBufferUnlockBaseAddress(pixelBuffer, [])
       let frame = CameraCaptureFrame(
         pixelBuffer: pixelBuffer,
@@ -543,15 +541,15 @@ struct CameraFrameMailboxWriterTests {
         O_RDWR | O_CREAT | O_EXCL | O_CLOEXEC,
         permissions
       )
-      guard descriptor >= 0 else { throw POSIXError(.init(rawValue: errno)!) }
+      guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
       return descriptor
     }
     defer { Darwin.close(descriptor) }
     guard Darwin.fchmod(descriptor, permissions) == 0 else {
-      throw POSIXError(.init(rawValue: errno)!)
+      throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
     guard Darwin.ftruncate(descriptor, off_t(byteCount)) == 0 else {
-      throw POSIXError(.init(rawValue: errno)!)
+      throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
     }
   }
 

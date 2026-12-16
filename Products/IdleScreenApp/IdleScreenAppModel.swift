@@ -16,11 +16,6 @@ final class IdleScreenAppModel {
   struct ProcessHealthSnapshot: Sendable {
     let reports: [IdleScreenProcessHealth]
     let liveReportIdentifiers: Set<String>
-
-    init(reports: [IdleScreenProcessHealth], liveReportIdentifiers: Set<String>) {
-      self.reports = reports
-      self.liveReportIdentifiers = liveReportIdentifiers
-    }
   }
 
   typealias ProcessHealthLoader = @Sendable (URL) throws -> ProcessHealthSnapshot
@@ -1019,7 +1014,7 @@ final class IdleScreenAppModel {
       .prefix(reportedByteCount)
       .prefix { $0 != 0 }
       .map { UInt8(bitPattern: $0) }
-    return String(decoding: pathBytes, as: UTF8.self)
+    return String(validating: pathBytes, as: UTF8.self)
   }
 
   nonisolated private static func processStartDate(for processIdentifier: Int32) -> Date? {

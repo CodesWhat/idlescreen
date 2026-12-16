@@ -227,4 +227,162 @@ struct AgentSignalTests {
       try validate(expiresAt: createdAt.addingTimeInterval(limit)).expiresAt
         == createdAt.addingTimeInterval(limit))
   }
+
+  private func makeProviderSignal(
+    provider: IdleScreenAgentProvider = .codex,
+    sessionID: String,
+    state: IdleScreenAgentSignalState = .working,
+    priority: Int = 0,
+    createdAt: Date,
+    acknowledgedAt: Date? = nil
+  ) throws -> IdleScreenAgentSignal {
+    try IdleScreenAgentSignal.validated(
+      provider: provider,
+      sessionID: sessionID,
+      eventID: "event-\(sessionID)",
+      state: state,
+      title: nil,
+      message: nil,
+      temporaryLookID: nil,
+      priority: priority,
+      createdAt: createdAt,
+      expiresAt: createdAt.addingTimeInterval(120),
+      acknowledgedAt: acknowledgedAt,
+      nonce: "nonce-\(sessionID)",
+      validatedAt: createdAt
+    )
+  }
+
+  private func sanitized(title: String? = nil, message: String? = nil) throws
+    -> (title: String?, message: String?)
+  {
+    let createdAt = Date(timeIntervalSince1970: 1_786_295_958)
+    let signal = try IdleScreenAgentSignal.validated(
+      provider: .codex,
+      sessionID: "session-text",
+      eventID: "event-text",
+      state: .working,
+      title: title,
+      message: message,
+      temporaryLookID: nil,
+      priority: 0,
+      createdAt: createdAt,
+      expiresAt: createdAt.addingTimeInterval(60),
+      acknowledgedAt: nil,
+      nonce: "nonce-text",
+      validatedAt: createdAt
+    )
+    return (signal.title, signal.message)
+  }
+
+  @Test("an acknowledgement hides a completed signal and nothing else")
+  func acknowledgementOnlyHidesCompletion() throws {
+    let now = Date(timeIntervalSince1970: 1_786_295_958)
+    let created = now.addingTimeInterval(-10)
+    let acknowledgedAt = now.addingTimeInterval(-5)
+    let doneAcknowledged = try makeProviderSignal(
+      sessionID: "done-ack", state: .done, createdAt: created, acknowledgedAt: acknowledgedAt)
+    let doneUnacknowledged = try makeProviderSignal(
+      sessionID: "done-open", state: .done, createdAt: created)
+    let workingAcknowledged = try makeProviderSignal(
+      sessionID: "working-ack", state: .working, createdAt: created,
+      acknowledgedAt: acknowledgedAt)
+
+    #expect(
+      IdleScreenAgentSignalArbitrator.activeSignal(in: [doneAcknowledged], at: now) == nil)
+    #expect(
+      IdleScreenAgentSignalArbitrator.activeSignalsPerProvider(
+        in: [doneAcknowledged], at: now
+      ).isEmpty)
+    for visible in [doneUnacknowledged, workingAcknowledged] {
+      #expect(
+        IdleScreenAgentSignalArbitrator.activeSignal(in: [visible], at: now) == visible)
+      #expect(
+        IdleScreenAgentSignalArbitrator.activeSignalsPerProvider(in: [visible], at: now)
+          == [visible])
+    }
+  }
+
+  @Test("per-provider arbitration keeps one strongest signal per provider, strongest first")
+  func arbitratesPerProvider() throws {
+    let now = Date(timeIntervalSince1970: 1_786_295_958)
+    let created = now.addingTimeInterval(-10)
+    let codexWorking = try makeProviderSignal(
+      provider: .codex, sessionID: "codex-working", state: .working, createdAt: created)
+    let codexError = try makeProviderSignal(
+      provider: .codex, sessionID: "codex-error", state: .error, createdAt: created)
+    let claudeAttention = try makeProviderSignal(
+      provider: .claude, sessionID: "claude-attention", state: .needsAttention,
+      createdAt: created)
+    let claudeWorking = try makeProviderSignal(
+      provider: .claude, sessionID: "claude-working", state: .working, createdAt: created)
+
+    #expect(
+      IdleScreenAgentSignalArbitrator.activeSignalsPerProvider(
+        in: [codexWorking, codexError, claudeWorking, claudeAttention], at: now)
+        == [claudeAttention, codexError])
+  }
+
+  @Test("equal states fall back to priority, then creation time, then a stable key")
+  func arbitrationTieBreaks() throws {
+    let now = Date(timeIntervalSince1970: 1_786_295_958)
+
+    // Higher priority beats a newer, lower-priority signal.
+    let urgentOld = try makeProviderSignal(
+      sessionID: "urgent-old", priority: 50, createdAt: now.addingTimeInterval(-20))
+    let calmNew = try makeProviderSignal(
+      sessionID: "calm-new", priority: 5, createdAt: now.addingTimeInterval(-2))
+    for order in [[urgentOld, calmNew], [calmNew, urgentOld]] {
+      #expect(IdleScreenAgentSignalArbitrator.activeSignal(in: order, at: now) == urgentOld)
+    }
+
+    // At equal priority the newer signal wins even when its key sorts later.
+    let earlyKeyOld = try makeProviderSignal(
+      sessionID: "a-old", createdAt: now.addingTimeInterval(-20))
+    let lateKeyNew = try makeProviderSignal(
+      sessionID: "b-new", createdAt: now.addingTimeInterval(-2))
+    for order in [[earlyKeyOld, lateKeyNew], [lateKeyNew, earlyKeyOld]] {
+      #expect(IdleScreenAgentSignalArbitrator.activeSignal(in: order, at: now) == lateKeyNew)
+    }
+
+    // Fully tied signals resolve to the lexically smallest key, in either input order.
+    let created = now.addingTimeInterval(-10)
+    let first = try makeProviderSignal(sessionID: "a-tie", createdAt: created)
+    let second = try makeProviderSignal(sessionID: "b-tie", createdAt: created)
+    for order in [[first, second], [second, first]] {
+      #expect(IdleScreenAgentSignalArbitrator.activeSignal(in: order, at: now) == first)
+    }
+  }
+
+  @Test("display text is bounded by UTF-8 bytes without splitting a character")
+  func truncatesByUTF8Bytes() throws {
+    let overlongTitle = try sanitized(title: String(repeating: "a", count: 100)).title
+    #expect(overlongTitle == String(repeating: "a", count: 80))
+
+    let exactTitle = String(repeating: "a", count: 80)
+    #expect(try sanitized(title: exactTitle).title == exactTitle)
+
+    let accented = try sanitized(title: String(repeating: "\u{00E9}", count: 50)).title
+    #expect(accented == String(repeating: "\u{00E9}", count: 40))
+    #expect(accented?.utf8.count == 80)
+
+    let message = try sanitized(message: String(repeating: "b", count: 400)).message
+    #expect(message == String(repeating: "b", count: 280))
+  }
+
+  @Test("terminal escape sequences are removed along with their payload")
+  func removesTerminalEscapes() throws {
+    #expect(try sanitized(title: "a\u{1B}]0;window\u{07}b").title == "ab")
+    #expect(try sanitized(title: "a\u{1B}]0;window\u{1B}\\b").title == "ab")
+    #expect(try sanitized(title: "a\u{1B}[31mb").title == "ab")
+    // An unrecognized escape drops only its one introducer character.
+    #expect(try sanitized(title: "a\u{1B}xb\u{07}c").title == "abc")
+  }
+
+  @Test("control characters are dropped and other whitespace becomes a space")
+  func normalizesControlAndWhitespaceScalars() throws {
+    #expect(try sanitized(title: "a\rb").title == "a b")
+    #expect(try sanitized(title: "a\u{0085}b").title == "a b")
+    #expect(try sanitized(title: "a\u{0001}b\u{007F}c\u{009F}d").title == "abcd")
+  }
 }

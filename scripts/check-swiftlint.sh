@@ -6,6 +6,9 @@
 #
 # Usage: check-swiftlint.sh [all|changed]   (changed lints all when it has no base)
 #        check-swiftlint.sh files <path>...   (used by the pre-commit hook)
+#        check-swiftlint.sh pushed <updates-file>   (pre-push: lints the Swift
+#          files of the commits being pushed, as pushed, not HEAD; the file holds
+#          git's pre-push stdin)
 # To refresh the baseline after fixing findings (run `all --strict` first and fix
 # new findings, since --write-baseline records them too):
 #   swiftlint lint --write-baseline .swiftlint-baseline.json
@@ -16,9 +19,9 @@ expected_version="0.65.1"
 
 mode="${1:-changed}"
 case "$mode" in
-  all | changed | files) ;;
+  all | changed | files | pushed) ;;
   *)
-    echo "Usage: $0 [all|changed] | files <path>..." >&2
+    echo "Usage: $0 [all|changed] | files <path>... | pushed <updates-file>" >&2
     exit 64
     ;;
 esac
@@ -43,6 +46,37 @@ baseline="$project_root/.swiftlint-baseline.json"
 args=(lint --strict --quiet --force-exclude --baseline "$baseline")
 
 files=()
+if [[ "$mode" == pushed ]]; then
+  updates="${2:-}"
+  if [[ -z "$updates" || ! -f "$updates" ]]; then
+    echo "FAIL: pushed mode needs the pre-push updates file." >&2
+    exit 64
+  fi
+  # shellcheck source=lib/pushed-swift-export.sh
+  source "$project_root/scripts/lib/pushed-swift-export.sh"
+  export_root="$(mktemp -d "$(cd "$(git rev-parse --git-dir)" && pwd -P)/swiftlint-pushed.XXXXXX")"
+  trap '/bin/rm -rf "${export_root:?}"' EXIT
+  pushed_swift_export "$updates" "$export_root"
+  total=0
+  while IFS= read -r dir; do
+    pushed=()
+    while IFS= read -r -d '' file; do
+      pushed+=("$file")
+    done <"$dir.list"
+    [[ ${#pushed[@]} -gt 0 ]] || continue
+    # Baseline paths match the working directory literally, so lint from the
+    # export root, where the mirrored paths line up with the baseline's.
+    (cd "$dir" && swiftlint lint --strict --quiet --force-exclude \
+      --baseline "$dir/.swiftlint-baseline.json" "${pushed[@]}")
+    total=$((total + ${#pushed[@]}))
+  done <"$export_root/dirs"
+  if [[ $total -eq 0 ]]; then
+    echo "PASS: no pushed Swift files require a lint check."
+  else
+    echo "PASS: $total pushed Swift files pass swiftlint."
+  fi
+  exit 0
+fi
 if [[ "$mode" == all ]]; then
   swiftlint "${args[@]}"
   echo "PASS: swiftlint found no new violations."

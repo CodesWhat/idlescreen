@@ -445,7 +445,7 @@ struct CameraFrameSourceTests {
       source.receive(.unavailable)
 
       #expect(
-        source.withFrame { _, _ -> Void in
+        source.withFrame { _, _ in
           Issue.record("A lost lease must not expose old pixels")
         }.unavailableReason == .leaseUnavailable)
       #expect(mapping.readCount == 0)
