@@ -5,6 +5,8 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.6.3] - 2026-12-16
+
 ### Changed
 
 - Mutation testing and scheduled fuzzing are gone. The Muter setup and the
@@ -25,6 +27,12 @@ All notable changes to idlescreen are documented here. The project follows
   no longer carries any `force_unwrapping` entries.
 - The remaining SwiftLint findings are fixed and `.swiftlint-baseline.json` is
   empty, so every SwiftLint finding now fails the gate.
+
+### Fixed
+
+- A few buffer copies now return early on a nil address instead of crashing.
+- The app's executable-path lookup returns nil for a path that isn't valid
+  UTF-8, instead of a path with the bad bytes replaced.
 
 ## [0.6.2] - 2026-12-14
 
@@ -421,7 +429,8 @@ Initial public release.
 - Private planning, raw evidence, design exports, and legacy recovery material
   are no longer part of the public source tree.
 
-[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.2...HEAD
+[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.3...HEAD
+[0.6.3]: https://github.com/CodesWhat/idlescreen/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/CodesWhat/idlescreen/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/CodesWhat/idlescreen/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/CodesWhat/idlescreen/compare/v0.5.0...v0.6.0
