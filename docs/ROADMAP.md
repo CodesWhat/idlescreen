@@ -10,8 +10,8 @@ useful after it ships.
 
 ## v0.6.3
 
-Status: in progress. The last GA is `v0.6.2` (build 71, December 14, 2026).
-This release is prepared as `0.6.3` build 72. The
+Build 72 shipped on December 16, 2026. See the
+[GitHub release](https://github.com/CodesWhat/idlescreen/releases/tag/v0.6.3). The
 [changelog](../CHANGELOG.md) has the user-facing detail.
 
 - Return early on a nil address in a few buffer copies, and return nil from the
