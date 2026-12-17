@@ -244,6 +244,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     configuration.websiteDataStore = .nonPersistent()
     view = WKWebView(frame: .zero, configuration: configuration)
     super.init()
+    view.underPageBackgroundColor = .black
     view.navigationDelegate = self
     let handler = EditorMessageHandler()
     handler.owner = self

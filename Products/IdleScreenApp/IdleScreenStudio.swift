@@ -1198,9 +1198,11 @@ struct StudioView: View {
       }
       Button("Manage tank", systemImage: "fish") { navigation.destination = .aquarium }
         .buttonStyle(.designSecondary)
-      Button("Save look…", systemImage: "plus") { beginSavingLook() }
-        .buttonStyle(.designSecondary)
-        .disabled(model.configuration.savedLooks.count >= IdleScreenSavedLook.maximumCount)
+      if !isSaverChooserExpanded {
+        Button("Save look…", systemImage: "plus") { beginSavingLook() }
+          .buttonStyle(.designSecondary)
+          .disabled(model.configuration.savedLooks.count >= IdleScreenSavedLook.maximumCount)
+      }
     }
   }
 
@@ -1290,8 +1292,6 @@ struct StudioView: View {
               DesignPalette.ink
             )
             .accessibilityAddTraits(.isHeader)
-            Text(cameraSourceSelected ? "Camera scene" : "Procedural scene")
-              .font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
           }
           paletteSelector
           DesignHairline()
@@ -1305,8 +1305,8 @@ struct StudioView: View {
         }
         .padding(20)
       }
-      DesignHairline()
-      VStack(spacing: 8) {
+      if !isSaverChooserExpanded {
+        DesignHairline()
         Button {
           beginSavingLook()
         } label: {
@@ -1314,10 +1314,8 @@ struct StudioView: View {
         }
         .buttonStyle(.designSecondary)
         .disabled(model.configuration.savedLooks.count >= IdleScreenSavedLook.maximumCount)
-        Text("Scene changes apply automatically")
-          .font(DesignFont.sans(DesignFont.eyebrow)).foregroundStyle(DesignPalette.ink2)
+        .padding(18)
       }
-      .padding(18)
     }
   }
 
@@ -1384,14 +1382,6 @@ struct StudioView: View {
 
       if includesUtilities {
         Divider()
-
-        Toggle(
-          "Mirror camera",
-          isOn: Binding(
-            get: { model.configuration.camera.isMirrored },
-            set: { model.updateCameraMirroring($0) }
-          )
-        )
 
         Button("Camera setup…") {
           navigation.destination = .status
@@ -1485,14 +1475,6 @@ struct StudioView: View {
   private var expandedCameraSettings: some View {
     VStack(alignment: .leading, spacing: 12) {
       VStack(alignment: .leading, spacing: 22) {
-        StudioSection(title: "Camera view") {
-          cameraStylePicker.pickerStyle(.menu)
-          fallbackPicker
-          Text(
-            "Fallback plays when a frame is unavailable. Pausing here stops only the Studio preview."
-          )
-          .font(.caption).foregroundStyle(DesignPalette.ink2)
-        }
         StudioSection(title: "Input") {
           StudioField(title: "Source") {
             cameraSelectionMenu(includesUtilities: false)
@@ -1511,19 +1493,6 @@ struct StudioView: View {
             }
           }
 
-          StudioField(title: "Mirror camera") {
-            Toggle(
-              "Mirror camera",
-              isOn: Binding(
-                get: { model.configuration.camera.isMirrored },
-                set: { model.updateCameraMirroring($0) }
-              )
-            )
-            .labelsHidden()
-            .accessibilityLabel("Mirror camera")
-            .toggleStyle(.designSwitch)
-          }
-
           Button {
             navigation.destination = .status
           } label: {
@@ -1532,6 +1501,13 @@ struct StudioView: View {
           .buttonStyle(.designSecondary)
         }
 
+        StudioSection(title: "When the camera is unavailable") {
+          fallbackPicker
+          Text(
+            "This scene also plays while you pause the preview. The saver keeps its own camera connection."
+          )
+          .font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
+        }
         appearanceSection
       }
 
