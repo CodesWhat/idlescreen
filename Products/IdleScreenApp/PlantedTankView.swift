@@ -4,7 +4,37 @@ import SwiftUI
 /// The app's aquarium screen: pick one of the built-in tank layouts, then add or remove animals.
 /// Every change saves the tank the screen saver restores.
 struct IdleScreenAquariumWorkspaceView: View {
+  @Environment(IdleScreenAppModel.self) private var model
+  @Environment(IdleScreenCompanionNavigation.self) private var navigation
   @State private var editor = IdleScreenPlantedTankEditor.shared
+
+  @State private var following: String?
+  @State private var changingView = false
+  @State private var viewError: String?
+
+  private func showInScene(_ id: String) {
+    model.showShrimpPortrait(id)
+    navigation.previewDisplayIdentifier = nil
+    navigation.showsSavedLooks = false
+    navigation.destination = .studio
+  }
+
+  private func follow(_ id: String?) {
+    guard !changingView else { return }
+    changingView = true
+    let target = editor.surface
+    Task { @MainActor in
+      defer { changingView = false }
+      do {
+        try await target.followShrimp(id: id)
+        guard target === editor.surface else { return }
+        following = id
+        viewError = nil
+      } catch {
+        if target === editor.surface { viewError = error.localizedDescription }
+      }
+    }
+  }
 
   private var layoutSelection: Binding<String?> {
     Binding(
@@ -25,6 +55,13 @@ struct IdleScreenAquariumWorkspaceView: View {
             .font(.caption).foregroundStyle(.secondary)
         }
         Spacer()
+        if let viewError {
+          Text(viewError).font(.caption).foregroundStyle(.secondary)
+        }
+        if following != nil {
+          Button("Show whole tank") { follow(nil) }
+            .disabled(changingView || editor.isBusy)
+        }
       }
       .padding()
       HSplitView {
@@ -59,11 +96,34 @@ struct IdleScreenAquariumWorkspaceView: View {
                   Text(animal.kind.capitalized).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button("Remove", role: .destructive) {
-                  Task { await editor.removeAnimal(id: animal.id) }
+                if animal.kind == "shrimp" {
+                  Button {
+                    follow(following == animal.id ? nil : animal.id)
+                  } label: {
+                    Image(systemName: following == animal.id ? "minus.magnifyingglass" : "scope")
+                  }
+                  .buttonStyle(.borderless)
+                  .accessibilityLabel(following == animal.id ? "Show whole tank" : "Follow shrimp")
+                  .help(following == animal.id ? "Show whole tank" : "Follow this shrimp at 5×")
+                  .disabled(changingView || editor.isBusy)
                 }
-                .disabled(editor.isBusy)
-                .help("Takes this animal and any carried brood out of the tank.")
+                Menu {
+                  if animal.kind == "shrimp" {
+                    Button("Show Macro on main display", systemImage: "viewfinder") {
+                      showInScene(animal.id)
+                    }
+                    Divider()
+                  }
+                  Button("Remove from tank", role: .destructive) {
+                    Task { await editor.removeAnimal(id: animal.id) }
+                  }
+                  .help("Takes this animal and any carried brood out of the tank.")
+                } label: {
+                  Image(systemName: "ellipsis.circle")
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .accessibilityLabel("Actions for \(editor.animalLabel(animal))")
+                .disabled(editor.isBusy || changingView)
               }
             }
           }
@@ -80,6 +140,17 @@ struct IdleScreenAquariumWorkspaceView: View {
             .help("Reloads the saved tank so changes can save again.")
         }
         .padding()
+      }
+    }
+    .onChange(of: ObjectIdentifier(editor.surface)) {
+      following = nil
+      viewError = nil
+    }
+    .onChange(of: editor.snapshot?.animals) {
+      if let following,
+        editor.snapshot?.animals.contains(where: { $0.alive && $0.id == following }) != true
+      {
+        self.following = nil
       }
     }
     .task { await editor.activate() }

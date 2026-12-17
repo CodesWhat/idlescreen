@@ -12,6 +12,43 @@ extension WebGLSurfaceSuites {
     .enabled("WebGL is unavailable on this runner") { await WebGLCapability.shouldRun() })
   @MainActor
   struct AquariumRuntimeBundleTests {
+    @Test func restoredTankSupportsPortraitsWithoutEnteringEditMode() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      let saved = try await surface.exportTank(id: "planted-tank", name: "Planted tank")
+      let snapshot = try await surface.restoreTank(from: saved)
+      let shrimp = try #require(snapshot.animals.first { $0.alive && $0.kind == "shrimp" })
+      for view in ["follow", "macro", "glyphs", "tank"] {
+        try await surface.present(.init(view: view, lighting: "moonlight", shrimpID: shrimp.id))
+        let shot = try await surface.view.evaluateJavaScript("aquariumStudy.shot.view") as? String
+        #expect(shot == view)
+      }
+      try await surface.present(.init(view: "macro", shrimpID: "missing"))
+      let fallback = try await surface.view.evaluateJavaScript("aquariumStudy.shot.view") as? String
+      #expect(fallback == "tank")
+      #expect(surface.state == .paused)
+    }
+
+    @Test func followingShrimpIsAnEditorOnlyViewChange() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      await #expect(throws: Error.self) { try await surface.followShrimp(id: "shrimp-0") }
+      let initial = try await surface.beginEditing()
+      let shrimp = try #require(initial.animals.first { $0.alive && $0.kind == "shrimp" })
+      let fish = try #require(initial.animals.first { $0.kind == "fish" })
+      try await surface.followShrimp(id: shrimp.id)
+      await #expect(throws: Error.self) { try await surface.followShrimp(id: fish.id) }
+      await #expect(throws: Error.self) { try await surface.followShrimp(id: "missing") }
+      #expect(try await surface.editorSnapshot() == initial)
+      try await surface.followShrimp(id: nil)
+      #expect(try await surface.editorSnapshot() == initial)
+      #expect(surface.state == .paused)
+    }
+
     @Test func everyBuiltInLayoutLoadsRoundTripsAndKeepsItsAnimals() async throws {
       let surface = IdleScreenAquariumWebSurface()
       defer { surface.releaseResources() }

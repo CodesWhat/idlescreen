@@ -14,6 +14,7 @@ public struct IdleScreenRendererConfiguration: Equatable, Sendable {
   public var palette: String
   public var patternRawValue: String
   public var cameraIsMirrored: Bool
+  public var cameraTreatment: IdleScreenCameraTreatment
   public var proceduralSettings: IdleScreenProceduralPatternSettings
   public var viewport: IdleScreenRendererViewport
   public var sceneSeed: UInt64
@@ -35,6 +36,7 @@ public struct IdleScreenRendererConfiguration: Equatable, Sendable {
     palette: String,
     patternRawValue: String = "autoCycle",
     cameraIsMirrored: Bool = true,
+    cameraTreatment: IdleScreenCameraTreatment = .classic,
     proceduralSettings: IdleScreenProceduralPatternSettings = .default,
     viewport: IdleScreenRendererViewport = .full,
     sceneSeed: UInt64 = 0,
@@ -50,6 +52,7 @@ public struct IdleScreenRendererConfiguration: Equatable, Sendable {
     self.palette = palette
     self.patternRawValue = patternRawValue
     self.cameraIsMirrored = cameraIsMirrored
+    self.cameraTreatment = cameraTreatment
     self.proceduralSettings = proceduralSettings
     self.viewport = viewport
     self.sceneSeed = sceneSeed
@@ -84,6 +87,34 @@ public struct IdleScreenRendererConfiguration: Equatable, Sendable {
 public enum IdleScreenRendererMode: Equatable, Sendable {
   case generative
   case camera
+}
+
+/// The raw values are shared with idleScreenCameraInstances. The loupe evaluates
+/// the same local gradient on the already sampled frame, with clamped edges.
+public enum IdleScreenCameraTreatment: UInt32, Sendable {
+  case classic = 0
+  case contour = 1
+  case relief = 2
+  case negative = 3
+
+  public func brightness(
+    in frame: IdleScreenRendererCameraFrame, column x: Int, row y: Int, mirrored: Bool
+  ) -> Float {
+    guard x >= 0, y >= 0, x < frame.columns, y < frame.rows else { return 0 }
+    func value(_ col: Int, _ row: Int) -> Float {
+      let i = min(frame.rows - 1, max(0, row)) * frame.columns + min(frame.columns - 1, max(0, col))
+      return Float(frame.luminance[i]) / 255
+    }
+    switch self {
+    case .classic: return value(x, y)
+    case .negative: return 1 - value(x, y)
+    case .contour, .relief:
+      let dx = (value(x + 1, y) - value(x - 1, y)) * (mirrored ? -1 : 1)
+      let dy = value(x, y + 1) - value(x, y - 1)
+      if self == .contour { return min(1, 2.4 * (dx * dx + dy * dy).squareRoot()) }
+      return min(1, max(0, 0.5 + 1.5 * (dx + dy)))
+    }
+  }
 }
 
 /// A bounded, renderer-owned luminance and RGB snapshot sampled synchronously
@@ -1916,6 +1947,7 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       glyphCount: UInt32(Self.glyphRamp.count),
       mirrored: configuration.cameraIsMirrored ? 1 : 0,
       usesCameraColor: configuration.usesCameraColor ? 1 : 0,
+      treatment: configuration.cameraTreatment.rawValue,
       paletteForeground: configuration.paletteColors.foregroundRGBA
     )
     encoder.label = "IdleScreen camera glyph compute"
@@ -2018,6 +2050,7 @@ private struct CameraComputeUniforms {
   let glyphCount: UInt32
   let mirrored: UInt32
   let usesCameraColor: UInt32
+  let treatment: UInt32
   let paletteForeground: SIMD4<Float>
 }
 
@@ -2134,6 +2167,7 @@ extension IdleScreenRendererConfiguration {
       palette: palette,
       patternRawValue: patternRawValue,
       cameraIsMirrored: cameraIsMirrored,
+      cameraTreatment: cameraTreatment,
       proceduralSettings: proceduralSettings,
       viewport: viewport,
       sceneSeed: sceneSeed,

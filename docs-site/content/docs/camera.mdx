@@ -5,6 +5,19 @@ description: How the camera effects work and what stays private.
 
 Camera is one of the savers in Scene. It renders your live camera as animated characters, with a Camera Color palette and a Mirror camera toggle. You choose the camera in Scene, and IdleScreen recovers automatically after permission or device changes.
 
+## Camera view
+
+Choose **Camera** in Scene. The controls above the preview switch between four treatments.
+
+- **Classic** maps brightness to characters.
+- **Contour** traces the edges of moving subjects.
+- **Relief** shades the image as if lit from one side. The light stays on that side when you mirror the image.
+- **Negative** reverses brightness and inverts the colors when you use Camera Color.
+
+**Pause preview** releases the companion window’s camera request and shows the fallback. Other consumers, including a running screen saver, can still use the camera. Choose **Resume preview** to reconnect. A quiet display never requests camera frames for its preview.
+
+Open **More** to pick the fallback scene. For example, use Aquarium to return to a planted tank when a camera is unavailable. Save a look to recall the treatment and fallback. Pause, mirror and device selection stay separate from the look.
+
 ## Turning it on
 
 Camera access is requested only when you explicitly choose a camera effect, or from the optional third step of [setup](/getting-started#first-run). Scene's camera card tells you where you stand:

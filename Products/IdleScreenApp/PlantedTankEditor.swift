@@ -253,6 +253,8 @@ final class IdleScreenPlantedTankEditor {
     if pointerTool != .select { await cancelPointerTool() }
     do {
       if surface.state == .running { try await surface.pause() }
+      // A follow crop belongs to the visible editor, never to its saved checkpoint.
+      if snapshot != nil, !wantsVisible { try? await surface.followShrimp(id: nil) }
       await save()
     } catch {
       errorMessage = error.localizedDescription

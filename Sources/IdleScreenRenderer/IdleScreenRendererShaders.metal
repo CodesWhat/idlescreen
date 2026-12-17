@@ -33,6 +33,7 @@ struct IdleScreenCameraUniforms {
     uint glyphCount;
     uint mirrored;
     uint usesCameraColor;
+    uint treatment;
     float4 paletteForeground;
 };
 
@@ -666,6 +667,23 @@ kernel void idleScreenCameraInstances(
     );
     const uint sampleIndex = sourceY * uniforms.cameraSize.x + sourceX;
     float brightness = float(luminance[sampleIndex]) / 255.0;
+    // Local differences in the bounded glyph sample, never the raw camera.
+    // Match IdleScreenCameraTreatment, including visible light direction on mirror.
+    if (uniforms.treatment == 3) {
+        brightness = 1.0 - brightness;
+    } else if (uniforms.treatment == 1 || uniforms.treatment == 2) {
+        const uint stride = uniforms.cameraSize.x;
+        const uint left = sourceX == 0 ? sampleIndex : sampleIndex - 1;
+        const uint right = sourceX + 1 < stride ? sampleIndex + 1 : sampleIndex;
+        const uint top = sourceY == 0 ? sampleIndex : sampleIndex - stride;
+        const uint bottom = sourceY + 1 < uniforms.cameraSize.y ? sampleIndex + stride : sampleIndex;
+        float dx = float(luminance[right]) / 255.0 - float(luminance[left]) / 255.0;
+        const float dy = float(luminance[bottom]) / 255.0 - float(luminance[top]) / 255.0;
+        if (uniforms.mirrored != 0) dx = -dx;
+        brightness = uniforms.treatment == 1
+            ? min(1.0f, 2.4f * length(float2(dx, dy)))
+            : clamp(0.5f + 1.5f * (dx + dy), 0.0f, 1.0f);
+    }
     brightness = clamp(
         (brightness - 0.5) * uniforms.contrast + 0.5,
         0.0,
@@ -689,8 +707,10 @@ kernel void idleScreenCameraInstances(
         brightness,
         float(glyphIndex)
     );
+    const float4 treatedColor = uniforms.treatment == 3
+        ? float4(1.0f - cameraForeground.rgb, 1.0f) : cameraForeground;
     instances[instanceIndex].foreground = uniforms.usesCameraColor != 0
-        ? cameraForeground
+        ? treatedColor
         : uniforms.paletteForeground;
 }
 

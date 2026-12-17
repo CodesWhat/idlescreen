@@ -34,6 +34,10 @@ private final class FakeAquarium3DSurface: IdleScreenSaverAquarium3DSurface {
 
   func restoreCheckpoint(_ data: Data) async throws { restoredBytes = data.count }
 
+  private(set) var presentations: [IdleScreenAquariumWebSurface.Presentation] = []
+  func present(_ presentation: IdleScreenAquariumWebSurface.Presentation) async throws {
+    presentations.append(presentation)
+  }
   func applyPerformance(_ performance: IdleScreenSaverAquarium3DPerformance) async throws {
     appliedPerformance = performance
     events.append("apply")
@@ -131,6 +135,23 @@ struct IdleScreenSaverAquarium3DHostTests {
 
   private func settle(_ host: IdleScreenSaverAquarium3DHost) async {
     for _ in 0..<200 where host.phase == .loading { await Task.yield() }
+  }
+
+  @Test("the selected view is applied before the aquarium is shown")
+  func requestedView() async throws {
+    let boxes = SurfaceBox()
+    let host = makeHost(performance: { .conserving }, surfaces: boxes)
+    defer { host.teardown() }
+    let container = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 400))
+    let view = IdleScreenAquariumWebSurface.Presentation(
+      view: "macro", lighting: "warm", shrimpID: "shrimp-1")
+    host.engage(in: container, checkpointURL: missingCheckpoint, presentation: view)
+    await settle(host)
+    let surface = try #require(boxes.all.first)
+    #expect(surface.presentations == [view])
+    #expect(host.phase == .running)
+    host.engage(in: container, checkpointURL: missingCheckpoint, presentation: view)
+    #expect(boxes.all.count == 1)
   }
 
   @Test("engage loads, applies the performance budget, resumes, and reaches running")

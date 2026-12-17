@@ -15,6 +15,40 @@ import UniformTypeIdentifiers
 /// `TEST_RUNNER_IDLESCREEN_SPRITE_CAPTURE_DIR`) also writes PNGs of each shot.
 @Suite("Agent sprite rendering")
 struct AgentSpriteRenderTests {
+  @Test("camera treatments clamp at borders and mirror the relief light")
+  func cameraSample() throws {
+    let pixels: [UInt8] = [0, 0, 0, 255, 64, 64, 64, 255, 255, 255, 255, 255]
+    let frame = try #require(
+      pixels.withUnsafeBytes {
+        IdleScreenRendererCameraFrame.samplingBGRA(
+          producerStreamEpoch: 1, sequence: 1,
+          width: 3, height: 1, bytesPerRow: 12, pixels: $0, columns: 3, rows: 1)
+      })
+    func sample(_ treatment: IdleScreenCameraTreatment, _ x: Int, _ mirrored: Bool = false) -> Float
+    {
+      treatment.brightness(in: frame, column: x, row: 0, mirrored: mirrored)
+    }
+    #expect(sample(.classic, 0) == 0)
+    #expect(sample(.negative, 0) == 1)
+    #expect(sample(.contour, 0) > 0.5 && sample(.contour, 0) < 0.7)
+    #expect(sample(.contour, 1) == 1)
+    #expect(sample(.relief, 1) == 1)
+    #expect(sample(.relief, 1, true) == 0)
+    #expect(sample(.negative, 3) == 0)
+  }
+
+  @MainActor
+  @Test("each treatment changes the synthetic Metal camera output")
+  func cameraTreatments() throws {
+    var shot = Shot(name: "camera", pattern: "warp", palette: "Phosphor", sprites: [], camera: true)
+    let original = try render(shot, withSprites: false)
+    for treatment in [IdleScreenCameraTreatment.contour, .relief, .negative] {
+      shot.treatment = treatment
+      let result = try render(shot, withSprites: false)
+      #expect(diff(original, result).changed > 2000)
+    }
+  }
+
   private static let width = 1_600
   private static let height = 1_000
   private static let pinned = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -50,6 +84,7 @@ struct AgentSpriteRenderTests {
     var frames = 1
     var time = 20.0
     var camera = false
+    var treatment = IdleScreenCameraTreatment.classic
     var glyphScale = 0.38
     var brightness = 1.0
     var framing = IdleScreenRendererFraming.none
@@ -61,6 +96,7 @@ struct AgentSpriteRenderTests {
   ) -> IdleScreenRendererConfiguration {
     var value = IdleScreenRendererConfiguration.default
     value.patternRawValue = shot.pattern
+    value.cameraTreatment = shot.treatment
     value.sceneSeed = 7
     value.palette = shot.palette
     value.glyphScale = shot.glyphScale

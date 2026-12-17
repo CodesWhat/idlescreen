@@ -351,11 +351,39 @@ public enum IdleScreenSceneFraming: String, Codable, CaseIterable,
   }
 }
 
-/// The creative portion of a future shared configuration schema.
+/// Visual settings belong to a look. Device selection and permission never do.
+public enum IdleScreenCameraStyle: String, Codable, CaseIterable, Sendable {
+  case classic, contour, relief, negative
+}
+
+public enum IdleScreenTankView: String, Codable, CaseIterable, Sendable {
+  case tank, follow, macro, glyphs, cinematic
+}
+
+public enum IdleScreenTankLighting: String, Codable, CaseIterable, Sendable {
+  case original, daylight, warm, moonlight
+}
+
+public struct IdleScreenTankPresentation: Codable, Equatable, Sendable {
+  public var view: IdleScreenTankView = .tank
+  public var secondary: IdleScreenTankView?
+  public var lighting: IdleScreenTankLighting = .original
+  public var shrimpID: String?
+
+  public init() {}
+
+  public func resolvedView(isPrimary: Bool) -> IdleScreenTankView {
+    isPrimary ? view : secondary ?? view
+  }
+}
+
+/// The creative portion of the shared configuration.
 public struct IdleScreenCreativeConfiguration: Codable, Equatable, Sendable {
   public var pattern: IdleScreenCreativePattern
   public var settings: IdleScreenCreativeSettings
   public var framing: IdleScreenSceneFraming
+  public var cameraStyle: IdleScreenCameraStyle = .classic
+  public var aquarium = IdleScreenTankPresentation()
 
   /// A fresh configuration opens on Topograph without a sky mask. Persisted
   /// configurations decode what they saved; a missing pattern is Auto Cycle
@@ -392,10 +420,14 @@ public struct IdleScreenCreativeConfiguration: Codable, Equatable, Sendable {
     case pattern
     case settings
     case framing
+    case cameraStyle
+    case aquarium
   }
 
   public init(from decoder: Decoder) throws {
     let values = try decoder.container(keyedBy: CodingKeys.self)
+    cameraStyle = (try? values.decode(IdleScreenCameraStyle.self, forKey: .cameraStyle)) ?? .classic
+    aquarium = (try? values.decode(IdleScreenTankPresentation.self, forKey: .aquarium)) ?? .init()
     let rawPattern = try values.decodeIfPresent(String.self, forKey: .pattern)
     pattern =
       rawPattern.flatMap(IdleScreenCreativePattern.init(rawValue:))

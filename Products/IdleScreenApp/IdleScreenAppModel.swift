@@ -500,6 +500,29 @@ final class IdleScreenAppModel {
     commitConfiguration()
   }
 
+  func showShrimpPortrait(_ id: String) {
+    configuration.source = .generative
+    configuration.creative.pattern = .aquarium
+    configuration.creative.aquarium.shrimpID = id
+    configuration.creative.aquarium.view = .macro
+    normalizeActivePalette()
+    commitConfiguration()
+  }
+
+  func updateCameraStyle(_ style: IdleScreenCameraStyle) {
+    guard configuration.creative.cameraStyle != style else { return }
+    configuration.creative.cameraStyle = style
+    commitConfiguration()
+  }
+
+  func updateAquarium(_ update: (inout IdleScreenTankPresentation) -> Void) {
+    var settings = configuration.creative.aquarium
+    update(&settings)
+    guard settings != configuration.creative.aquarium else { return }
+    configuration.creative.aquarium = settings
+    commitConfiguration()
+  }
+
   func updateCameraSelection(_ selection: IdleScreenCameraSelection) {
     guard configuration.camera.selection != selection else { return }
     configuration.camera.selection = selection

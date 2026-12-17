@@ -29,6 +29,14 @@ enum IdleScreenRendererConfigurationBridge {
       palette: configuration.appearance.palette,
       patternRawValue: creative.pattern.rawValue,
       cameraIsMirrored: configuration.camera.isMirrored,
+      cameraTreatment: {
+        switch creative.cameraStyle {
+        case .classic: return .classic
+        case .contour: return .contour
+        case .relief: return .relief
+        case .negative: return .negative
+        }
+      }(),
       proceduralSettings: IdleScreenProceduralPatternSettings(
         speed: settings.speed,
         scale: settings.scale,
@@ -121,5 +129,13 @@ enum IdleScreenRendererConfigurationBridge {
         reduceMotion: reduceMotion
       )
     }
+  }
+}
+
+extension IdleScreenTankPresentation {
+  func presentation(isPrimary: Bool) -> IdleScreenAquariumWebSurface.Presentation {
+    .init(
+      view: resolvedView(isPrimary: isPrimary).rawValue,
+      lighting: lighting.rawValue, shrimpID: shrimpID)
   }
 }

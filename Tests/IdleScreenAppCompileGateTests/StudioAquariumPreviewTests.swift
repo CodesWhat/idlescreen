@@ -50,6 +50,11 @@ private final class FakePreviewSurface: IdleScreenStudioAquariumPreviewSurface {
     if let restoreError { throw restoreError }
   }
 
+  private(set) var presentations: [IdleScreenAquariumWebSurface.Presentation] = []
+  func present(_ presentation: IdleScreenAquariumWebSurface.Presentation) async throws {
+    presentations.append(presentation)
+  }
+  func shrimpStock() async throws -> [IdleScreenAquariumWebSurface.StockAnimal] { [] }
   func applyBudget(framesPerSecond: Double, rasterCeiling: Int) async throws {
     events.append("budget")
     budgets.append((framesPerSecond, rasterCeiling))
@@ -100,6 +105,23 @@ struct StudioAquariumPreviewTests {
     #expect(surface.budgets.first?.fps == 30 && surface.budgets.first?.ceiling == 648)
     #expect(surface.events == ["load", "restore", "budget", "resume"])
     #expect(!surface.released)
+  }
+
+  @Test func changingViewsReusesTheRunningTank() async {
+    let surface = FakePreviewSurface()
+    let preview = IdleScreenStudioAquariumPreview(
+      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
+    preview.start()
+    await waitFor(preview, .running)
+    await preview.update(.init(view: "macro", shrimpID: "shrimp-1"))
+    await preview.update(.init(view: "glyphs", lighting: "warm"))
+    #expect(surface.presentations.map(\.view) == ["macro", "glyphs"])
+    #expect(surface.events == ["load", "budget", "resume"])
+    #expect(preview.phase == .running)
+    preview.stop()
+    await preview.update(.init(view: "follow"))
+    #expect(surface.presentations.count == 2)
   }
 
   @Test func noCheckpointSkipsTheRestoreAndKeepsTheDefaultPreset() async {

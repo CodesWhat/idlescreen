@@ -1,6 +1,7 @@
 // IdleScreen companion workbench.
 // macOS 26+, SwiftUI.
 
+import Combine
 import Foundation
 import IdleScreenCore
 import IdleScreenDisplay
@@ -55,6 +56,8 @@ enum Destination: String, CaseIterable, Identifiable {
 @Observable
 final class IdleScreenCompanionNavigation {
   var destination: Destination = .studio
+  // Stays paused across navigation and device changes. Never changes the saver.
+  var cameraPreviewPaused = false
   /// Setup progress that survives navigating away and back: the camera skip, the one-time upgrade auto-skip, the last fresh
   /// macOS answer, and "Set up later".
   var setupSession = SetupSession()
@@ -304,6 +307,8 @@ struct StudioView: View {
   }
 
   private enum CameraPillStatus {
+    case quiet
+    case paused
     case live
     case starting
     case unavailable
@@ -311,6 +316,8 @@ struct StudioView: View {
 
     var label: String {
       switch self {
+      case .quiet: "Quiet display"
+      case .paused: "Preview paused"
       case .live: "Camera Live"
       case .starting: "Camera Starting"
       case .unavailable: "Camera Unavailable"
@@ -320,6 +327,7 @@ struct StudioView: View {
 
     var kind: DesignStatusKind {
       switch self {
+      case .paused, .quiet: .neutral
       case .live: .ok
       case .starting, .checking: .pending
       case .unavailable: .attention
@@ -334,23 +342,41 @@ struct StudioView: View {
           saverChooser.frame(width: 208)
           Divider()
         }
-        previewCanvas
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(.black)
-          .overlay(alignment: .top) {
-            canvasToolbar.environment(\.colorScheme, .dark)
+        VStack(spacing: 0) {
+          canvasToolbar
+          if cameraSourceSelected {
+            cameraControlBar
+          } else if aquariumSelected {
+            tankBar
           }
-          .overlay(alignment: .bottom) {
-            if !navigation.isSceneInspectorVisible {
-              compactSettingsDock
-                .padding(12)
-                .environment(\.colorScheme, .dark)
+          previewCanvas
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.black)
+          if !navigation.isSceneInspectorVisible {
+            if aquariumSelected {
+              tankControls
+            } else {
+              ViewThatFits(in: .horizontal) {
+                compactSettingsDock
+                HStack {
+                  if cameraSourceSelected {
+                    cameraSelectionMenu(includesUtilities: true)
+                  } else {
+                    Text(selectedSaverName).lineLimit(1)
+                  }
+                  Spacer()
+                  Button("More", systemImage: "slider.horizontal.3") {
+                    navigation.isSceneInspectorVisible = true
+                  }
+                }.padding(.horizontal, 8)
+              }.padding(10)
             }
           }
+        }
+        .background(DesignPalette.surface)
       }
-
     } inspector: {
-      sceneInspector
+      if aquariumSelected { tankInspector } else { sceneInspector }
     }
     .onAppear {
       studioClockStartedAt = Date()
@@ -445,7 +471,7 @@ struct StudioView: View {
                   mode: previewRendererMode,
                   cameraFrame: previewUsesCamera
                     ? cameraClient.rendererCameraFrame : nil,
-                  cameraFrameRelay: cameraClient.rendererFrameRelay,
+                  cameraFrameRelay: previewUsesCamera ? cameraClient.rendererFrameRelay : nil,
                   pointerLocationDidChange: { location in
                     guard isLoupeEnabled else { return }
                     loupePointerLocation = location
@@ -489,7 +515,7 @@ struct StudioView: View {
               }
             }
 
-            if cameraSourceSelected,
+            if previewUsesCamera,
               let guidance = cameraSetupGuidance
             {
               cameraSetupOverlay(guidance)
@@ -528,6 +554,15 @@ struct StudioView: View {
         aquariumPreview.stop()
       }
     }
+    .task(id: aquariumPreview.phase == .running ? tankPresentation : nil) {
+      if aquariumPreviewWanted, aquariumPreview.phase == .running {
+        await aquariumPreview.update(tankPresentation)
+        while !Task.isCancelled, aquariumPreview.phase == .running, aquariumSelected {
+          do { try await Task.sleep(for: .seconds(8)) } catch { return }
+          await aquariumPreview.refreshStock()
+        }
+      }
+    }
     .onDisappear { aquariumPreview.stop() }
   }
 
@@ -545,13 +580,6 @@ struct StudioView: View {
         isQuietDisplay: isQuietDisplay)
   }
 
-  private var rendererMode: IdleScreenRendererMode {
-    switch model.configuration.source {
-    case .generative: .generative
-    case .camera: .camera
-    }
-  }
-
   private var previewAssignment: DisplaySceneAssignment? {
     let plan = displayCoordinator.latestPlan
     if let identifier = navigation.previewDisplayIdentifier,
@@ -565,12 +593,15 @@ struct StudioView: View {
   private var previewUsesCamera: Bool {
     StudioCameraPreviewReconciliation.usesCamera(
       source: model.configuration.source,
-      previewRole: previewAssignment?.role
+      previewRole: previewAssignment?.role,
+      paused: navigation.cameraPreviewPaused
     )
   }
 
   private var previewRendererMode: IdleScreenRendererMode {
-    previewUsesCamera ? rendererMode : .generative
+    // Keep the lease while waiting for a fresh frame, but show the same fallback as the saver.
+    previewUsesCamera && cameraClient.frameReadiness == .ready
+      && !cameraClient.isUsingProceduralFallback ? .camera : .generative
   }
 
   private func previewRendererConfiguration(at date: Date) -> IdleScreenRendererConfiguration {
@@ -587,6 +618,8 @@ struct StudioView: View {
   }
 
   private var cameraPillStatus: CameraPillStatus {
+    if isQuietPreview { return .quiet }
+    if navigation.cameraPreviewPaused { return .paused }
     if cameraClient.isPreviewLeaseRequested,
       cameraClient.isPreviewLeaseAttached,
       cameraClient.frameReadiness == .ready,
@@ -607,6 +640,11 @@ struct StudioView: View {
 
   private func reconcileCameraPreviewSurface() {
     if !previewUsesCamera {
+      if cameraSourceSelected && navigation.cameraPreviewPaused
+        && cameraClient.isPreviewLeaseRequested
+      {
+        cameraClient.stopCameraPreview()
+      }
       endCameraPreviewSurface()
     } else {
       cameraClient.studioCameraPreviewDidAppear()
@@ -735,6 +773,8 @@ struct StudioView: View {
       Spacer()
       if cameraSourceSelected {
         DesignStatus(kind: cameraPillStatus.kind, text: cameraPillStatus.label)
+      } else if aquariumSelected {
+        Text(selectedPreviewDisplay?.isPrimary == false ? "Other displays" : "Aquarium")
       } else if model.configuration.creative.pattern != .pixelMaterials,
         model.configuration.creative.pattern != .demoScroller
       {
@@ -772,6 +812,7 @@ struct StudioView: View {
         Label("Loupe", systemImage: "magnifyingglass")
       }
       .accessibilityValue(isLoupeEnabled ? "On" : "Off")
+      .disabled(aquariumPreviewWanted && aquariumPreview.isPresenting)
       Button {
         NSApp.keyWindow?.toggleFullScreen(nil)
       } label: {
@@ -936,6 +977,238 @@ struct StudioView: View {
     .accessibilityAddTraits(isSelected ? .isSelected : [])
   }
 
+  private var aquariumSelected: Bool {
+    !cameraSourceSelected && model.configuration.creative.pattern == .aquarium
+  }
+
+  private var cameraStylePicker: some View {
+    Picker(
+      "Camera treatment",
+      selection: Binding(
+        get: { model.configuration.creative.cameraStyle },
+        set: { model.updateCameraStyle($0) }
+      )
+    ) {
+      ForEach(IdleScreenCameraStyle.allCases, id: \.self) { style in
+        Text(style.rawValue.capitalized).tag(style)
+      }
+    }
+    .labelsHidden().accessibilityLabel("Camera treatment")
+    .accessibilityIdentifier("camera-treatment")
+  }
+
+  private var fallbackPicker: some View {
+    Picker(
+      "Fallback",
+      selection: Binding(
+        get: { model.configuration.creative.pattern },
+        set: { model.updateCreativePattern($0) }
+      )
+    ) {
+      ForEach(IdleScreenCreativePattern.allCases) { pattern in
+        Text(pattern.displayName).tag(pattern)
+      }
+    }.pickerStyle(.menu).accessibilityIdentifier("camera-fallback")
+  }
+
+  private var cameraControlBar: some View {
+    HStack(spacing: 12) {
+      ViewThatFits(in: .horizontal) {
+        cameraStylePicker.pickerStyle(.segmented).fixedSize()
+        cameraStylePicker.pickerStyle(.menu).fixedSize()
+      }
+      Spacer(minLength: 0)
+      Toggle(
+        isOn: Binding(
+          get: { model.configuration.camera.isMirrored },
+          set: { model.updateCameraMirroring($0) }
+        )
+      ) {
+        Label("Mirror", systemImage: "arrow.left.and.right.righttriangle.left.righttriangle.right")
+      }
+      .toggleStyle(.button)
+      .help("Mirror the camera horizontally")
+      Button {
+        navigation.cameraPreviewPaused.toggle()
+      } label: {
+        Label(
+          navigation.cameraPreviewPaused ? "Resume preview" : "Pause preview",
+          systemImage: navigation.cameraPreviewPaused ? "play.fill" : "pause.fill")
+      }
+      .help("Release or resume the Studio camera. The screen saver keeps its own setting.")
+      .accessibilityIdentifier("camera-preview-toggle")
+      .disabled(isQuietPreview)
+    }
+    .controlSize(.small)
+    .padding(.horizontal, 14).padding(.vertical, 9)
+    .background(DesignPalette.surface)
+  }
+
+  private var isQuietPreview: Bool {
+    if case .quiet? = previewAssignment?.role { return true }
+    return false
+  }
+
+  private var tankPresentation: IdleScreenAquariumWebSurface.Presentation {
+    model.configuration.creative.aquarium.presentation(
+      isPrimary: selectedPreviewDisplay?.isPrimary ?? true)
+  }
+
+  private var tankViewBinding: Binding<IdleScreenTankView> {
+    Binding(
+      get: {
+        model.configuration.creative.aquarium.resolvedView(
+          isPrimary: selectedPreviewDisplay?.isPrimary ?? true)
+      },
+      set: { view in
+        let primary = selectedPreviewDisplay?.isPrimary ?? true
+        model.updateAquarium {
+          if primary { $0.view = view } else { $0.secondary = view }
+        }
+      })
+  }
+
+  private var tankPicker: some View {
+    Picker("Aquarium view", selection: tankViewBinding) {
+      ForEach(IdleScreenTankView.allCases, id: \.self) { view in
+        Text(view.rawValue.capitalized).tag(view)
+      }
+    }
+    .labelsHidden().accessibilityLabel("Aquarium view")
+    .accessibilityIdentifier("aquarium-view")
+  }
+
+  private var tankLighting: some View {
+    Picker(
+      "Light",
+      selection: Binding(
+        get: { model.configuration.creative.aquarium.lighting },
+        set: { value in model.updateAquarium { $0.lighting = value } }
+      )
+    ) {
+      ForEach(IdleScreenTankLighting.allCases, id: \.self) { light in
+        Text(light == .original ? "Tank setting" : light.rawValue.capitalized).tag(light)
+      }
+    }.pickerStyle(.menu)
+  }
+
+  private var secondaryPicker: some View {
+    Picker(
+      "Other displays",
+      selection: Binding<IdleScreenTankView?>(
+        get: { model.configuration.creative.aquarium.secondary },
+        set: { value in model.updateAquarium { $0.secondary = value } }
+      )
+    ) {
+      Text("Match main").tag(nil as IdleScreenTankView?)
+      ForEach(IdleScreenTankView.allCases, id: \.self) { view in
+        Text(view.rawValue.capitalized).tag(Optional(view))
+      }
+    }.pickerStyle(.menu)
+  }
+
+  private var subjectPicker: some View {
+    let selected = model.configuration.creative.aquarium.shrimpID
+    let residents = aquariumPreview.shrimp
+    return Picker(
+      "Shrimp",
+      selection: Binding<String?>(
+        get: { model.configuration.creative.aquarium.shrimpID },
+        set: { value in model.updateAquarium { $0.shrimpID = value } }
+      )
+    ) {
+      Text("Automatic").tag(nil as String?)
+      if let selected, !residents.contains(where: { $0.id == selected }) {
+        Text("Unavailable · whole tank").tag(Optional(selected))
+      }
+      ForEach(Array(residents.enumerated()), id: \.element.id) { number, shrimp in
+        Text("\(number + 1) · \(shrimpName(shrimp))").tag(Optional(shrimp.id))
+      }
+    }.pickerStyle(.menu)
+  }
+
+  private func shrimpName(_ shrimp: IdleScreenAquariumWebSurface.StockAnimal) -> String {
+    if shrimp.variant == "red" { return "Red Cherry" }
+    return (shrimp.variant ?? shrimp.species).replacingOccurrences(of: "-", with: " ").capitalized
+  }
+
+  private var tankBar: some View {
+    HStack(spacing: 12) {
+      ViewThatFits(in: .horizontal) {
+        tankPicker.pickerStyle(.segmented).fixedSize()
+        tankPicker.pickerStyle(.menu).fixedSize()
+      }
+      .disabled(isQuietPreview)
+      Spacer(minLength: 0)
+      Button("Manage tank", systemImage: "fish") {
+        navigation.destination = .aquarium
+      }
+      .accessibilityIdentifier("manage-tank")
+    }
+    .controlSize(.small).padding(.horizontal, 14).padding(.vertical, 9)
+    .background(DesignPalette.surface)
+  }
+
+  @ViewBuilder private var tankCaption: some View {
+    if isQuietPreview {
+      Text("Quiet display · Change its role in Displays to view the 3D tank.")
+    } else if aquariumPreview.phase == .failed {
+      Text("The 3D tank is unavailable. Showing the pixel tank.")
+    } else if aquariumPreview.phase == .loading {
+      Text("Opening the planted tank…")
+    } else if tankViewBinding.wrappedValue == .cinematic {
+      Text(
+        "Cinematic waits for grazing, feeding, molts and broods, then returns to the whole tank.")
+    } else if tankViewBinding.wrappedValue == .tank {
+      Text("Whole tank · 60 × 36 × 36 cm")
+    } else if aquariumPreview.shrimp.isEmpty {
+      Text("Add a shrimp in Manage tank to see a close-up.")
+    } else {
+      subjectPicker.fixedSize()
+    }
+  }
+
+  private var tankControls: some View {
+    HStack(spacing: 14) {
+      tankCaption
+      Spacer(minLength: 0)
+      tankLighting.fixedSize().disabled(isQuietPreview)
+      Button("More", systemImage: "slider.horizontal.3") {
+        navigation.isSceneInspectorVisible = true
+      }
+    }
+    .font(DesignFont.sans(DesignFont.caption))
+    .controlSize(.small)
+    .padding(.horizontal, 16).padding(.vertical, 12)
+    .background(DesignPalette.surface)
+  }
+
+  private var tankInspector: some View {
+    WorkbenchInspector(eyebrow: "Aquarium", title: "Planted tank") {
+      StudioSection(title: "View") {
+        tankPicker.pickerStyle(.menu)
+        tankLighting
+        subjectPicker
+        Text(
+          "Macro and Glyphs illustrate the selected resident. Follow tracks its actual position at 5×."
+        )
+        .font(.caption).foregroundStyle(DesignPalette.ink2)
+      }
+      StudioSection(title: "Displays") {
+        secondaryPicker
+        Text(
+          "Quiet displays keep their existing treatment. Each active display loads the same saved tank."
+        )
+        .font(.caption).foregroundStyle(DesignPalette.ink2)
+      }
+      Button("Manage tank", systemImage: "fish") { navigation.destination = .aquarium }
+        .buttonStyle(.designSecondary)
+      Button("Save look…", systemImage: "plus") { beginSavingLook() }
+        .buttonStyle(.designSecondary)
+        .disabled(model.configuration.savedLooks.count >= IdleScreenSavedLook.maximumCount)
+    }
+  }
+
   private var compactSettingsDock: some View {
     HStack(spacing: 14) {
       Text(selectedSaverName)
@@ -997,7 +1270,6 @@ struct StudioView: View {
     .padding(.vertical, 10)
     .fixedSize()
     .studioPanel(radius: 10)
-    .frame(maxWidth: .infinity)
   }
 
   private var sceneInspector: some View {
@@ -1145,7 +1417,7 @@ struct StudioView: View {
           .lineLimit(1)
           .truncationMode(.tail)
           .frame(
-            maxWidth: includesUtilities ? nil : 150,
+            maxWidth: includesUtilities ? 116 : 150,
             alignment: .trailing
           )
       }
@@ -1218,6 +1490,14 @@ struct StudioView: View {
   private var expandedCameraSettings: some View {
     VStack(alignment: .leading, spacing: 12) {
       VStack(alignment: .leading, spacing: 22) {
+        StudioSection(title: "Camera view") {
+          cameraStylePicker.pickerStyle(.menu)
+          fallbackPicker
+          Text(
+            "Fallback plays when a frame is unavailable. Pausing here stops only the Studio preview."
+          )
+          .font(.caption).foregroundStyle(DesignPalette.ink2)
+        }
         StudioSection(title: "Input") {
           StudioField(title: "Source") {
             cameraSelectionMenu(includesUtilities: false)
@@ -1984,7 +2264,13 @@ struct StudioView: View {
   }
 
   private func beginSavingLook() {
-    lookNameDraft = "\(selectedSaverName) Look"
+    if cameraSourceSelected {
+      lookNameDraft = "Camera · " + model.configuration.creative.cameraStyle.rawValue.capitalized
+    } else if aquariumSelected {
+      lookNameDraft = "Aquarium · " + tankViewBinding.wrappedValue.rawValue.capitalized
+    } else {
+      lookNameDraft = "\(selectedSaverName) Look"
+    }
     isSaveLookPresented = true
   }
 
@@ -2667,12 +2953,16 @@ private struct IdleScreenLoupeCanvas: View {
     )
     let sampleIndex = cameraRow * cameraFrame.columns + cameraColumn
     let rgbIndex = sampleIndex * 3
+    func channel(_ offset: Int) -> Double {
+      let value = Double(cameraFrame.interleavedRGB[rgbIndex + offset]) / 255
+      return configuration.cameraTreatment == .negative ? 1 - value : value
+    }
     return LoupeCameraSample(
-      brightness: Float(cameraFrame.luminance[sampleIndex]) / 255,
+      brightness: configuration.cameraTreatment.brightness(
+        in: cameraFrame, column: cameraColumn, row: cameraRow,
+        mirrored: configuration.cameraIsMirrored),
       color: LoupeRGB(
-        red: Double(cameraFrame.interleavedRGB[rgbIndex]) / 255,
-        green: Double(cameraFrame.interleavedRGB[rgbIndex + 1]) / 255,
-        blue: Double(cameraFrame.interleavedRGB[rgbIndex + 2]) / 255
+        red: channel(0), green: channel(1), blue: channel(2)
       )
     )
   }

@@ -8,6 +8,24 @@ import Testing
 
 @Suite("Companion source compile gate")
 struct IdleScreenAppCompileGateSmokeTests {
+  @Test("Studio and the saver agree on the camera treatment and display view")
+  func presentationBridge() {
+    var config = IdleScreenConfiguration.default
+    config.source = .camera
+    for style in IdleScreenCameraStyle.allCases {
+      config.creative.cameraStyle = style
+      let mapped = IdleScreenRendererConfigurationBridge.configuration(for: config, assignment: nil)
+      #expect(String(describing: mapped.cameraTreatment) == style.rawValue)
+    }
+    config.creative.aquarium.view = .follow
+    config.creative.aquarium.secondary = .glyphs
+    config.creative.aquarium.shrimpID = "shrimp-1"
+    #expect(config.creative.aquarium.presentation(isPrimary: true).view == "follow")
+    #expect(
+      config.creative.aquarium.presentation(isPrimary: false)
+        == .init(view: "glyphs", shrimpID: "shrimp-1"))
+  }
+
   @MainActor
   @Test("partial native resize requests preserve the valid dimension")
   func previewWindowPartialResize() {
