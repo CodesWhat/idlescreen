@@ -22,6 +22,9 @@
     agent.speed = .25 + random(agent) * .30;
     agent._phase = random(agent) * Math.PI * 2;
     agent._depthSign = random(agent) < .5 ? -1 : 1;
+    agent.fin = agent._phase;
+    agent.pitch = 0;
+    agent.yaw = 0;
     agent._nextPause = clock + 6 + random(agent) * 12;
     agent._pauseUntil = 0;
     return agent;
@@ -88,11 +91,20 @@
 
   function socialSteering(THREE, agent, others) {
     const separation = new THREE.Vector3(), center = new THREE.Vector3();
+    // Steer toward the heading of nearby schoolmates, using the same previous
+    // substep for every member. Other species still influence separation.
+    const heading = new THREE.Vector3();
     let neighbors = 0;
     for (const other of others) {
       if (other.agent === agent) continue;
       const away = agent.position.clone().sub(other.position), distance = away.length();
-      if (distance < 5) { center.add(other.position); neighbors++; }
+      if (distance < 5 && agent.school === other.agent.school) {
+        center.add(other.position);
+        neighbors++;
+        if (distance < 3 && agent.velocity.dot(other.velocity) >= 0) {
+          heading.addScaledVector(other.velocity, 1 - distance / 3);
+        }
+      }
       if (distance >= .95) continue;
       if (distance < .0001) {
         const sign = agent._seed < other.agent._seed ? -1 : 1;
@@ -101,6 +113,7 @@
       separation.addScaledVector(away, (1 - distance / .95) * 2.8);
     }
     if (neighbors) {
+      separation.add(heading.clampLength(0, .22));
       center.divideScalar(neighbors).sub(agent.position);
       if (center.length() > 1.6) separation.addScaledVector(center.normalize(), .13);
     }
@@ -148,7 +161,14 @@
     }
     const social = socialSteering(THREE, agent, others);
     let direction = target.clone().sub(agent.position).normalize().add(social).normalize();
-    const speed = startled ? MAX_SPEED : agent.state === 'pause' ? 0 : agent.speed * (dark?.28:.65+.35*illumination) * (.91 + .09 * Math.sin(agent._time * .8 + agent._phase));
+    // A brief powered stroke followed by a longer coast. Vary the period by
+    // individual, with a quicker response to food and a slower sheltered glide.
+    const beat = agent._time * (2.35 + .13 * (agent._seed % 7)) + agent._phase;
+    const drive = Math.max(0, Math.sin(beat + .34 * Math.sin(beat * .39))) ** 2;
+    const feeding = target !== agent.target && target !== agent._avoidTarget;
+    const pace = feeding ? 1.12 : .69 + .57 * drive;
+    const speed = startled ? MAX_SPEED : agent.state === 'pause' ? 0
+      : Math.min(MAX_SPEED, agent.speed * (dark ? .28 : .65 + .35 * illumination) * pace);
     let desired = direction.clone().multiplyScalar(speed);
     if (agent.state === 'pause'&&!startled) desired = social.multiplyScalar(.2).clampLength(0, .25);
 
@@ -160,7 +180,9 @@
         desired.copy(direction).multiplyScalar(speed);
       }
     }
-    agent.velocity.lerp(desired, 1 - Math.exp(-elapsed * 3)).clampLength(0, MAX_SPEED);
+    const thrust = desired.lengthSq() > agent.velocity.lengthSq();
+    const response = startled ? 6 : thrust ? 4.6 : 2.1;
+    agent.velocity.lerp(desired, 1 - Math.exp(-elapsed * response)).clampLength(0, MAX_SPEED);
     const from = agent.position, next = contain(from.clone().addScaledVector(agent.velocity, elapsed), bounds, agent.radius);
     const contact = world ? world.moveSphere(from, next, agent.radius) : { position: next, collided: false };
     if (contact.collided) {
@@ -172,6 +194,15 @@
       detour(THREE, agent, direction, bounds, world, contact.normal);
     } else agent.position.copy(next);
     updateFacing(agent, elapsed);
+    const v = agent.velocity, effort = Math.min(1, v.length() / MAX_SPEED);
+    const pitch = Math.atan2(v.y, Math.hypot(v.x, v.z) + .09);
+    agent.pitch += (Math.max(-.29, Math.min(.29, pitch * .58)) - agent.pitch)
+      * (1 - Math.exp(-elapsed * 5));
+    // Turn about the body center, exposing the narrow profile before switching sides.
+    const turning = Math.sin(Math.min(1, agent._faceTime / .24) * Math.PI / 2);
+    const yaw = Math.max(turning * 1.39, Math.min(.82, Math.abs(v.z) * 2.25));
+    agent.yaw = turning > 0 ? yaw : yaw + (agent.yaw - yaw) * Math.exp(-elapsed * 8);
+    agent.fin += elapsed * (1.25 + effort * (4.4 + (thrust ? 4 * drive : 0)) + (startled ? 3 : 0));
   }
 
   function step(THREE, agents, dt, clock, bounds, collisionWorld, foodPositions = [], environment = {}) {
@@ -179,7 +210,7 @@
     let remaining = Math.min(MAX_FRAME, dt);
     while (remaining > 1e-9) {
       const elapsed = Math.min(SUBSTEP, remaining);
-      const others = agents.map(agent => ({ agent, position: agent.position.clone() }));
+      const others = agents.map(agent => ({ agent, position: agent.position.clone(), velocity: agent.velocity.clone() }));
       for (const agent of agents) advance(THREE, agent, others, elapsed, bounds, collisionWorld, foodPositions, environment);
       remaining -= elapsed;
     }

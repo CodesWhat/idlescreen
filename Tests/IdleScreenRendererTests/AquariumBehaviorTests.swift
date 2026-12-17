@@ -1,9 +1,106 @@
+import Foundation
+import JavaScriptCore
 import Testing
 
 @testable import IdleScreenRenderer
 
 @Suite("Aquarium animal behavior")
 struct AquariumBehaviorTests {
+  /// Exercise the shipped motion code without a GPU, a web view, or a wall clock.
+  private func evaluateMotion(_ test: String) throws {
+    let runtime = try #require(IdleScreenAquariumRuntime.sceneURL).deletingLastPathComponent()
+    let context = try #require(JSContext())
+    for path in ["vendor/three.min.js", "surface-motion.js", "fish-motion.js"] {
+      let url = runtime.appendingPathComponent(path)
+      context.evaluateScript(try String(contentsOf: url, encoding: .utf8), withSourceURL: url)
+      try #require(
+        context.exception == nil, "Loading \(path) failed: \(context.exception?.toString() ?? "")")
+    }
+    let result = context.evaluateScript(
+      """
+      (() => {
+        const bounds = {halfWidth:7, bedLevel:0, waterLevel:8, frontZ:4, backZ:-4};
+        const motion = AquariumSurfaceMotion;
+        const check = (ok, message) => { if (!ok) throw new Error(message); };
+        \(test)
+        return true;
+      })()
+      """)
+    #expect(result?.toBool() == true, "Motion check failed: \(context.exception?.toString() ?? "")")
+  }
+
+  @Test func eachGlassGrazerKeepsContactAndItsOwnCadence() throws {
+    try evaluateMotion(
+      """
+      function trace(kind, hz) {
+        const a = motion.create(THREE, new THREE.Vector3(0,3,3.96),8401,kind,'glass');
+        const goal = new THREE.Vector3(4,4,3.96);
+        let distance = 0, peak = 0, still = 0;
+        for(let i=0; i<20*hz; i++){
+          const before = a.position.clone(), old = a.facing;
+          motion.step(THREE,a,1/hz,goal,bounds,null,null,[a],'approach');
+          motion.settle(a,before,old,1/hz,1,'approach');
+          check(Math.abs(a.position.z-3.96)<1e-8,'lost contact with front glass');
+          const delta = before.distanceTo(a.position);
+          if(delta<1e-7) still++;
+          distance += delta; peak = Math.max(peak, delta*hz);
+        }
+        const before = a.position.clone(), frame = a.frame;
+        for(let i=0;i<hz;i++){
+          motion.step(THREE,a,1/hz,goal,bounds,null,null,[a],'graze');
+          motion.settle(a,before,a.facing,1/hz,1,'graze');
+        }
+        check(a.position.equals(before) && a.frame>frame,'grazing should animate in place');
+        return {distance,peak,still};
+      }
+      const oto = trace('otocinclus',20), snail = trace('snail',20);
+      check(oto.still>snail.still && oto.peak>4*snail.peak,'scoots and glides should differ');
+      check(oto.peak<.34 && snail.peak<.055,'unsafe surface speed');
+      check(Math.abs(oto.distance-trace('otocinclus',30).distance)<.025,'frame rate changed pace');
+      """)
+  }
+
+  @Test func shrimpRejectIsolatedReversalsAndClimbWithoutSnapping() throws {
+    try evaluateMotion(
+      """
+      const a = motion.create(THREE,new THREE.Vector3(0,.12,0),8401,'shrimp');
+      const goal = new THREE.Vector3(3,.12,0);
+      for(let i=0;i<100;i++){
+        const before=a.position.clone(), old=a.facing;
+        motion.step(THREE,a,.05,goal,bounds,null,()=>({y:.27}),[a],'approach');
+        motion.settle(a,before,old,.05,.8,'approach');
+        check(a.position.distanceTo(before)<=.05*a.speed*1.27,'one-frame support jump');
+      }
+      check(a.position.y>.26 && a.stride>0,'failed to climb');
+      function nudge(dx) {
+        const before=a.position.clone(), old=a.facing;
+        a.position.x+=dx; a.facing=Math.sign(dx);
+        motion.settle(a,before,old,.05,.8,'approach');
+      }
+      for(let i=0;i<20;i++) { nudge(-.004); nudge(.004); check(a.facing===1,'turn jitter'); }
+      for(let i=0;i<5;i++) nudge(-.004);
+      check(a.facing===-1,'sustained reversal ignored');
+      """)
+  }
+
+  @Test func fishTurnAndCoastWithinTheSwimBudget() throws {
+    try evaluateMotion(
+      """
+      const f = AquariumFishMotion.createAgent(THREE,new THREE.Vector3(0,3,0),8421);
+      f.target = new THREE.Vector3(-4,4,.5);
+      let maxYaw=0, minBeat=Infinity, maxBeat=0;
+      for(let i=0;i<120;i++){
+        const before=f.position.clone(), fin=f.fin;
+        AquariumFishMotion.step(THREE,[f],.05,i*.05,bounds);
+        const beat=(f.fin-fin)*20;
+        maxYaw=Math.max(maxYaw,f.yaw); minBeat=Math.min(minBeat,beat); maxBeat=Math.max(maxBeat,beat);
+        check(Math.abs(f.pitch)<=.29 && f.position.distanceTo(before)<=.027501,'swim limit');
+      }
+      check(f.facing===-1 && maxYaw>1,'fish did not bank through its turn');
+      check(minBeat>0 && maxBeat>minBeat*1.5,'constant fin cadence');
+      """)
+  }
+
   @Test func behaviorIsDeterministicAndClocksFailSafely() {
     let first = IdleScreenAquariumBehavior.animals(at: 16, seed: 42)
     #expect(first == IdleScreenAquariumBehavior.animals(at: 16, seed: 42))

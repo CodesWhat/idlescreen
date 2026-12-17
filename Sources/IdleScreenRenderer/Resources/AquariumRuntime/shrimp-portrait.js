@@ -255,29 +255,48 @@ function AquariumShrimpPortrait() {
     ],
   };
   let pale = ['#304852', '#56757b', '#75979a', '#98bcb8', '#c9d9c4', '#e8edcf', '#f6f6e7', '#ffffff'];
-  function animal(t, key, stage, walking, behavior) {
-    const stride = walking ? 1 : behavior === 'eat' || behavior === 'graze' ? 0.46 : 0.08;
+  function animal(t, key, stage, walking, behavior, distance, feed, molt) {
+    // A full step spans about a tenth of the animal's length. Stance covers
+    // two thirds of each step and the shorter return stroke lifts the foot.
+    const cycle = distance * 9.5;
+    const rest = behavior === 'premolt' || behavior === 'recover';
+    const pickPhase = t * 1.28 + 0.08 * sin(t * 2.1);
+    const reach = max(0, sin(2 * PI * pickPhase)) ** 2;
+    const flick = molt >= 0.8 && molt < 2.3 ? sin((PI * (molt - 0.8)) / 1.5) : 0;
+    const fan = max(0, sin(t * 1.72 + sin(t * 0.56))) ** 2;
+    const probe = max(0, sin(t * 1.25 + 1.1)) ** 5;
     const C = paint[key],
       B = key === 'red-rili' || key === 'red-galaxy-pinto' ? pale : C;
-    let p = sin(t * 2.2),
-      q = sin(t * 3.4),
-      h = round(1.4 * p),
-      ty = round(sin(t * 1.3) * 3);
+    const p = sin(t * 1.53 + 0.7 * sin(t * 0.57)),
+      q = sin(t * 2.3 + 0.45 * sin(t * 0.83)),
+      h = round(p + sin(2 * PI * cycle) * 0.7 + feed * (3 + 3 * reach)),
+      ty = round(sin(t * 1.3) * 1.8 + 3 * fan - 13 * flick);
     seed = 313;
     // Back legs, swimmerets and egg fan
     for (let side of [-1, 1]) {
       for (let i = 0; i < 5; i++) {
-        let X = 242 + i * 13,
-          Y = 155 + (i > 2 ? 3 : 0),
-          ang = stride * sin(t * 4 + i * 2 + side),
-          lift = stride * max(0, cos(t * 4 + i * 2 + side)) ** 2;
-        let knee = X - 17 + i * 8 + side * 4 + ang * 4,
-          foot = X - 33 + i * 14 + side * 6 + 7 * ang;
-        let f = floorY(foot) - 1 - 5 * lift + (i === 4 ? -6 - 9 * abs(ang) : 0);
-        path(side < 0 ? C[1] : C[3], 2, X, Y, knee, 179 - 2 * lift, foot, f - 5, foot + 3, f);
+        const phase = (cycle + 0.27 * i + (side < 0 ? 0.5 : 0)) % 1;
+        const swing = max(0, (phase - 0.67) / 0.33);
+        const lift = sin(PI * swing) ** 2;
+        const sweep = phase < 0.67 ? 0.5 - phase / 0.67 : -0.5 + swing * swing * (3 - 2 * swing);
+        const X = 238 + i * 13,
+          Y = 155 + (i > 2 ? 3 : 0) + h;
+        let foot = X - 31 + i * 13 + side * 5 + 16 * sweep;
+        let f = floorY(foot) - 1 - 6 * lift;
+        if (i === 4) {
+          // The front claws take turns reaching down, then carrying food to the mouth.
+          const u = (pickPhase + (side < 0 ? 0.5 : 0)) % 1;
+          const scoop = 0.5 - 0.5 * cos(2 * PI * u);
+          const activity = rest ? 0 : 0.21 + feed * 0.79;
+          foot = 304 + side * 3 + activity * (13 * sin(2 * PI * u) + 10 * scoop);
+          f = 156 + h + activity * (floorY(foot) - 158 - h) * scoop;
+        }
+        const knee = (X + foot) / 2 - 6 + i * 3,
+          joint = (Y + f) / 2 - lift * 3;
+        path(side < 0 ? C[1] : C[3], 2, X, Y, knee, joint, foot, f - 5, foot + 3, f);
         if (side > 0) {
-          line(C[5], X, 160, knee, 178 - lift);
-          dot(knee, 178 - 2 * lift, C[6], 3, 2);
+          line(C[5], X, Y, knee, joint);
+          dot(knee, joint, C[6], 3, 2);
           line(C[5], foot, f - 5, foot + 3, f);
           if (i === 4) path(C[6], 1, foot, f - 4, foot + 6, f - 6, foot + 5, f - 2);
         }
@@ -295,14 +314,18 @@ function AquariumShrimpPortrait() {
       for (let i = 0; i < 5; i++) {
         let x = 165 + i * 14,
           y = 157 - (i === 0 ? 0 : 5);
-        let sw = sin(t * 6 + i * 0.7) * 5;
+        const amplitude = stage === 'berried' ? 2 + 7 * fan : rest ? 0.6 : 1.7 + 3 * fan;
+        const sw = sin(t * 10 - i * 0.91 + side * 0.34) * amplitude;
         path(side === 1 ? B[4] : C[1], 2, x, y, x - 3 + sw, y + 11, x - 10 + sw, y + 17);
         path(B[5], 1, x, y + 4, x + sw, y + 13, x - 9 + sw, y + 18);
       }
     }
+    // Keep pigment attached to the shell as its segments move.
+    seed = 705;
     // Tapered shell with pigment and a dorsal reflection
     function shell(x1, x2, top, low, palette, part) {
       for (let x = x1; x <= x2; x++) {
+        seed = 131 + x * 509;
         let z = (x - x1) / (x2 - x1),
           a = round(top(z)),
           b = round(low(z));
@@ -362,6 +385,7 @@ function AquariumShrimpPortrait() {
       B,
       1,
     );
+    seed = 915;
     for (let x of [140, 155, 173, 193, 216, 238]) {
       let y = top(x),
         l = low(x);
@@ -394,13 +418,14 @@ function AquariumShrimpPortrait() {
     for (let j = 0; j < 6; j++) line(C[4], 290, 123 + j + h, 332 - j * 2, 118 + j + h);
     for (let j = 0; j < 7; j++)
       line(C[6], 303 + j * 4, 122 - j * 0.6 + h, 305 + j * 4, 119 - j * 0.7 + h);
-    arc(C[5], 1, 306, 139 + h, 365, 96 + q * 5, 428, 71 + p * 12);
-    arc(C[6], 1, 310, 138 + h, 377, 98 + p * 9, 465, 119 + q * 15);
-    arc(C[4], 1, 309, 141 + h, 370, 128 + q * 8, 405, 163 + p * 12);
+    const sweep = (rest ? 4 : 18) * probe;
+    arc(C[5], 1, 306, 139 + h, 365, 96 + q * 6 + sweep * 0.42, 428 - 7 * probe, 71 + p * 14 + sweep);
+    arc(C[6], 1, 310, 138 + h, 377, 98 + p * 9, 465 - 6 * probe, 119 + q * 15 + sweep * 0.5);
+    arc(C[4], 1, 309, 141 + h, 370, 128 + q * 6 + feed * 18, 405, 163 + p * 12 + feed * 21);
     arc(C[5], 1, 305, 132 + h, 308, 85 + q * 5, 259, 60 + p * 9);
     arc(C[6], 1, 309, 133 + h, 297, 89 + q * 6, 222, 82 + p * 9);
     for (let i = 0; i < 4; i++) {
-      let j = sin(t * 8 + i);
+      let j = sin(t * (rest ? 2 : 11) + i) * (0.4 + feed);
       path(C[(i % 2) + 3], 2, 301, 148 + h, 319 + j * 3, 151 + i * 3, 316 + 6 * j, 163 + i * 3);
     }
     blob(304, 131 + h, 7, 7, C[1]);
@@ -442,7 +467,19 @@ function AquariumShrimpPortrait() {
       : AquariumPatternShrimpV2;
     return source.createSprite('shrimp', n, 'daylight', key, { stage }).canvas;
   }
-  function shot(t, key, stage, view, light, walking, behavior, facing) {
+  function shot(
+    t,
+    key,
+    stage,
+    view,
+    light,
+    walking,
+    behavior,
+    facing,
+    distance = walking ? t * 0.12 : 0,
+    feed = Number(behavior === 'graze' || behavior === 'eat'),
+    molt = Infinity,
+  ) {
     if (!Object.hasOwn(paint, key)) paint[key] = sampleShell(key);
     g = out;
     g.imageSmoothingEnabled = false;
@@ -471,10 +508,11 @@ function AquariumShrimpPortrait() {
     g.globalAlpha = 1;
     const scale = stage === 'juvenile' ? 0.65 : 1;
     g.save();
-    g.translate(round(252 + (walking ? 3 * sin(0.68 * t) : 0)), 202);
+    // Follow the animal. Its feet supply the gait, without a periodic sideways slide.
+    g.translate(252, 202);
     g.scale(facing < 0 ? -scale : scale, scale);
     g.translate(-252, -202);
-    animal(t, key, stage, walking, behavior);
+    animal(t, key, stage, walking, behavior, distance, feed, molt);
     g.restore();
     g.drawImage(fg.canvas, 0, 0);
     if (light === 'off') dot(0, 0, '#020821b0', W, H);

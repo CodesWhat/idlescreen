@@ -332,10 +332,15 @@ function orientGlassAnimal(a,elapsed=0){
  const frame=AquariumSurfaceMotion.projectGlass(THREE,a.surfaceMotion.position,glassBoundsFor(a),a.surfaceMotion.pane);
  const h=a.surfaceMotion.glassHeading;
  if(a.glassDirectionAngle===undefined)a.glassDirectionAngle=Math.PI/2;
- if(h&&Math.hypot(h.along,h.up)>1e-8&&elapsed>0){const desired=Math.atan2(h.up,h.along),delta=Math.atan2(Math.sin(desired-a.glassDirectionAngle),Math.cos(desired-a.glassDirectionAngle));a.glassDirectionAngle+=THREE.MathUtils.clamp(delta,-elapsed*1.6,elapsed*1.6);}
+ if(h&&Math.hypot(h.along,h.up)>1e-8&&elapsed>0){const desired=Math.atan2(h.up,h.along),delta=Math.atan2(Math.sin(desired-a.glassDirectionAngle),Math.cos(desired-a.glassDirectionAngle));const turn=elapsed*(a.life.species==='otocinclus'?3.8:.85);a.glassDirectionAngle+=THREE.MathUtils.clamp(delta,-turn,turn);}
  const out=frame.normal.clone().negate(),up=new THREE.Vector3(0,1,0),right=up.clone().cross(out),basis=new THREE.Matrix4().makeBasis(right,up,out);
  const axis=a.frames[0].bodyReferenceAxis?.axis||(a.life.species==='otocinclus'?'y':'x');
- a.o.quaternion.setFromRotationMatrix(basis);a.o.rotateZ(a.glassDirectionAngle-(axis==='y'?Math.PI/2:0));a.o.scale.setScalar(a.scale);
+ // A feeding oto pivots around the anchored sucker. Its mouth never leaves the pane.
+ const rasp = a.life.species === 'otocinclus' ? (a.surfaceMotion.feeding || 0)
+   * (.052 * Math.sin(clock * 4.7 + a.phase) + .025 * Math.sin(clock * 8.4)) : 0;
+ a.o.quaternion.setFromRotationMatrix(basis);
+ a.o.rotateZ(a.glassDirectionAngle + rasp - (axis === 'y' ? Math.PI / 2 : 0));
+ a.o.scale.setScalar(a.scale);
 }
 function setGlassPose(a,pane){
  if(a.o.userData.glassPane===pane&&a.glassArt===assets.cleaners)return;
@@ -386,7 +391,7 @@ function animal(kind,x,y,z,_legacyScale=1,phase=0,facing=1,species='assassin',op
  if(kind!=='fish'||grazer){entry.surfaceMotion=AquariumSurfaceMotion.create(THREE,new THREE.Vector3(x,y,z),8401+Math.round(phase*101),grazer?'otocinclus':kind,grazer||species==='nerite'?'glass':'floor');entry.surfaceMotion.facing=facing;entry.surfaceMotion.radius=entry.metric.movementCollisionRadius;}
  if(grazer)entry.heading=0;
  if(entry.surfaceMotion?.surface==='glass'){const pane=options.glassPane||(grazer?['front','left','back'][Math.round(phase)%3]:'right'),frame=AquariumSurfaceMotion.projectGlass(THREE,entry.surfaceMotion.position,glassBoundsFor(entry),pane);entry.surfaceMotion.pane=pane;entry.surfaceMotion.position.copy(frame.position);entry.surfaceMotion.glassPerimeter=frame.perimeter;setGlassPose(entry,pane);orientGlassAnimal(entry);}
- if(kind==='fish'&&!grazer){entry.motion=AquariumFishMotion.createAgent(THREE,animalPoint(entry,'bodyCenter'),8401+Math.round(phase*101),clock);entry.motion.facing=facing;entry.adultSpeed=entry.motion.speed;entry.motion.radius=entry.metric.collision.enclosingRadius;entry.motion.speed=entry.adultSpeed*Math.max(.3,entry.metric.growth.relativeLength);}
+ if(kind==='fish'&&!grazer){entry.motion=AquariumFishMotion.createAgent(THREE,animalPoint(entry,'bodyCenter'),8401+Math.round(phase*101),clock);entry.motion.school=fishChoice;entry.motion.facing=facing;entry.adultSpeed=entry.motion.speed;entry.motion.radius=entry.metric.collision.enclosingRadius;entry.motion.speed=entry.adultSpeed*Math.max(.3,entry.metric.growth.relativeLength);}
  if(kind==='shrimp'){entry.contact=contact(x,z,1,1,.19);shrimps.push(entry);}else if(kind==='snail'){if(species!=='nerite')entry.contact=contact(x,z,1,1,.15);snails.push(entry);}else fish.push(entry);
  placeAnimal(entry);const mouth=animalPoint(entry,'mouth');life.position={x:mouth.x,y:mouth.y,z:mouth.z};return entry;
 }
@@ -1620,6 +1625,9 @@ function showPortrait(a, view) {
     a.surfaceMotion.walking,
     a.life.state,
     a.surfaceMotion.facing,
+    a.surfaceMotion.stride || 0,
+    a.surfaceMotion.feeding || 0,
+    clock - a.moltStarted,
   );
   if (portraitCanvas.width !== frame.width || portraitCanvas.height !== frame.height) {
     portraitCanvas.width = frame.width;
@@ -1657,35 +1665,53 @@ function animate(stamp){
   updateEcology(elapsed);
   const activeFish=fish.filter(f=>f.life.alive&&!f.surfaceMotion);for(const f of activeFish)f.motion.hungry=f.life.hunger>.15&&!breeding.stateFor(f.life.id)?.target;
   AquariumFishMotion.step(THREE,activeFish.map(f=>f.motion),elapsed,clock,{halfWidth:tankHalf,bedLevel,waterLevel,backZ:backBound,frontZ:frontBound,glassInset:.004},collisionWorld,pellets.filter(p=>p.o.visible&&!p.settled&&p.food.amount>.001).map(p=>p.o.position),{illumination:THREE.MathUtils.clamp((preset==='off'?0:preset==='moonlight'?.08:.70*lightOutput)+roomLevel*.15,0,1),shelters:[{x:-visibleWidth*.26,y:bedLevel+1.5,z:.7},{x:visibleWidth*.22,y:bedLevel+1.5,z:1.2}]});
-  for(const f of activeFish){f.o.userData.lightReaction=f.motion.lightState;f.o.scale.set(f.scale*f.motion.facing,f.scale,f.scale);f.o.quaternion.copy(camera.quaternion);placeAnimal(f);f.material.map=f.frames[Math.floor(clock*5+f.phase)%f.frames.length].tex;}
+  for (const f of activeFish) {
+    const m = f.motion;
+    f.o.userData.lightReaction = m.lightState;
+    f.o.scale.set(f.scale * m.facing, f.scale, f.scale);
+    f.o.quaternion.copy(camera.quaternion);
+    f.o.rotateZ(m.pitch * m.facing);
+    f.o.rotateY(m.yaw * m.facing);
+    placeAnimal(f);
+    f.material.map = f.frames[Math.floor(m.fin) % f.frames.length].tex;
+  }
   if(conditionMode==='auto'){conditionLevel=Math.min(1,conditionStart+(clock-conditionEpoch)/600);waterCondition.setLevel(conditionLevel);updateWaterTransmission();}
   if(conditionMode==='ecosystem'){conditionLevel=Math.min(1,water.readings().condition+ecology.patches.reduce((sum,p)=>sum+p.amount,0)/Math.max(1,ecology.patches.length)*.35);waterCondition.setLevel(conditionLevel);updateWaterTransmission();}
   waterCondition.update(clock);
   botanicalArt?.update(clock,flowField);carpetArt?.update(clock,flowField);for(const a of variedPlants)a.update(clock,flowField);updateDesigner();
   const surfaceAgents=[...shrimps,...snails,...fish.filter(f=>f.surfaceMotion)].filter(s=>s.life.alive);
   for(const s of surfaceAgents){
-   const before=s.surfaceMotion.position.clone();
+   const before=s.surfaceMotion.position.clone(), oldFacing=s.surfaceMotion.facing;
    const falling=s.surfaceMotion.falling===true;
    if(falling){const a=s.surfaceMotion,to=a.position.clone();to.y=Math.max(bedLevel+.12,to.y-elapsed*.65);const hit=animalSurfaceContact(s,a.position,to);a.position.copy(hit.position);a.walking=false;a.contactId=null;if(hit.collided||a.position.y<=bedLevel+.120001){a.falling=false;a.contactKind='floor';}}
    else if(s.kind==='shrimp'&&surfaceNavigation&&s.surfaceMotion.surface!=='glass'){
     const a=s.surfaceMotion;a.walking=false;a.time+=elapsed;let goal=s.life.target?.position;
     if(!goal&&navigationSites.length){if(!s.perchUntil||clock>s.perchUntil){s.perchUntil=clock+12+s.phase;s.perchGoal=navigationSites[Math.floor((s.phase*97+Math.floor(clock/12)*31)%navigationSites.length)].position;}goal=s.perchGoal;}
-    if(goal&&(clock+s.phase*.37)%11<7)surfaceNavigation.step(a,elapsed,goal,s.life.state);
+    const pace = AquariumSurfaceMotion.pace(a, elapsed, s.life.state);
+    if (goal && pace) surfaceNavigation.step(a, elapsed * pace, goal, s.life.state);
     const site=leafContacts.get(a.contactId);if(site&&!a.walking)a.position.set(site.position[0],site.position[1]+.12,site.position[2]);
    }else AquariumSurfaceMotion.step(THREE,s.surfaceMotion,elapsed,s.life.target?.position,s.surfaceMotion.surface==='glass'?glassBoundsFor(s):glassBounds,{moveSphere:(from,to)=>animalSurfaceContact(s,from,to)},surfaceSupport,surfaceAgents.map(a=>a.surfaceMotion),s.life.state);
    if(!falling&&s.kind==='shrimp'&&surfaceNavigation&&animalSurfaceContact(s,before,s.surfaceMotion.position).collided){s.surfaceMotion.position.copy(before);s.surfaceMotion.walking=false;}
    const traveled=s.surfaceMotion.position.clone().sub(before);
+   AquariumSurfaceMotion.settle(s.surfaceMotion,before,oldFacing,elapsed,s.metric.lengthWorld,s.life.state);
    s.o.scale.set(s.scale*s.surfaceMotion.facing,s.scale,s.scale);s.o.quaternion.copy(camera.quaternion);
    if(s.surfaceMotion.surface==='glass'){setGlassPose(s,s.surfaceMotion.pane);orientGlassAnimal(s,elapsed);}else if(s.life.species==='otocinclus'){
     if(traveled.lengthSq()>1e-10){const desired=Math.atan2(traveled.y,traveled.x)-Math.PI/2;const change=Math.atan2(Math.sin(desired-s.heading),Math.cos(desired-s.heading));s.heading+=THREE.MathUtils.clamp(change,-elapsed*1.6,elapsed*1.6);}
     s.o.scale.setScalar(s.scale);s.o.rotateZ(s.heading);
+   }
+   if (s.kind === 'snail' && s.surfaceMotion.surface !== 'glass') {
+     // The shell follows the foot, which remains the contact point.
+     const wave = Math.sin(s.surfaceMotion.stride * 47 + s.phase);
+     s.o.rotateZ(.032 * wave * s.surfaceMotion.facing);
    }
    placeAnimal(s);
    if(s.kind==='shrimp'){
     const pose=AquariumMoltVisual.pose(clock-s.moltStarted);s.material.opacity=pose.tint;
     if(pose.active){const center=animalOffset(s,'bodyCenter'),from=s.o.position.clone().add(center),gain=s.metric.lengthWorld/.8,to=from.clone().add(new THREE.Vector3(pose.x*s.surfaceMotion.facing*gain,pose.y*gain,0));s.o.position.copy(collisionWorld.moveSphere(from,to,s.metric.movementCollisionRadius).position).sub(center);s.o.rotateZ(pose.rotation*s.surfaceMotion.facing);}
    }
-   s.o.userData.walking=s.surfaceMotion.walking;const cadence=s.frames[0].secondsPerFrame;const frame=cadence?Math.floor(clock/cadence+s.phase)%s.frames.length:s.surfaceMotion.walking?Math.floor(clock*(s.kind==='shrimp'?6:.4)+s.phase)%s.frames.length:0;s.material.map=s.frames[frame].tex;
+   s.o.userData.walking = s.surfaceMotion.walking;
+   const frame = Math.floor(s.surfaceMotion.frame) % s.frames.length;
+   s.material.map = s.frames[frame].tex;
   }
   }
   for(const b of bubbles){
