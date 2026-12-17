@@ -30,6 +30,10 @@ const tankLights=Array.from({length:5},(_,index)=>{const light=new THREE.SpotLig
 const lightDepthMaps=Object.fromEntries(['focused','natural','broad'].map(name=>[name,AquariumLightFootprint.createTexture(THREE,name)]));
 let roomArt=null,roomFinish='neutral',lightSpread='natural',lightOutput=1;
 let roomLevel=1,tankLightCount=3,lampSpan=0,roomMode='auto',lastRoomCheck=-Infinity;
+let presentation = { view: 'tank', lighting: 'original', shrimpID: null };
+function displayLight() {
+  return presentation.lighting === 'original' ? preset : presentation.lighting;
+}
 let view='front',framing='whole',mode='desktop',preset='daylight',enabled=false,clock=0,last=0,handle=0,visibleWidth=tankHalf*2,worldWidth=tankHalf*2,lastDraw=0,frameMs=1000/60;
 let layoutId='driftwood-stone',presetAssemblies=null,presetRevision=0,restoringTank=false,basicEquipment=null,equipmentConnections=null,equipmentConnectionOptions=null;
 let botanicalArt=null,physicalParts=[],manzanitaArt=null,variedPlants=[];
@@ -405,7 +409,7 @@ function makeBackdrop(){
  for(const sign of [-1,1]){const side=geometry.clone();side.scale(innerDepth/(tankHalf*2),1,1);const wall=mesh(side,waterMaterial,sign*innerHalf,waterLevel/2,centerZ);wall.rotation.y=Math.PI/2;wall.name=sign<0?'water-left-depth':'water-right-depth';sideWater.push(wall);}
 }
 function updateWaterTransmission(){if(backdrop)backdrop.material.opacity=.24+.28*conditionLevel;}
-function backdropColors(topHex,bottomHex){
+function backdropColors(topHex,bottomHex,light){
  if(!backdrop)return;
  const topColor=new THREE.Color(topHex),bottomColor=new THREE.Color(bottomHex),color=new THREE.Color(),neutral=new THREE.Color();
  for(const endpoint of [topColor,bottomColor]){const luminance=endpoint.r*.2126+endpoint.g*.7152+endpoint.b*.0722;neutral.setRGB(luminance,luminance,luminance);endpoint.lerp(neutral,.62).multiplyScalar(.88);}
@@ -416,7 +420,7 @@ function backdropColors(topHex,bottomHex){
   const fraction=height*height*(3-2*height);color.copy(bottomColor).lerp(topColor,fraction).multiplyScalar(lightFalloff*(1+depth*.035));colors.setXYZ(i,color.r,color.g,color.b);
  }
  colors.needsUpdate=true;}
- if(waterSurface)waterSurface.material.color.setHex(preset==='warm'?0xc4bc9e:preset==='moonlight'?0x8195b2:0xb4c3b8);
+ if(waterSurface)waterSurface.material.color.setHex(light==='warm'?0xc4bc9e:light==='moonlight'?0x8195b2:0xb4c3b8);
 }
 function makeWaveBreakCluster(x,y,z){
  const group=new THREE.Group();group.name='concrete-wave-breaks';group.userData.solid=true;world.add(group);
@@ -1453,9 +1457,10 @@ function configureTankLights(){
  for(const light of tankLights)light.userData.unitIntensity=light.visible?3.3*light.userData.powerWeight/Math.max(.001,peak):0;
 }
 function applyLighting(){
- if(chromeFinish)chromeFinish.update(roomLevel,preset==='off'?0:preset==='moonlight'?.12:lightOutput);
+ const lightPreset=displayLight();
+ if(chromeFinish)chromeFinish.update(roomLevel,lightPreset==='off'?0:lightPreset==='moonlight'?.12:lightOutput);
  const palettes={daylight:{color:0xedf2da,emitter:0xe5eed1,tint:0xffffff,power:1},warm:{color:0xffd5a2,emitter:0xffd9ac,tint:0xffe4c2,power:.93},moonlight:{color:0xadbee6,emitter:0xadbfe5,tint:0xa9bdd5,power:.38},off:{color:0xedf2da,emitter:0x17272b,tint:0xffffff,power:0}};
- const p=palettes[preset];ambient.intensity=.025+.35*roomLevel;fill.intensity=.55*roomLevel;
+ const p=palettes[lightPreset];ambient.intensity=.025+.35*roomLevel;fill.intensity=.55*roomLevel;
  for(const light of tankLights){light.color.setHex(p.color);light.intensity=light.userData.unitIntensity*p.power*lightOutput;light.castShadow=light.userData.castsTankShadow&&p.power>0;}
  for(let i=0;i<lampEmitters.length;i++)lampEmitters[i].material.color.setHex(p.emitter).multiplyScalar(p.power?Math.min(1,tankLights[i].userData.powerWeight)*Math.pow(p.power*lightOutput,.3):.2+.8*roomLevel);
  const animals=[...fish,...shrimps,...snails],special=new Set([...animals.map(a=>a.material),...lampEmitters.map(o=>o.material)]);
@@ -1464,7 +1469,7 @@ function applyLighting(){
  const sceneGain=Math.min(1,.002+.43*roomLevel+.60*p.power*lightOutput),roomGain=.002+.998*roomLevel;
  for(const m of unlit)m.color.copy(m.userData.lightingBase).multiplyScalar(m.userData.roomOnly?roomGain:sceneGain);
  const backgroundGain=.002+.5*roomLevel+.5*p.power;
- backdropColors(new THREE.Color(0x103a47).multiplyScalar(backgroundGain),new THREE.Color(0x0d2734).multiplyScalar(backgroundGain));
+ backdropColors(new THREE.Color(0x103a47).multiplyScalar(backgroundGain),new THREE.Color(0x0d2734).multiplyScalar(backgroundGain),lightPreset);
  if(waterSurface)waterSurface.material.color.multiplyScalar(sceneGain);
  for(const o of lightPools)o.visible=false;
  for(const a of animals){const tint=new THREE.Color(p.tint).lerp(new THREE.Color(0xffffff),roomLevel*.55);tint.multiplyScalar(sceneGain*(a.kind==='fish'?.90:.96));a.material.color.copy(tint);}
@@ -1517,8 +1522,6 @@ function followShrimp(id) {
 }
 // The saver and Studio use the same scene clock. These choices never advance
 // ecology, edit the checkpoint, feed an animal or force a life event.
-let presentation = { view: 'tank', lighting: 'original', shrimpID: null };
-let openingLight = null;
 let director = { id: null, until: 0, next: 0 };
 let portrait = null,
   portraitCanvas = null,
@@ -1536,13 +1539,12 @@ function present(request) {
       (typeof request.shrimpID !== 'string' || !request.shrimpID || request.shrimpID.length > 256))
   )
     return false;
-  if (openingLight === null) openingLight = preset;
-  const light = request.lighting === 'original' ? openingLight : request.lighting;
+  const previousLight = displayLight();
   if (request.view !== presentation.view) director = { id: null, until: 0, next: clock + 12 };
   presentation = { view: request.view, lighting: request.lighting, shrimpID: request.shrimpID ?? null };
   lastPortraitTime = -Infinity;
-  if (light !== preset) setLight(light);
-  else render();
+  if (displayLight() !== previousLight) applyLighting();
+  render();
   return true;
 }
 const lineOfSight = new THREE.Raycaster();
@@ -1621,7 +1623,7 @@ function showPortrait(a, view) {
     a.color,
     a.stage,
     view,
-    preset,
+    displayLight(),
     a.surfaceMotion.walking,
     a.life.state,
     a.surfaceMotion.facing,

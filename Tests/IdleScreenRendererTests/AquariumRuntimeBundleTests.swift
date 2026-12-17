@@ -55,11 +55,24 @@ extension WebGLSurfaceSuites {
       let saved = try await surface.exportTank(id: "planted-tank", name: "Planted tank")
       let snapshot = try await surface.restoreTank(from: saved)
       let shrimp = try #require(snapshot.animals.first { $0.alive && $0.kind == "shrimp" })
+      let before = try await surface.exportTank(id: "planted-tank", name: "Planted tank")
+      func lightPower() async throws -> Double {
+        let power = try await surface.view.evaluateJavaScript("aquariumStudy.state.lighting.key")
+        return try #require(power as? Double)
+      }
+      let originalPower = try await lightPower()
       for view in ["follow", "macro", "glyphs", "tank"] {
         try await surface.present(.init(view: view, lighting: "moonlight", shrimpID: shrimp.id))
         let shot = try await surface.view.evaluateJavaScript("aquariumStudy.shot.view") as? String
         #expect(shot == view)
       }
+      #expect(try await lightPower() < originalPower)
+      let after = try await surface.exportTank(id: "planted-tank", name: "Planted tank")
+      #expect(before == after)
+      try await surface.present(.init(view: "cinematic"))
+      #expect(try await lightPower() == originalPower)
+      let opening = try await surface.view.evaluateJavaScript("aquariumStudy.shot.view") as? String
+      #expect(opening == "tank")
       try await surface.present(.init(view: "macro", shrimpID: "missing"))
       let fallback = try await surface.view.evaluateJavaScript("aquariumStudy.shot.view") as? String
       #expect(fallback == "tank")
