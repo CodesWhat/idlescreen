@@ -59,6 +59,33 @@ struct AgentSpriteRenderTests {
   }
 
   @MainActor
+  @Test("mirrored Relief matches a reversed low-contrast frame including both edges")
+  func mirroredRelief() throws {
+    func gradient(_ levels: [UInt8]) throws -> IdleScreenRendererCameraFrame {
+      let pixels = levels.flatMap { [$0, $0, $0, UInt8.max] }
+      return try #require(
+        pixels.withUnsafeBytes {
+          IdleScreenRendererCameraFrame.samplingBGRA(
+            producerStreamEpoch: 1, sequence: 1, width: levels.count, height: 1,
+            bytesPerRow: pixels.count, pixels: $0, columns: levels.count, rows: 1)
+        })
+    }
+    var shot = Shot(
+      name: "relief", pattern: "aquarium", palette: "Camera Color", sprites: [], camera: true)
+    shot.treatment = .relief
+    let levels: [UInt8] = [103, 119, 125, 146]
+    shot.input = try gradient(levels)
+    shot.mirrored = true
+    let mirrored = try render(shot, withSprites: false)
+    shot.mirrored = false
+    let original = try render(shot, withSprites: false)
+    #expect(diff(original, mirrored).changed > 2000)
+    shot.input = try gradient(levels.reversed())
+    let reversed = try render(shot, withSprites: false)
+    #expect(diff(reversed, mirrored).changed == 0)
+  }
+
+  @MainActor
   @Test("Negative inverts Camera Color channels as well as glyph brightness")
   func negativeCameraColor() throws {
     func color(_ pixels: [UInt8]) throws -> IdleScreenRendererCameraFrame {
@@ -118,6 +145,7 @@ struct AgentSpriteRenderTests {
     var time = 20.0
     var camera = false
     var input: IdleScreenRendererCameraFrame?
+    var mirrored = true
     var treatment = IdleScreenCameraTreatment.classic
     var glyphScale = 0.38
     var brightness = 1.0
@@ -131,6 +159,7 @@ struct AgentSpriteRenderTests {
     var value = IdleScreenRendererConfiguration.default
     value.patternRawValue = shot.pattern
     value.cameraTreatment = shot.treatment
+    value.cameraIsMirrored = shot.mirrored
     value.sceneSeed = 7
     value.palette = shot.palette
     value.glyphScale = shot.glyphScale
