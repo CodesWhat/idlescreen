@@ -2,7 +2,19 @@
 
 17 December 2026 · Local development branch `feat/studio-camera-aquarium` · Based on `dev/v0.1` at `eb72b1e838c979567efbb663b6f9a994d78c3b36` (0.6.3).
 
-## Start here
+## Native follow-up, 17 December
+
+The original checkout now has the five bundle commits and the local fixes below. Its origin is GitHub. The bundle ends at `9450c4a` and predates this follow-up.
+
+- `fabc770` makes the Camera pill and preview use the same confirmed frame state. One late poll keeps the last good frame. A confirmed stall shows the fallback until a fresh frame arrives. The loupe uses the renderer’s point grid, typeface, glyph ramp and brightness curve.
+- `2353289` keeps display lighting separate from the tank’s own light. The restored WebGL fixture switches views and checks the paused checkpoint stays byte-for-byte identical under moonlight.
+- `fccb429` compares mirrored Relief with a reversed low-contrast input on Metal.
+
+The stock unsigned app built with warnings as errors on Xcode 27.3. All 11 modern schemes passed, as did the 201-test companion gate. A separate renderer run with WebGL required passed 236 tests with zero skips, including the 50-surface teardown. The subsequent 13-test sprite run covered mirrored Relief and Negative with Camera Color. The offscreen Camera layout passed at 900 × 600 with More open and closed. These runs overlap. Repository layout, project contracts, Swift formatting, SwiftLint and local Qlty passed.
+
+Still open are physical camera and signed saver checks, live multi-display and full-screen interaction, and extended performance measurements. Keep the existing consent gates. No PR or release was made.
+
+## Original transfer instructions
 
 Continue the implemented branch. **Camera is the first review priority.** Get a normal macOS build running, compare Scene and the saver, and fix issues you can reproduce. Keep the new pixel art and the distinct movement of each species. Read [AGENTS.md](../AGENTS.md) before running gates. Nothing was installed, registered, pushed, or released in this session.
 
