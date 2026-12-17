@@ -12,6 +12,39 @@ extension WebGLSurfaceSuites {
     .enabled("WebGL is unavailable on this runner") { await WebGLCapability.shouldRun() })
   @MainActor
   struct AquariumRuntimeBundleTests {
+    @Test func lampMounts() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      surface.view.frame = NSRect(x: 0, y: 0, width: 1088, height: 526)
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      let result = try await surface.view.evaluateJavaScript(
+        """
+        (() => {
+          aquariumStudy.setRoomLight(1);
+          aquariumStudy.present({view:'tank',lighting:'daylight'});
+          const source = document.querySelector('canvas');
+          const copy = document.createElement('canvas');
+          copy.width = source.width;
+          copy.height = source.height;
+          const ctx = copy.getContext('2d');
+          ctx.drawImage(source, 0, 0);
+          const camera = aquariumStudy.state.camera;
+          const focal = copy.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+          // Sample the wire below the inner glass clip and above the saddle.
+          return [-1, 1].every(sign => [-0.76, 0.76].every(z => {
+            const scale = focal / (camera.position[2] + 0.16 - z);
+            const x = Math.round(copy.width / 2 + sign * 6.91 * scale);
+            const y = Math.round((camera.position[1] - 8.64) * scale);
+            const wall = ctx.getImageData(x - sign * 10, y, 1, 1).data[1];
+            const wire = ctx.getImageData(x - 2, y - 1, 5, 3).data;
+            return wire.some((channel, i) => i % 4 === 1 && Math.abs(channel - wall) > 10);
+          }));
+        })()
+        """)
+      #expect(result as? Bool == true)
+    }
+
     @Test func macroShellUsesFlatIntegerPixelsAtBothAges() async throws {
       let surface = IdleScreenAquariumWebSurface()
       defer { surface.releaseResources() }

@@ -1003,6 +1003,10 @@ function build(){
  const lampY=9.36,lampWidth=metric.toWorld(60),lampDepth=metric.toWorld(14),lampHeight=metric.toWorld(1.8);
  const lamp=new THREE.Group();lamp.name='aquarium-light-fixture';lamp.position.set(0,lampY,centerZ);world.add(lamp);
  const lampShell=material(sceneStyle==='lush'?0x161d20:0x263238),lampCap=material(0x172329),lampFin=material(sceneStyle==='lush'?0x687677:0x3b494e),lampTop=basic(0x46575d),lampBoard=basic(0x17272b);
+ // The saddle sits on the glass, outside the clip planes for submerged objects.
+ const lampMetal=rememberMaterial(M.metal.clone());
+ lampMetal.clippingPlanes=[];
+ lampCap.clippingPlanes=[];
  lampTop.name='lamp-top-room-response';lampTop.userData.roomOnly=true;lampBoard.userData.roomOnly=true;lampSpan=lampWidth*.36;
  const lampHalf=lampWidth*.5,lampCore=lampWidth-.48;
  box(lampCore,.28,2.14,lampShell,0,.015,0,lamp);
@@ -1020,7 +1024,7 @@ function build(){
   const capGeometry=new THREE.ExtrudeGeometry(capProfile,{depth:.26,steps:1,bevelEnabled:false});capGeometry.rotateY(Math.PI/2);
   mesh(capGeometry,lampCap,sign<0?-lampHalf:lampHalf-.26,0,0,lamp);
   box(.018,.31,2.16,M.rubber,sign*(lampHalf-.259),0,0,lamp);
-  cylinder([sign*(lampHalf-.13),-.025,1.075],[sign*(lampHalf-.13),-.025,1.102],.034,.034,M.metal,lamp,8);
+  cylinder([sign*(lampHalf-.13),-.025,1.075],[sign*(lampHalf-.13),-.025,1.102],.034,.034,lampMetal,lamp,8);
  }
  if(sceneStyle==='lush'){
   const lenses=[[-.62,0xd6e5da],[-.20,0x52739d],[.20,0x9ba98b],[.62,0xba7373]].map(([row,color])=>[row,basic(color)]);
@@ -1034,10 +1038,10 @@ function build(){
   const railX=sign*(lampWidth*.5-.25),footX=sign*(tankHalf-.055);
   for(const z of [-.76,.76]){
    box(.44,.09,.16,lampCap,railX-sign*.17,-.145,z,lamp);
-   cylinder([railX-sign*.35,-.145,z],[railX,-.145,z],.032,.032,M.metal,lamp,6);
-   cylinder([railX,-.145,z],[footX,8.50-lampY,z],.032,.032,M.metal,lamp,6);
+   cylinder([railX-sign*.35,-.145,z],[railX,-.145,z],.032,.032,lampMetal,lamp,6);
+   cylinder([railX,-.145,z],[footX,8.50-lampY,z],.032,.032,lampMetal,lamp,6);
   }
-  cylinder([footX,8.50-lampY,-.76],[footX,8.50-lampY,.76],.035,.035,M.metal,lamp,6);
+  cylinder([footX,8.50-lampY,-.76],[footX,8.50-lampY,.76],.035,.035,lampMetal,lamp,6);
   box(.20,.11,1.86,lampCap,footX,8.445-lampY,0,lamp);
  }
  // A bank is one lens cluster and one downward source. Additional banks spread the same peak illumination.
