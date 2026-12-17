@@ -49,6 +49,39 @@ struct AgentSpriteRenderTests {
     }
   }
 
+  @Test("the loupe and Metal grid use logical points and the atlas aspect")
+  func glyphGrid() {
+    var config = IdleScreenRendererConfiguration.default
+    config.glyphScale = 0.5
+    let grid = config.glyphGrid(in: CGSize(width: 800, height: 500))
+    #expect(grid.columns == 89)
+    #expect(grid.rows == 35)
+  }
+
+  @MainActor
+  @Test("Negative inverts Camera Color channels as well as glyph brightness")
+  func negativeCameraColor() throws {
+    func color(_ pixels: [UInt8]) throws -> IdleScreenRendererCameraFrame {
+      try #require(
+        pixels.withUnsafeBytes {
+          IdleScreenRendererCameraFrame.samplingBGRA(
+            producerStreamEpoch: 1, sequence: 1, width: 1, height: 1,
+            bytesPerRow: 4, pixels: $0, columns: 1, rows: 1)
+        })
+    }
+    // Both colors have integral luma so the sampling step loses no precision.
+    var shot = Shot(
+      name: "color", pattern: "aquarium", palette: "Camera Color", sprites: [], camera: true)
+    shot.input = try color([250, 212, 78, 255])
+    let expected = try render(shot, withSprites: false)
+    shot.input = try color([5, 43, 177, 255])
+    let original = try render(shot, withSprites: false)
+    #expect(diff(original, expected).changed > 2000)
+    shot.treatment = .negative
+    let negative = try render(shot, withSprites: false)
+    #expect(zip(negative, expected).allSatisfy { abs(Int($0) - Int($1)) <= 1 })
+  }
+
   private static let width = 1_600
   private static let height = 1_000
   private static let pinned = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -84,6 +117,7 @@ struct AgentSpriteRenderTests {
     var frames = 1
     var time = 20.0
     var camera = false
+    var input: IdleScreenRendererCameraFrame?
     var treatment = IdleScreenCameraTreatment.classic
     var glyphScale = 0.38
     var brightness = 1.0
@@ -168,7 +202,7 @@ struct AgentSpriteRenderTests {
     renderer.forcesCPUGlyphFill = onCPU
     (view.layer as? CAMetalLayer)?.drawableSize = .init(width: Self.width, height: Self.height)
     if shot.camera {
-      renderer.submit(cameraFrame: try Self.syntheticCameraFrame())
+      renderer.submit(cameraFrame: try shot.input ?? Self.syntheticCameraFrame())
     }
 
     var last: (any MTLTexture)?

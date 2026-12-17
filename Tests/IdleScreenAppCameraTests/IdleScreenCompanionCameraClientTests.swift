@@ -1,5 +1,6 @@
 import Foundation
 import IdleScreenCamera
+import IdleScreenRenderer
 import Testing
 
 private let fixtureAgentProcessIdentifier: Int32 = 4_242
@@ -846,6 +847,48 @@ struct IdleScreenCompanionCameraClientTests {
 
     #expect(!client.isPreviewLeaseAttached)
     #expect(client.controlReachability == .unknown)
+  }
+
+  @Test("Studio keeps a single late frame, falls back on a confirmed stall and recovers")
+  func previewFallbackRecovery() async throws {
+    let harness = Harness(registration: .enabled)
+    let client = harness.makeVisibleClient()
+    let session = try #require(harness.control.sessions.first)
+    session.replyToNextHandshake(.authorized)
+    await settleCallbacks()
+    client.startCameraPreview()
+    #expect(client.isUsingProceduralFallback)
+
+    func poll(_ availability: CameraFrameSourceAvailability) {
+      harness.runtime.frameAvailability = availability
+      #expect(harness.scheduler.fireNext(delay: IdleScreenCompanionCameraClient.framePollInterval))
+    }
+    let stale = CameraFrameSourceAvailability.unavailable(.staleFrame(epoch: 8, sequence: 1))
+    for sequence: UInt64 in [1, 2] {
+      let pixels: [UInt8] = [42, 84, 126, 255]
+      let frame = try #require(
+        pixels.withUnsafeBytes {
+          IdleScreenRendererCameraFrame.samplingBGRA(
+            producerStreamEpoch: 8, sequence: sequence, width: 1, height: 1,
+            bytesPerRow: 4, pixels: $0, columns: 1, rows: 1)
+        })
+      harness.runtime.nextFrame = frame
+      poll(.available(epoch: 8, sequence: sequence))
+      #expect(client.frameReadiness == .ready)
+      #expect(!client.isUsingProceduralFallback)
+      if sequence == 1 {
+        poll(stale)
+        #expect(client.frameReadiness == .ready)
+        #expect(!client.isUsingProceduralFallback)
+        poll(stale)
+        #expect(client.frameReadiness == .stalled)
+        #expect(client.isUsingProceduralFallback)
+        #expect(client.isPreviewLeaseAttached)
+      }
+    }
+    client.stopCameraPreview()
+    #expect(client.isUsingProceduralFallback)
+    #expect(!client.isPreviewLeaseAttached)
   }
 
   @Test("first-frame polling advances waiting to ready and detects a stale frame")
@@ -1729,6 +1772,7 @@ private final class ControlSessionSpy: CameraAgentControlSession, @unchecked Sen
 private final class RuntimeSpy: IdleScreenCompanionCameraRuntime {
   var frameAvailability: CameraFrameSourceAvailability =
     .unavailable(.leaseUnavailable)
+  var nextFrame: IdleScreenRendererCameraFrame?
   var frameAvailabilityAfterRefresh: [CameraFrameSourceAvailability] = []
   private(set) var activeConsumerIdentifiers: Set<String>
   private(set) var attachCalls: [String] = []
@@ -1755,9 +1799,17 @@ private final class RuntimeSpy: IdleScreenCompanionCameraRuntime {
     if !frameAvailabilityAfterRefresh.isEmpty {
       frameAvailability = frameAvailabilityAfterRefresh.removeFirst()
     }
+    let frame = nextFrame
+    nextFrame = nil
     return IdleScreenCompanionCameraFrameRefresh(
       availability: frameAvailability,
-      consumedFrame: nil
+      consumedFrame: frame.map {
+        IdleScreenCameraFrameDescriptor(
+          protocolVersion: 1, streamEpoch: $0.producerStreamEpoch, sequence: $0.sequence,
+          timestamp: 1, width: 1, height: 1, bytesPerRow: 4, pixelFormat: .bgra8Unorm,
+          slotIndex: 0, slotCount: 3)
+      },
+      rendererFrame: frame
     )
   }
 

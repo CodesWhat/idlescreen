@@ -600,8 +600,7 @@ struct StudioView: View {
 
   private var previewRendererMode: IdleScreenRendererMode {
     // Keep the lease while waiting for a fresh frame, but show the same fallback as the saver.
-    previewUsesCamera && cameraClient.frameReadiness == .ready
-      && !cameraClient.isUsingProceduralFallback ? .camera : .generative
+    previewUsesCamera && !cameraClient.isUsingProceduralFallback ? .camera : .generative
   }
 
   private func previewRendererConfiguration(at date: Date) -> IdleScreenRendererConfiguration {
@@ -620,11 +619,7 @@ struct StudioView: View {
   private var cameraPillStatus: CameraPillStatus {
     if isQuietPreview { return .quiet }
     if navigation.cameraPreviewPaused { return .paused }
-    if cameraClient.isPreviewLeaseRequested,
-      cameraClient.isPreviewLeaseAttached,
-      cameraClient.frameReadiness == .ready,
-      cameraClient.rendererCameraFrame != nil
-    {
+    if previewRendererMode == .camera {
       return .live
     }
     if cameraSetupGuidance != nil {
@@ -2699,7 +2694,6 @@ private struct IdleScreenLoupeView: View {
   let canvasSize: CGSize
   let pointerLocation: CGPoint
   let elapsedTime: TimeInterval
-  @Environment(\.displayScale) private var displayScale
 
   var body: some View {
     let radius = lensRadius
@@ -2714,7 +2708,6 @@ private struct IdleScreenLoupeView: View {
         canvasSize: canvasSize,
         sourcePoint: sourcePoint,
         magnification: Self.magnification,
-        displayScale: displayScale,
         elapsedTime: elapsedTime
       )
 
@@ -2775,7 +2768,8 @@ private struct IdleScreenLoupeView: View {
 }
 
 private struct IdleScreenLoupeCanvas: View {
-  private static let glyphRamp = Array(" .:-=+*#%@")
+  private static let face = IdleScreenRenderer.glyphFace()
+  private static let glyphRamp = face.ramp
 
   let configuration: IdleScreenRendererConfiguration
   let mode: IdleScreenRendererMode
@@ -2783,7 +2777,6 @@ private struct IdleScreenLoupeCanvas: View {
   let canvasSize: CGSize
   let sourcePoint: CGPoint
   let magnification: CGFloat
-  let displayScale: CGFloat
   let elapsedTime: TimeInterval
 
   var body: some View {
@@ -2810,17 +2803,7 @@ private struct IdleScreenLoupeCanvas: View {
       with: .color(palette.background.color)
     )
 
-    let normalizedScale = max(0, min(1, configuration.glyphScale))
-    let glyphPixelSize = 8 + normalizedScale * 12
-    let scale = max(0.5, displayScale)
-    let columns = max(
-      1,
-      Int(canvasSize.width * scale / max(4, glyphPixelSize * 0.62))
-    )
-    let rows = max(
-      1,
-      Int(canvasSize.height * scale / max(6, glyphPixelSize))
-    )
+    let (columns, rows) = configuration.glyphGrid(in: canvasSize)
     let cellWidth = canvasSize.width / CGFloat(columns)
     let cellHeight = canvasSize.height / CGFloat(rows)
     let sourceHalfWidth = lensSize.width / (2 * magnification)
@@ -2839,11 +2822,12 @@ private struct IdleScreenLoupeCanvas: View {
     guard firstColumn <= lastColumn, firstRow <= lastRow else { return }
 
     let renderedCellHeight = cellHeight * magnification
-    let fontSize = renderedCellHeight * 0.68
+    let font = Font(
+      CTFontCreateWithFontDescriptor(Self.face.descriptor, renderedCellHeight * 0.68, nil))
     let glyphs = Self.glyphRamp.map { glyph in
       context.resolve(
         Text(String(glyph))
-          .font(.custom("Menlo", size: fontSize))
+          .font(font)
       )
     }
     let contrast = Float(
@@ -2883,10 +2867,16 @@ private struct IdleScreenLoupeCanvas: View {
           } else {
             palette.foreground
           }
-        let intensity = 0.12 + 0.88 * Double(resolved.brightness)
+        // Match the glyph fragment shader's midtone lift and fade near black.
+        let brightness = Double(resolved.brightness)
+        let lum = pow(brightness, 0.7)
+        let t = min(1, brightness / 0.04)
+        let presence = t * t * (3 - 2 * t)
+        let intensity = (0.22 + 0.78 * lum) * presence
+        let opacity = (0.35 + 0.65 * lum) * presence
         glyph.shading = .color(
           foreground.multiplied(by: intensity)
-            .color.opacity(Double(resolved.brightness))
+            .color.opacity(opacity)
         )
         let center = CGPoint(
           x: lensSize.width / 2

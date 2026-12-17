@@ -353,6 +353,38 @@ struct DesignLanguageRenderTests {
     return count == 0 ? 0 : total / count
   }
 
+  @Test("Camera fits the minimum Studio window with and without More", arguments: [false, true])
+  func cameraLayout(inspector: Bool) throws {
+    let harness = try RenderHarness()
+    defer { harness.removeScratchDirectory() }
+    harness.navigation.isSetupDeferred = true
+    harness.navigation.destination = .studio
+    harness.navigation.isSceneInspectorVisible = inspector
+    harness.navigation.cameraPreviewPaused = true
+    harness.model.configuration.source = .camera
+    let controller = NSHostingController(
+      rootView: ContentView()
+        .environment(harness.model).environment(harness.cameraClient)
+        .environment(harness.navigation).environment(harness.coordinator)
+    )
+    let size = NSSize(width: 900, height: 600)
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: size), styleMask: [], backing: .buffered,
+      defer: false)
+    let host = controller.view
+    window.contentView = host
+    host.setFrameSize(size)
+    host.layoutSubtreeIfNeeded()
+    let fitted = controller.sizeThatFits(in: size)
+    #expect(fitted.width <= size.width)
+    #expect(fitted.height <= size.height)
+    let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+    host.cacheDisplay(in: host.bounds, to: bitmap)
+    #expect(Self.hasVisibleContent(bitmap))
+    #expect(!harness.cameraClient.isPreviewLeaseRequested)
+    try Self.save(bitmap, name: inspector ? "camera-more" : "camera")
+  }
+
   @Test(
     "all workbench pages fit the default and minimum windows in both appearances",
     arguments: Destination.allCases)

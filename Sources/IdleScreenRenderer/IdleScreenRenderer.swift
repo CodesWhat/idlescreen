@@ -9,6 +9,12 @@ import simd
 
 /// Camera-independent settings shared by the companion preview and screen saver.
 public struct IdleScreenRendererConfiguration: Equatable, Sendable {
+  public func glyphGrid(in logicalSize: CGSize) -> (columns: Int, rows: Int) {
+    let height = 8 + min(1, max(0, glyphScale)) * 12
+    let width = height * IdleScreenProceduralPatterns.cellAspect
+    return (max(1, Int(logicalSize.width / width)), max(1, Int(logicalSize.height / height)))
+  }
+
   public var glyphScale: Double
   public var contrast: Double
   public var palette: String
@@ -392,6 +398,11 @@ public struct IdleScreenProceduralRendererDebugState: Equatable, Sendable {
 /// without allowing mailbox memory to escape its scoped read.
 @MainActor
 public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
+  public static func glyphFace() -> (descriptor: CTFontDescriptor, ramp: [Character]) {
+    let face = IdleScreenGlyphFace.resolve()
+    return (face.descriptor, face.ramp)
+  }
+
   /// Departure Mono ramp. The Menlo fallback keeps the legacy ramp at the
   /// same length so glyph indices mean the same thing for either face.
   private static let glyphRamp = Array(" .,:;+*#%@")
@@ -1340,12 +1351,7 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       return .empty
     }
 
-    let glyphPointSize = 8 + configuration.glyphScale * 12
-    let cellWidth = max(
-      4,
-      glyphPointSize * IdleScreenProceduralPatterns.cellAspect
-    )
-    let cellHeight = max(6, glyphPointSize)
+    let grid = configuration.glyphGrid(in: logicalSize)
     let isAquarium = configuration.patternRawValue == "aquarium" && mode != .camera
     let aquariumFraming = IdleScreenAquariumFraming(
       logicalSize: logicalSize, viewport: configuration.viewport,
@@ -1364,11 +1370,11 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     let columns =
       isAquarium
       ? aquariumFraming.columns
-      : isScroller ? scrollerLayout.columns : max(1, Int(logicalSize.width / cellWidth))
+      : isScroller ? scrollerLayout.columns : grid.columns
     let rows =
       isAquarium
       ? aquariumFraming.rows
-      : isScroller ? scrollerLayout.rows : max(1, Int(logicalSize.height / cellHeight))
+      : isScroller ? scrollerLayout.rows : grid.rows
     let count = columns * rows
 
     if instanceBuffers[bufferIndex] == nil

@@ -740,13 +740,10 @@ final class IdleScreenCompanionCameraClient {
   }
 
   var isUsingProceduralFallback: Bool {
-    if case .available = frameAvailability,
-      isPreviewLeaseAttached,
-      rendererCameraFrame != nil
-    {
-      return false
-    }
-    return true
+    // Use the same confirmed stall as the status pill. A single late poll
+    // still has a usable frame and must not spin up the aquarium.
+    !isPreviewLeaseRequested || !isPreviewLeaseAttached || frameReadiness != .ready
+      || rendererCameraFrame == nil
   }
 
   func mainWindowDidOpen() {
