@@ -188,6 +188,23 @@ struct AgentSpriteLatticeTests {
       geometry: geometry, cap: cap)
   }
 
+  @Test("short previews leave room for the entire status mark and jumping sprite")
+  func previewHeadroom() {
+    let preview = AgentSpriteLayout.Geometry(
+      columns: 140, rows: 16, sceneColumns: 140, originColumn: 0,
+      width: 1400, height: 200, groundY: 200)
+    for kind in [IdleScreenAgentSpriteKind.claude, .codex] {
+      for state in [IdleScreenAgentSpriteState.needsAttention, .done, .error] {
+        let result = layer(kind, state, elapsed: 26.0 / 12 + 0.45, geometry: preview)
+        #expect(result.quads.allSatisfy { $0.edges.y >= 0 && $0.edges.w <= 200 })
+        #expect(Set(result.quads.map(\.color)).count >= 5)
+        if state == .needsAttention {
+          #expect(result.quads.contains { $0.color == AgentSpriteLayout.yellow.asOpaque })
+        }
+      }
+    }
+  }
+
   @Test("every sprite pixel is a square one cell wide, stacked on a shared lattice")
   func squarePixels() {
     let geometry = Self.geometry
