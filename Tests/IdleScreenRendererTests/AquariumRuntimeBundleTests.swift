@@ -12,6 +12,41 @@ extension WebGLSurfaceSuites {
     .enabled("WebGL is unavailable on this runner") { await WebGLCapability.shouldRun() })
   @MainActor
   struct AquariumRuntimeBundleTests {
+    @Test func macroShellUsesFlatIntegerPixelsAtBothAges() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      let result = try await tankScript(
+        surface,
+        """
+        (() => {
+          const portrait = AquariumShrimpPortrait();
+          for (const [stage, size] of [['adult',3], ['berried',3], ['juvenile',2]]) {
+            for (const facing of [-1,1]) {
+              const image = portrait.shot(2, 'red', stage, 'macro', 'daylight', true,
+                'approach', facing, .21, 0);
+              const pixels = image.getContext('2d').getImageData(0,0,image.width,image.height);
+              const rgba = new Uint32Array(pixels.data.buffer), colors = new Set();
+              // Inspect an opaque swath inside the shell, excluding the lit water.
+              for (let x=54; x<=96; x++) for (let y=43; y<=50; y++) {
+                const left = 252 + (facing === 1 ? x-84 : 83-x)*size;
+                const top = 204 + (y-68)*size;
+                const first = top*image.width + left;
+                colors.add(rgba[first]);
+                for (let dx=0; dx<size; dx++) for (let dy=0; dy<size; dy++) {
+                  if (rgba[first+dy*image.width+dx] !== rgba[first]) return 'blurred ' + stage;
+                }
+              }
+              if (colors.size < 3 || colors.size > 12) return 'palette ' + colors.size;
+            }
+          }
+          return 'ok';
+        })()
+        """)
+      #expect(result == "ok")
+    }
+
     @Test func restoredTankSupportsPortraitsWithoutEnteringEditMode() async throws {
       let surface = IdleScreenAquariumWebSurface()
       defer { surface.releaseResources() }
