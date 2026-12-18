@@ -13,6 +13,7 @@ struct AgentIntegrationConfigurationTests {
     #expect(integration == .default)
     #expect(!integration.codexEnabled)
     #expect(!integration.claudeEnabled)
+    #expect(!integration.showsMessage)
     #expect(integration.messageTimeout == 120)
     #expect(integration.displayDestination == .primary)
     #expect(integration.overlayPosition == .topTrailing)
@@ -124,6 +125,7 @@ struct AgentIntegrationConfigurationTests {
       IdleScreenAgentIntegrationConfiguration.self, from: payload)
 
     #expect(decoded.messageTimeout == 15)
+    #expect(decoded.showsMessage)
     #expect(decoded.quietHours == .init(startMinute: 0, endMinute: 1_439))
   }
 }

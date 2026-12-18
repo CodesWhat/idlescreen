@@ -16,9 +16,9 @@ struct IntegrationsView: View {
   }
 
   var body: some View {
-    WorkbenchSplit(showsInspector: navigation.isInspectorVisible) {
+    WorkbenchSplit {
       VStack(spacing: 0) {
-        WorkbenchHeader(title: "Agents") {
+        WorkbenchHeader(title: "Agent Overlays") {
           previewPicker
         }
         ScrollView {

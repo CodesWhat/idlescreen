@@ -37,7 +37,7 @@ struct StatusView: View {
       summary: StatusSummary(inputs),
       lastError: model.lastError.map(UserFacingIssue.message(for:)),
       isRefreshing: model.isRefreshing,
-      showsInspector: navigation.isInspectorVisible,
+      showsInspector: false,
       detailsInitiallyExpanded: detailsInitiallyExpanded,
       perform: perform,
       refresh: { model.refresh() },
@@ -61,12 +61,11 @@ struct StatusView: View {
     case .registerSaver, .repairSaver: model.registerExtension()
     case .openScreenSaverSettings: model.openScreenSaverSettings()
     case .openSetup:
-      navigation.setupSession.reopenFromCameraCard()
-      navigation.destination = .studio
+      navigation.showSetup()
     case .allowCamera: cameraClient.performSetupCameraAction()
     case .openCameraPrivacy: cameraClient.openCameraPrivacySettings()
     case .fixCamera: cameraClient.performRecommendedRepair()
-    case .openAgents: navigation.destination = .integrations
+    case .openAgents: navigation.settings(.agents)
     }
   }
 

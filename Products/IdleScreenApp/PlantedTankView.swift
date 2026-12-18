@@ -13,9 +13,11 @@ struct IdleScreenAquariumWorkspaceView: View {
   @State private var viewError: String?
 
   private func showInScene(_ id: String) {
-    model.showShrimpPortrait(id)
+    navigation.workspace.updateAquarium {
+      $0.shrimpID = id
+      $0.view = .macro
+    }
     navigation.previewDisplayIdentifier = nil
-    navigation.showsSavedLooks = false
     navigation.destination = .studio
   }
 
@@ -53,7 +55,7 @@ struct IdleScreenAquariumWorkspaceView: View {
     GeometryReader { bounds in
       let compact = bounds.size.width < 1100
       VStack(alignment: .leading, spacing: 0) {
-        WorkbenchHeader(title: "Aquarium", summary: "60 × 36 × 36 cm") {
+        WorkbenchHeader(title: "Manage Tank", summary: "60 × 36 × 36 cm") {
           HStack(spacing: 12) {
             if compact {
               Picker("Layout", selection: layoutSelection) {
@@ -111,7 +113,7 @@ struct IdleScreenAquariumWorkspaceView: View {
                 }
               }
             }
-          if navigation.isInspectorVisible {
+          Group {
             VStack(alignment: .leading, spacing: 8) {
               PlantedTankStockPicker(editor: editor)
               Divider()
@@ -142,14 +144,16 @@ struct IdleScreenAquariumWorkspaceView: View {
                       )
                       .help(following == animal.id ? "Show whole tank" : "Follow this shrimp at 5×")
                       .disabled(changingView || editor.isBusy)
+                      Button {
+                        showInScene(animal.id)
+                      } label: {
+                        Image(systemName: "viewfinder")
+                      }
+                      .buttonStyle(.borderless)
+                      .accessibilityLabel("Preview Macro on main display")
+                      .help("Preview this shrimp in Macro without applying the saver")
                     }
                     Menu {
-                      if animal.kind == "shrimp" {
-                        Button("Show Macro on main display", systemImage: "viewfinder") {
-                          showInScene(animal.id)
-                        }
-                        Divider()
-                      }
                       Button("Remove from tank", role: .destructive) {
                         Task { await editor.removeAnimal(id: animal.id) }
                       }

@@ -70,6 +70,7 @@
 		0A4DFD59350405DDCFBF54B1 /* PerformanceHarnessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB5022FA47940ABD700CFAFB /* PerformanceHarnessTests.swift */; };
 		0A6E4EFFF4C0EA6D8E4AF2A3 /* DesignLanguageRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E4EBEB1902D3A164A3036DF /* DesignLanguageRenderTests.swift */; };
 		0A7C06F05C7DEEC414B6B194 /* IdleScreenCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 36B2E35EB7EC8E7688BC3B4B /* IdleScreenCore.framework */; };
+		0AC9CC23D22A0806C17768E1 /* SaverWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF05A12E7C9D876941B63DF /* SaverWorkspace.swift */; };
 		0AD6647627E5F075AA15EE5E /* IdleScreenScreenSaverConfigurationViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FBD4BE6322930E63D3FA4FF /* IdleScreenScreenSaverConfigurationViewController.swift */; };
 		0AE87B14FBB1447BCAEB08A6 /* Fonts in Resources */ = {isa = PBXBuildFile; fileRef = 06016EBBC34EA3D6635C7A1D /* Fonts */; };
 		0BB800C0C9F59E8F11E26C11 /* IdleScreenAgent.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EDB73BF104D765DA90F9ED68 /* IdleScreenAgent.framework */; };
@@ -114,6 +115,7 @@
 		1E52738A34659CCD9D23106E /* PlantedTankEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C65F344D061970BF31CFCB7B /* PlantedTankEditor.swift */; };
 		1E8BFA44425EBF98A1D01EDC /* group.com.idlescreen.shared.camera-agent.plist in CopyFiles */ = {isa = PBXBuildFile; fileRef = A3D66D50931C1795435B9134 /* group.com.idlescreen.shared.camera-agent.plist */; };
 		1EC6093A74640B681B443F34 /* PlantedTankEditorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 859F1411CDD66BC3F13DE199 /* PlantedTankEditorTests.swift */; };
+		1EF511B748D0FAAD4D402240 /* CompanionSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95F0E17B5CAF394F61792C35 /* CompanionSettings.swift */; };
 		1F6B8CCD84F620F39246839C /* ScreenSaverCompatibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FF4ABAFA94EFBE8925B73B4 /* ScreenSaverCompatibility.swift */; };
 		20280FD093EB0ACF92D32B8A /* DesignFontRegistry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 006F23771BABB16AEEEC33D9 /* DesignFontRegistry.swift */; };
 		20F85B850363DEF34B548CAA /* DisplaySceneSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A8FFE3730F1CF692C308FD /* DisplaySceneSettings.swift */; };
@@ -236,6 +238,7 @@
 		5D27F6A34437503EFAA5CABD /* AgentIntegrationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 989FB068B6D31EA6C965F52B /* AgentIntegrationController.swift */; };
 		5D3F6BFB4048EDDB3E348284 /* CameraFrameMailboxWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBA00CAB82431F9AD3959E18 /* CameraFrameMailboxWriter.swift */; };
 		5D4302AC0B1FF351E3E6829F /* DisplaySceneCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4492351994BE823F4EBFD07A /* DisplaySceneCoordinatorTests.swift */; };
+		5DD606448C1061B226779FCB /* CompanionSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95F0E17B5CAF394F61792C35 /* CompanionSettings.swift */; };
 		5DDEBE6B8ECA03E64EB16105 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CEA410F56388DB9323F62460 /* AppKit.framework */; };
 		5E196D814140A4D54ED27BC4 /* AquariumPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF01B05C675710F91A3CC4A2 /* AquariumPresentation.swift */; };
 		5E6E62CD67127B6EF25921FD /* IdleScreenCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 36B2E35EB7EC8E7688BC3B4B /* IdleScreenCore.framework */; };
@@ -296,6 +299,7 @@
 		781218D82F6B0884C7D964F9 /* RendererConfigurationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE3DDFF9D16E7EA77639A3D8 /* RendererConfigurationBridge.swift */; };
 		782E3D49CF1D2403C89513BE /* IdleScreenCamera.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9068229D1CD3299655B7C94 /* IdleScreenCamera.framework */; };
 		78A9DBD63207D257E2C34156 /* CameraAgentRegistration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C79653E756704B2B6169121 /* CameraAgentRegistration.swift */; };
+		78E04FA777D9CB7A72AA12A9 /* SaverWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF05A12E7C9D876941B63DF /* SaverWorkspace.swift */; };
 		795C9B3CC26A0F075D2CE31E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D3C33C07A092B6AE369F1FF0 /* Assets.xcassets */; };
 		7A126FA6F157C96E944604A9 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 458DDD28016EB7C25F90388A /* AppIcon.icon */; };
 		7B0A275594A94BD0C21CC69A /* CameraAgentProcessRuntimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D225441C0BA1F58798F9CA86 /* CameraAgentProcessRuntimeTests.swift */; };
@@ -327,11 +331,14 @@
 		87C131DB59FA9590BDD92828 /* CameraAgentXPCListener.swift in Sources */ = {isa = PBXBuildFile; fileRef = 498F2B8741012157B916D6EA /* CameraAgentXPCListener.swift */; };
 		88408DFC940E701EB80B28A0 /* IdleScreenCamera.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9068229D1CD3299655B7C94 /* IdleScreenCamera.framework */; };
 		886D54443F46B6FDA46F0A92 /* IntegrationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D32F378F3FC4FB3768DF8CDE /* IntegrationsView.swift */; };
+		8881E2513D7BE7B88DFEEC23 /* SaverGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5E28EDCFB547EE0405D5C4 /* SaverGallery.swift */; };
 		88F0C557FE6541513949DED0 /* IdleScreenC7ActivationDecision.generated.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAD364512F0C9E7F91F67D11 /* IdleScreenC7ActivationDecision.generated.swift */; };
 		895F0E88429BC6D472D744C6 /* IdleScreenSaverHostActivity.m in Sources */ = {isa = PBXBuildFile; fileRef = EE43FB8B5992DAA83A0C1294 /* IdleScreenSaverHostActivity.m */; };
 		89CF7C3B8B3BB82BB8179F63 /* AquariumProductBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73EAEF7F16DB2D0773B2F79F /* AquariumProductBridge.swift */; };
 		8A99D42E0BF7496C4E15D6F7 /* DesignTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 412549E58CFAC57866544814 /* DesignTypography.swift */; };
 		8B6589EB60D547556B797A68 /* ScreenSaverSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764F2D9D46A668526A1696D4 /* ScreenSaverSelection.swift */; };
+		8B765E6B741C49BA274DF158 /* SaverGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5E28EDCFB547EE0405D5C4 /* SaverGallery.swift */; };
+		8C962DE82F60E364F6A01573 /* SaverWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFF05A12E7C9D876941B63DF /* SaverWorkspace.swift */; };
 		8D23A078C24911D8390B1E60 /* DisplaysView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 992BC35B510FF1F05D8ECB19 /* DisplaysView.swift */; };
 		8D5120165D294808C0EB11AD /* IdleScreenSaverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD70F8E5E74037F8C39ED941 /* IdleScreenSaverView.swift */; };
 		8EE6B1C5D547161C1E78ACB3 /* RendererConfigurationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE3DDFF9D16E7EA77639A3D8 /* RendererConfigurationBridge.swift */; };
@@ -427,11 +434,13 @@
 		B5668AE087BF9F895B2525D4 /* IdleScreenPreviewWindowGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B6BD214FB3A162EC5BA6280 /* IdleScreenPreviewWindowGeometry.swift */; };
 		B5E4B0C9BC0900AB72276620 /* IdleScreenProceduralPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA530F987B30C9947A4E6792 /* IdleScreenProceduralPatterns.swift */; };
 		B685F68CCBD583A5FC40AF4C /* IdleScreenDisplay.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9521BB58A24E9BEF82B1692A /* IdleScreenDisplay.framework */; };
+		B79717A9D99BA7DBAC5CE190 /* CompanionSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95F0E17B5CAF394F61792C35 /* CompanionSettings.swift */; };
 		B7B226E2D39A62349B68B905 /* IdleScreenCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 36B2E35EB7EC8E7688BC3B4B /* IdleScreenCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		B7CF04848AC201994CE7E1FA /* IntegrationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D32F378F3FC4FB3768DF8CDE /* IntegrationsView.swift */; };
 		B84844939D2009BE983FF654 /* RendererConfigurationBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE3DDFF9D16E7EA77639A3D8 /* RendererConfigurationBridge.swift */; };
 		B887C6E423CD67A18650346A /* SetupProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5030F4B167508C24A25314 /* SetupProgress.swift */; };
 		B8CFE1A8C0445EE649C04CC5 /* ScreenSaverCompatibility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4AD74800D0CC8DFF64FAA67B /* ScreenSaverCompatibility.swift */; };
+		B8F5F168B664ABA5171E79AE /* SaverGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC5E28EDCFB547EE0405D5C4 /* SaverGallery.swift */; };
 		B9004935699406EAF66043F8 /* DesignWindowAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15F5BE5D812A37C5D0EE4F45 /* DesignWindowAppearance.swift */; };
 		B9F37A1AAB569AE70438B6A0 /* CameraAgentDiagnosticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E66DB7AB0D0CA5D79300E76D /* CameraAgentDiagnosticsTests.swift */; };
 		BAB299C4BD1AE0F7FB1E2A17 /* IdleScreenPreviewWindowGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B6BD214FB3A162EC5BA6280 /* IdleScreenPreviewWindowGeometry.swift */; };
@@ -1672,6 +1681,7 @@
 		93B18795335E8B02E1607272 /* CameraLeaseController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLeaseController.swift; sourceTree = "<group>"; };
 		94538690489047F2E20EBF33 /* CoreMedia.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreMedia.framework; path = System/Library/Frameworks/CoreMedia.framework; sourceTree = SDKROOT; };
 		9521BB58A24E9BEF82B1692A /* IdleScreenDisplay.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = IdleScreenDisplay.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		95F0E17B5CAF394F61792C35 /* CompanionSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionSettings.swift; sourceTree = "<group>"; };
 		9616675F71A77952F695B8F1 /* IdleScreenAquariumRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenAquariumRuntime.swift; sourceTree = "<group>"; };
 		98630BAEAE7347003FEC06D6 /* DesignComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignComponents.swift; sourceTree = "<group>"; };
 		989FB068B6D31EA6C965F52B /* AgentIntegrationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentIntegrationController.swift; sourceTree = "<group>"; };
@@ -1690,6 +1700,7 @@
 		AA5C8F99D149979524D6F019 /* HookConfigurationManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HookConfigurationManagerTests.swift; sourceTree = "<group>"; };
 		AB2799AA4AE474794C103BCB /* HookAdapterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HookAdapterTests.swift; sourceTree = "<group>"; };
 		ABC561565115831F9F5A77EA /* AquariumRuntime */ = {isa = PBXFileReference; lastKnownFileType = folder; name = AquariumRuntime; path = Sources/IdleScreenRenderer/Resources/AquariumRuntime; sourceTree = SOURCE_ROOT; };
+		AC5E28EDCFB547EE0405D5C4 /* SaverGallery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaverGallery.swift; sourceTree = "<group>"; };
 		AF0AA88A9B7904E749DC72A8 /* PerformanceHarness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceHarness.swift; sourceTree = "<group>"; };
 		AFF1EABB3E1155B7D851CEE3 /* SiteCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiteCaptureTests.swift; sourceTree = "<group>"; };
 		B0387D9EB922DB01E75EEDB3 /* AgentIntegrationConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentIntegrationConfiguration.swift; sourceTree = "<group>"; };
@@ -1787,6 +1798,7 @@
 		EF00299DA905E59EDBEA0058 /* AgentSignalPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSignalPresentation.swift; sourceTree = "<group>"; };
 		EF20A93CF62C36B9FA6930E6 /* SyntheticCameraComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyntheticCameraComposition.swift; sourceTree = "<group>"; };
 		EF53AE157D7E3D9C65150A6E /* IdleScreenSceneFraming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenSceneFraming.swift; sourceTree = "<group>"; };
+		EFF05A12E7C9D876941B63DF /* SaverWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaverWorkspace.swift; sourceTree = "<group>"; };
 		F06E17032ED1837DBB0392EE /* SharedContainerAgentPathsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedContainerAgentPathsTests.swift; sourceTree = "<group>"; };
 		F10F51DAD4E968608E46D702 /* AquariumSpriteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AquariumSpriteTests.swift; sourceTree = "<group>"; };
 		F157C1C0001C5ADCA55581F4 /* AnimationContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimationContractTests.swift; sourceTree = "<group>"; };
@@ -2756,6 +2768,7 @@
 			children = (
 				989FB068B6D31EA6C965F52B /* AgentIntegrationController.swift */,
 				D3C33C07A092B6AE369F1FF0 /* Assets.xcassets */,
+				95F0E17B5CAF394F61792C35 /* CompanionSettings.swift */,
 				992BC35B510FF1F05D8ECB19 /* DisplaysView.swift */,
 				69EF38E1699C6F6836CE784F /* IdleScreenApp-Debug.entitlements */,
 				B9CB541CB9020338C912806C /* IdleScreenApp.entitlements */,
@@ -2778,6 +2791,8 @@
 				C65F344D061970BF31CFCB7B /* PlantedTankEditor.swift */,
 				129754538BF75A155D606A4E /* PlantedTankStore.swift */,
 				6705B10690646A362CB36419 /* PlantedTankView.swift */,
+				AC5E28EDCFB547EE0405D5C4 /* SaverGallery.swift */,
+				EFF05A12E7C9D876941B63DF /* SaverWorkspace.swift */,
 				BE328842BCEC6D28C95B3A79 /* StudioAquariumPreview.swift */,
 				058BBBFE753B432DEBB102FC /* StudioCameraPreviewReconciliation.swift */,
 				A7220C759882261E1A041FF5 /* SystemViews.swift */,
@@ -4046,6 +4061,7 @@
 				C9D99A6B26BD00C518612061 /* AgentIntegrationController.swift in Sources */,
 				BFC8B363319ED647A8F4BFA9 /* AquariumProductBridge.swift in Sources */,
 				A1C102DC4979241C4240E2DB /* CameraCardGuidance.swift in Sources */,
+				5DD606448C1061B226779FCB /* CompanionSettings.swift in Sources */,
 				369774D07E3B520EBA6FF5B7 /* DesignComponents.swift in Sources */,
 				456912063D3E9A94747FCC2D /* DesignFontRegistry.swift in Sources */,
 				A4A6B8B5BEE42FC6A9915220 /* DesignMetrics.swift in Sources */,
@@ -4071,6 +4087,8 @@
 				327B21263665C8B33883EE57 /* PlantedTankStore.swift in Sources */,
 				1262DEB34D10CF8FFC1A68CD /* PlantedTankView.swift in Sources */,
 				8EE6B1C5D547161C1E78ACB3 /* RendererConfigurationBridge.swift in Sources */,
+				8B765E6B741C49BA274DF158 /* SaverGallery.swift in Sources */,
+				8C962DE82F60E364F6A01573 /* SaverWorkspace.swift in Sources */,
 				F5E15C3EE84F3607D497B2C0 /* SetupFlowView.swift in Sources */,
 				B887C6E423CD67A18650346A /* SetupProgress.swift in Sources */,
 				BDD922278E86C6A3D1A4A3CE /* StatusPageContent.swift in Sources */,
@@ -4181,6 +4199,7 @@
 				5D27F6A34437503EFAA5CABD /* AgentIntegrationController.swift in Sources */,
 				BB617DFDA49DBA063056AC2F /* AquariumProductBridge.swift in Sources */,
 				380B7B83B46FA56154F0574F /* CameraCardGuidance.swift in Sources */,
+				B79717A9D99BA7DBAC5CE190 /* CompanionSettings.swift in Sources */,
 				5256C40EE80F1A7BBA0984AD /* DesignComponents.swift in Sources */,
 				227D9FF22A0FFC6BDCD47621 /* DesignFontRegistry.swift in Sources */,
 				68EAA5446A5BE955D3560DFD /* DesignMetrics.swift in Sources */,
@@ -4206,6 +4225,8 @@
 				8FE7857A9E10C5552611D7E0 /* PlantedTankStore.swift in Sources */,
 				479170FD0B9714B104F5B46A /* PlantedTankView.swift in Sources */,
 				C101ED9D185317F0DA66E279 /* RendererConfigurationBridge.swift in Sources */,
+				8881E2513D7BE7B88DFEEC23 /* SaverGallery.swift in Sources */,
+				0AC9CC23D22A0806C17768E1 /* SaverWorkspace.swift in Sources */,
 				A4B104FA141A2501CB9910E1 /* SetupFlowView.swift in Sources */,
 				DB95213FF530489B55883B9D /* SetupProgress.swift in Sources */,
 				4D30CF827D1E99B0AF3F7613 /* StatusPageContent.swift in Sources */,
@@ -4276,6 +4297,7 @@
 				7C8DBBDD4176513550682424 /* AgentIntegrationController.swift in Sources */,
 				AEB63778BE3686D6F282D381 /* AquariumProductBridge.swift in Sources */,
 				07CB259FAFB0354E68BC3882 /* CameraCardGuidance.swift in Sources */,
+				1EF511B748D0FAAD4D402240 /* CompanionSettings.swift in Sources */,
 				EA36A573BDA4C07AECDEA7B6 /* DesignComponents.swift in Sources */,
 				20280FD093EB0ACF92D32B8A /* DesignFontRegistry.swift in Sources */,
 				0A6E4EFFF4C0EA6D8E4AF2A3 /* DesignLanguageRenderTests.swift in Sources */,
@@ -4307,7 +4329,9 @@
 				291289BB7F86689CC1CAC298 /* PlantedTankStoreTests.swift in Sources */,
 				D233B7FA021BA650ED4191AD /* PlantedTankView.swift in Sources */,
 				781218D82F6B0884C7D964F9 /* RendererConfigurationBridge.swift in Sources */,
+				B8F5F168B664ABA5171E79AE /* SaverGallery.swift in Sources */,
 				950E51B8D082A1DE97108C0C /* SaverTileArtTests.swift in Sources */,
+				78E04FA777D9CB7A72AA12A9 /* SaverWorkspace.swift in Sources */,
 				43D38CFA6381DE485B39AC65 /* SceneLibraryTests.swift in Sources */,
 				AFAC03067D0DC044777FB5C9 /* SetupFlowRenderTests.swift in Sources */,
 				AFD39D3E4250480CC3C8009B /* SetupFlowView.swift in Sources */,

@@ -509,47 +509,6 @@ final class IdleScreenAppModel {
     commitConfiguration()
   }
 
-  func updateCameraStyle(_ style: IdleScreenCameraStyle) {
-    guard configuration.creative.cameraStyle != style else { return }
-    configuration.creative.cameraStyle = style
-    commitConfiguration()
-  }
-
-  func updateAquarium(_ update: (inout IdleScreenTankPresentation) -> Void) {
-    var settings = configuration.creative.aquarium
-    update(&settings)
-    guard settings != configuration.creative.aquarium else { return }
-    configuration.creative.aquarium = settings
-    commitConfiguration()
-  }
-
-  func updateCameraSelection(_ selection: IdleScreenCameraSelection) {
-    guard configuration.camera.selection != selection else { return }
-    configuration.camera.selection = selection
-    commitConfiguration()
-  }
-
-  func updatePreferredCamera(_ deviceIdentifier: String?) {
-    let validatedIdentifier =
-      IdleScreenCameraConfiguration.validatedPreferredIdentifier(
-        deviceIdentifier
-      )
-    guard
-      configuration.camera.preferredDeviceIdentifier
-        != validatedIdentifier
-    else {
-      return
-    }
-    configuration.camera.preferredDeviceIdentifier = validatedIdentifier
-    commitConfiguration()
-  }
-
-  func updateCameraMirroring(_ isMirrored: Bool) {
-    guard configuration.camera.isMirrored != isMirrored else { return }
-    configuration.camera.isMirrored = isMirrored
-    commitConfiguration()
-  }
-
   func updateDisplayPolicy(_ policy: DisplayScenePolicy) {
     updateDisplaySettings { current in
       .init(
@@ -602,93 +561,6 @@ final class IdleScreenAppModel {
     }
   }
 
-  func updateGlyphScale(_ glyphScale: Double) {
-    configuration.appearance.glyphScale = glyphScale
-    commitConfiguration()
-  }
-
-  func updateContrast(_ contrast: Double) {
-    configuration.appearance.contrast = contrast
-    commitConfiguration()
-  }
-
-  func updatePalette(_ palette: String) {
-    guard Self.isPalette(palette, compatibleWith: configuration.source) else {
-      return
-    }
-    configuration.appearance.palette = palette
-    commitConfiguration()
-  }
-
-  func canSelectPalette(_ palette: String) -> Bool {
-    Self.isPalette(palette, compatibleWith: configuration.source)
-  }
-
-  func updateCreativePattern(_ pattern: IdleScreenCreativePattern) {
-    configuration.creative.pattern = pattern
-    commitConfiguration()
-  }
-
-  func updateCreativeFraming(_ framing: IdleScreenSceneFraming) {
-    configuration.creative.framing = framing
-    commitConfiguration()
-  }
-
-  func updateCreativeSpeed(_ speed: Double) {
-    updateCreativeSettings { $0.speed = speed }
-  }
-
-  func updateCreativeScale(_ scale: Double) {
-    updateCreativeSettings { $0.scale = scale }
-  }
-
-  func updateCreativeIntensity(_ intensity: Double) {
-    updateCreativeSettings { $0.intensity = intensity }
-  }
-
-  func updateCreativeTrailing(_ trailing: Double) {
-    updateCreativeSettings { $0.trailing = trailing }
-  }
-
-  func updateCreativeAutoCycleInterval(_ interval: TimeInterval) {
-    updateCreativeSettings { $0.autoCycleInterval = interval }
-  }
-
-  func updateCreativeMatrixTrailLength(_ trailLength: Double) {
-    updateCreativeSettings { $0.matrixTrailLength = trailLength }
-  }
-
-  func updateCreativeRainbowAmplitude(_ amplitude: Double) {
-    updateCreativeSettings { $0.rainbowAmplitude = amplitude }
-  }
-
-  func updateCreativeFireDecay(_ decay: Double) {
-    updateCreativeSettings { $0.fireDecay = decay }
-  }
-
-  func updateCreativeScrollerPhrase(_ phrase: String?) {
-    updateCreativeSettings { $0.scrollerPhrase = phrase }
-  }
-
-  func updateCreativeQualityLevel(_ qualityLevel: Double) {
-    updateCreativeSettings { $0.qualityLevel = qualityLevel }
-  }
-
-  func updatePixelMaterial(_ material: IdleScreenPixelMaterial) {
-    updatePixelMaterials { $0.material = material }
-  }
-
-  func updatePixelMaterials(
-    _ update: (inout IdleScreenPixelMaterialsConfiguration) -> Void
-  ) {
-    var settings = configuration.materials
-    update(&settings)
-    let normalized = settings.normalized
-    guard normalized != configuration.materials else { return }
-    configuration.materials = normalized
-    commitConfiguration()
-  }
-
   func updateAgentIntegration(
     _ update: (inout IdleScreenAgentIntegrationConfiguration) -> Void
   ) {
@@ -699,18 +571,6 @@ final class IdleScreenAppModel {
     configuration.agentIntegration = normalized
     commitConfiguration()
     agentIntegration.refreshAgentSignals()
-  }
-
-  func resetPixelMaterials() {
-    guard configuration.materials != .default else { return }
-    configuration.materials = .default
-    commitConfiguration()
-  }
-
-  func resetCreativeSettings() {
-    guard configuration.creative.settings != .default else { return }
-    configuration.creative.settings = .default
-    commitConfiguration()
   }
 
   @discardableResult
@@ -780,15 +640,6 @@ final class IdleScreenAppModel {
     }
   }
 
-  private func updateCreativeSettings(
-    _ update: (inout IdleScreenCreativeSettings) -> Void
-  ) {
-    var settings = configuration.creative.settings
-    update(&settings)
-    configuration.creative.settings = settings.normalized
-    commitConfiguration()
-  }
-
   private func updateDisplaySettings(
     _ update: (DisplaySceneSettings) -> DisplaySceneSettings
   ) {
@@ -856,7 +707,7 @@ final class IdleScreenAppModel {
     configuration = Self.normalizingActivePalette(in: configuration)
   }
 
-  private static func normalizingActivePalette(
+  static func normalizingActivePalette(
     in configuration: IdleScreenConfiguration
   ) -> IdleScreenConfiguration {
     guard
@@ -872,7 +723,7 @@ final class IdleScreenAppModel {
     return result
   }
 
-  private static func isPalette(
+  fileprivate static func isPalette(
     _ palette: String,
     compatibleWith source: IdleScreenSource
   ) -> Bool {
@@ -1055,4 +906,197 @@ final class IdleScreenAppModel {
     let microseconds = TimeInterval(processInfo.pbi_start_tvusec) / 1_000_000
     return Date(timeIntervalSince1970: seconds + microseconds)
   }
+}
+
+@MainActor
+protocol SaverEditing: AnyObject {
+  var configuration: IdleScreenConfiguration { get set }
+  func finishVisualEdit()
+}
+
+extension IdleScreenAppModel: SaverEditing {
+  func finishVisualEdit() { commitConfiguration() }
+
+  func applyVisual(_ visual: SaverVisual) -> Bool {
+    let prior = configuration
+    configuration = visual.merging(into: prior)
+    commitConfiguration()
+    if lastError != nil {
+      configuration = prior
+      return false
+    }
+    return true
+  }
+
+  func storeLook(_ visual: SaverVisual, name: String, replacing id: UUID? = nil) -> Bool {
+    let prior = configuration
+    do {
+      let preview = visual.merging(into: prior)
+      let updated =
+        try id.map { try preview.replacingSavedLook(id: $0) }
+        ?? preview.savingCurrentLook(id: UUID(), named: name)
+      configuration = SaverVisual(prior).merging(into: updated)
+      commitConfiguration()
+      if lastError != nil {
+        configuration = prior
+        return false
+      }
+      return true
+    } catch {
+      lastError = savedLookErrorMessage(error)
+      return false
+    }
+  }
+}
+
+extension SaverEditing {
+  func updateCameraStyle(_ style: IdleScreenCameraStyle) {
+    guard configuration.creative.cameraStyle != style else { return }
+    configuration.creative.cameraStyle = style
+    finishVisualEdit()
+  }
+
+  func updateAquarium(_ update: (inout IdleScreenTankPresentation) -> Void) {
+    var settings = configuration.creative.aquarium
+    update(&settings)
+    guard settings != configuration.creative.aquarium else { return }
+    configuration.creative.aquarium = settings
+    finishVisualEdit()
+  }
+
+  func updateCameraSelection(_ selection: IdleScreenCameraSelection) {
+    guard configuration.camera.selection != selection else { return }
+    configuration.camera.selection = selection
+    finishVisualEdit()
+  }
+
+  func updatePreferredCamera(_ deviceIdentifier: String?) {
+    let validatedIdentifier =
+      IdleScreenCameraConfiguration.validatedPreferredIdentifier(
+        deviceIdentifier
+      )
+    guard
+      configuration.camera.preferredDeviceIdentifier
+        != validatedIdentifier
+    else {
+      return
+    }
+    configuration.camera.preferredDeviceIdentifier = validatedIdentifier
+    finishVisualEdit()
+  }
+
+  func updateCameraMirroring(_ isMirrored: Bool) {
+    guard configuration.camera.isMirrored != isMirrored else { return }
+    configuration.camera.isMirrored = isMirrored
+    finishVisualEdit()
+  }
+
+  func updateGlyphScale(_ glyphScale: Double) {
+    configuration.appearance.glyphScale = glyphScale
+    finishVisualEdit()
+  }
+
+  func updateContrast(_ contrast: Double) {
+    configuration.appearance.contrast = contrast
+    finishVisualEdit()
+  }
+
+  func updatePalette(_ palette: String) {
+    guard IdleScreenAppModel.isPalette(palette, compatibleWith: configuration.source) else {
+      return
+    }
+    configuration.appearance.palette = palette
+    finishVisualEdit()
+  }
+
+  func canSelectPalette(_ palette: String) -> Bool {
+    IdleScreenAppModel.isPalette(palette, compatibleWith: configuration.source)
+  }
+
+  func updateCreativePattern(_ pattern: IdleScreenCreativePattern) {
+    configuration.creative.pattern = pattern
+    finishVisualEdit()
+  }
+
+  func updateCreativeFraming(_ framing: IdleScreenSceneFraming) {
+    configuration.creative.framing = framing
+    finishVisualEdit()
+  }
+
+  func updateCreativeSpeed(_ speed: Double) {
+    updateCreativeSettings { $0.speed = speed }
+  }
+
+  func updateCreativeScale(_ scale: Double) {
+    updateCreativeSettings { $0.scale = scale }
+  }
+
+  func updateCreativeIntensity(_ intensity: Double) {
+    updateCreativeSettings { $0.intensity = intensity }
+  }
+
+  func updateCreativeTrailing(_ trailing: Double) {
+    updateCreativeSettings { $0.trailing = trailing }
+  }
+
+  func updateCreativeAutoCycleInterval(_ interval: TimeInterval) {
+    updateCreativeSettings { $0.autoCycleInterval = interval }
+  }
+
+  func updateCreativeMatrixTrailLength(_ trailLength: Double) {
+    updateCreativeSettings { $0.matrixTrailLength = trailLength }
+  }
+
+  func updateCreativeRainbowAmplitude(_ amplitude: Double) {
+    updateCreativeSettings { $0.rainbowAmplitude = amplitude }
+  }
+
+  func updateCreativeFireDecay(_ decay: Double) {
+    updateCreativeSettings { $0.fireDecay = decay }
+  }
+
+  func updateCreativeScrollerPhrase(_ phrase: String?) {
+    updateCreativeSettings { $0.scrollerPhrase = phrase }
+  }
+
+  func updateCreativeQualityLevel(_ qualityLevel: Double) {
+    updateCreativeSettings { $0.qualityLevel = qualityLevel }
+  }
+
+  func updatePixelMaterial(_ material: IdleScreenPixelMaterial) {
+    updatePixelMaterials { $0.material = material }
+  }
+
+  func updatePixelMaterials(
+    _ update: (inout IdleScreenPixelMaterialsConfiguration) -> Void
+  ) {
+    var settings = configuration.materials
+    update(&settings)
+    let normalized = settings.normalized
+    guard normalized != configuration.materials else { return }
+    configuration.materials = normalized
+    finishVisualEdit()
+  }
+
+  func resetPixelMaterials() {
+    guard configuration.materials != .default else { return }
+    configuration.materials = .default
+    finishVisualEdit()
+  }
+
+  func resetCreativeSettings() {
+    guard configuration.creative.settings != .default else { return }
+    configuration.creative.settings = .default
+    finishVisualEdit()
+  }
+
+  private func updateCreativeSettings(
+    _ update: (inout IdleScreenCreativeSettings) -> Void
+  ) {
+    var settings = configuration.creative.settings
+    update(&settings)
+    configuration.creative.settings = settings.normalized
+    finishVisualEdit()
+  }
+
 }

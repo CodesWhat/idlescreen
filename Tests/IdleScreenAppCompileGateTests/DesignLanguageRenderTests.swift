@@ -71,7 +71,9 @@ struct DesignLanguageRenderTests {
     for page in Page.allCases {
       for dark in [false, true] {
         // Same tall canvas for both, so the only difference is what Details adds.
-        let size = NSSize(width: Self.width, height: page.collapsedHeight + 900)
+        let size = NSSize(
+          width: Self.width,
+          height: page == .status ? page.collapsedHeight : page.collapsedHeight + 900)
         let collapsed = try harness.render(
           page: page, dark: dark, detailsExpanded: false, size: size)
         let expanded = try harness.render(page: page, dark: dark, detailsExpanded: true, size: size)
@@ -353,7 +355,7 @@ struct DesignLanguageRenderTests {
     return count == 0 ? 0 : total / count
   }
 
-  @Test("Camera fits the minimum Studio window with and without More", arguments: [false, true])
+  @Test("Camera and gallery fit the minimum window", arguments: [false, true])
   func cameraLayout(inspector: Bool) throws {
     let harness = try RenderHarness()
     defer { harness.removeScratchDirectory() }
@@ -362,6 +364,7 @@ struct DesignLanguageRenderTests {
     harness.navigation.isSceneInspectorVisible = inspector
     harness.navigation.cameraPreviewPaused = true
     harness.model.configuration.source = .camera
+    if inspector { harness.navigation.workspace.open(.camera, active: harness.model.configuration) }
     let controller = NSHostingController(
       rootView: ContentView()
         .environment(harness.model).environment(harness.cameraClient)
@@ -536,8 +539,13 @@ struct DesignLanguageRenderTests {
       model.updateCreativePattern(
         scene.contains("pixel-materials") ? .pixelMaterials : .perlin)
       navigation.isSceneInspectorVisible = scene != "compact"
-      let content = StudioView(
-        pixelAdvancedInitiallyExpanded: scene.hasSuffix("advanced"))
+      navigation.workspace.open(model.configuration.saver, active: model.configuration)
+      let content =
+        scene == "compact"
+        ? AnyView(SaverGallery())
+        : AnyView(
+          StudioView(
+            pixelAdvancedInitiallyExpanded: scene.hasSuffix("advanced")))
       let view = NSHostingView(
         rootView: AnyView(
           content

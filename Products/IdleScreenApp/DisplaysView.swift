@@ -14,10 +14,11 @@ struct DisplaysView: View {
   }
 
   var body: some View {
-    WorkbenchSplit(showsInspector: navigation.isInspectorVisible) {
+    WorkbenchSplit(showsInspector: renderingDisplays.count > 1) {
       VStack(spacing: 0) {
         WorkbenchHeader(
-          title: "Your displays", summary: "Choose how the scene moves across your screens."
+          title: "Your displays",
+          summary: "All displays share one screen saver. Select a display for previews."
         ) {
           Button {
             coordinator.refreshTopology()
@@ -100,29 +101,24 @@ struct DisplaysView: View {
             }
           }
         }
-        StudioSection(title: "Outer edges") {
-          Picker("Outer edges", selection: boundaryBinding) {
-            Text("Wall").tag(DisplayOuterBoundaryBehavior.wall)
-            Text("Drain").tag(DisplayOuterBoundaryBehavior.drain)
-            Text("Off-world").tag(DisplayOuterBoundaryBehavior.offWorld)
+        if model.configuration.display.policy == .panorama {
+          StudioSection(title: "Outer edges") {
+            Picker("Outer edges", selection: boundaryBinding) {
+              Text("Wall").tag(DisplayOuterBoundaryBehavior.wall)
+              Text("Drain").tag(DisplayOuterBoundaryBehavior.drain)
+              Text("Off-world").tag(DisplayOuterBoundaryBehavior.offWorld)
+            }
+            .labelsHidden()
+            .accessibilityLabel("Outer edges")
+            Text(boundaryDetail).font(DesignFont.sans(DesignFont.caption)).foregroundStyle(
+              DesignPalette.ink2)
           }
-          .labelsHidden()
-          .accessibilityLabel("Outer edges")
-          Text(boundaryDetail).font(DesignFont.sans(DesignFont.caption)).foregroundStyle(
-            DesignPalette.ink2)
         }
         StudioField(title: "Show display numbers") {
           Toggle("Show display numbers", isOn: $showsIdentification)
             .labelsHidden().accessibilityLabel("Show display numbers")
             .toggleStyle(.designSwitch)
         }
-        Button {
-          navigation.destination = .studio
-        } label: {
-          Label("Edit scene on this display", systemImage: "arrow.right")
-        }
-        .buttonStyle(.designSecondary)
-        .disabled(navigation.previewDisplayIdentifier == nil)
       }
     }
     .onAppear {
