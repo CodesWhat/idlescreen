@@ -3,7 +3,7 @@ title: Troubleshooting
 description: What the Settings page means, camera permission states and development build limits.
 ---
 
-Open **Settings** in the top navigation and press **Refresh** to check again. At the top is one verdict: "IdleScreen is ready.", "One thing needs your attention." or "N things need your attention." The big button beside it fixes the first thing that has a fix. Screen saver and camera checks are below, agent connections are in the inspector, and raw diagnostics sit under **Technical details**.
+Open **Settings → Diagnostics** and press **Refresh**. Check the summary and suggested repair, then expand **Technical details** for individual checks. Manage connections in **Agent Overlays**.
 
 ## Screen saver card
 
@@ -57,10 +57,10 @@ Codex and Claude each show **Installed**, **Not installed** or **Unavailable in 
 
 ## Development builds
 
-A build you made from source with development signing has no signed App Group container. The Settings page says "This is a development build. Camera and agent signals need a signed copy of IdleScreen." In a development build:
+A build you made from source with development signing has no signed App Group container. Diagnostics says "This is a development build. Camera and agent signals need a signed copy of IdleScreen." In a development build:
 
 - the camera card reads Not working if a look uses the camera, and Off otherwise;
-- the Agents page can't install hooks, and the agent rows read Unavailable in this build.
+- Agent Overlays can't install hooks, and the agent rows read Unavailable in this build.
 
 Install the signed release to use the camera and agent signals. See [Getting started](/getting-started).
 

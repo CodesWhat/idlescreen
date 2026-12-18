@@ -5,6 +5,13 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+### Changed
+
+- Choose a screen saver in the gallery. Preview and save drafts before applying them. Find Displays, Agent Overlays and Diagnostics in Settings.
+- Try Camera on a sample before starting Live Preview. Choose Classic, Contour, Relief or Negative and a fallback saver.
+- Switch aquarium views, follow individual shrimp and manage the shared tank. Fish coast through turns and glass grazers pivot more slowly.
+- Preview the updated agent characters in Settings. New setups hide message text by default.
+
 ## [0.6.3] - 2026-12-16
 
 ### Changed

@@ -6,9 +6,8 @@ Controls below retain that audit scope unless a newer release record is stated.
 ## Classification
 
 IdleScreen is a public CodesWhat Swift product. It publishes a signed and
-notarized Apple silicon macOS app, a GitHub release DMG, and a Homebrew cask. It has
-no hosted service, container image, package registry artifact, localization
-pipeline, or web runtime.
+notarized Apple silicon macOS app, a GitHub release DMG, and a Homebrew cask. The repository also builds the static marketing site and the documentation at
+https://idlescreen.codeswhat.com/docs. The app runs locally.
 
 ## Audit status
 

@@ -97,11 +97,12 @@ you, please open an issue. Report security or privacy concerns through the
 
 ## Recent Updates
 
-The companion keeps the preview large, with compact scene controls and a visible scene
-library. More opens the full inspector. Scene, Aquarium, Displays, Agents and
-Settings share top navigation; Command-1 through Command-5 switches between them.
+In 0.6.3, use the five tabs across the top of the companion window.
+The development build opens a gallery instead. Choose a saver to preview it,
+then use the button beside Looks to apply it. Back keeps your draft.
+Displays, Agent Overlays and Diagnostics live in Settings.
 
-The aquarium is now a 3D planted tank on a table. The Aquarium page has four
+The aquarium is now a 3D planted tank on a table. The tank editor has four
 built-in layouts and lets you add and remove animals, and the screen saver
 restores your tank. The flat pixel tank is only the System Settings preview, the
 quiet displays and the fallback when the 3D tank can't start. The screen saver
@@ -171,7 +172,7 @@ stays in the container and is reused on the next start.
 
 ## Roadmap
 
-The public [project roadmap](docs/ROADMAP.md) tracks shipped work, the current
+The public [project roadmap](https://github.com/CodesWhat/idlescreen/blob/dev/v0.1/docs/ROADMAP.md) tracks shipped work, the current
 release, and remaining compatibility coverage. Detailed local evidence stays in
 the ignored `.planning/` tree and is never published.
 

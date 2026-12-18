@@ -1,12 +1,22 @@
 # IdleScreen roadmap
 
-Last updated: December 16, 2026
+Last updated: December 18, 2026
 
-IdleScreen 0.1 is a released public product. The companion app, modern
+IdleScreen is a released macOS screen saver. The companion app, modern
 screen-saver extension, Metal renderer, camera agent, multi-display planner,
 Pixel Materials, Saved Looks, and optional local agent signals are implemented.
 This roadmap tracks the current release and the compatibility work that remains
 useful after it ships.
+
+## In development
+
+- Browse screen savers in a gallery, preview a draft and apply it explicitly.
+- Move display settings, agent overlays and diagnostics into Settings.
+- Preview Camera with a sample, choose a treatment and set a fallback.
+- Follow a shrimp, switch tank views and manage the shared aquarium.
+
+Before release, check keyboard focus, the minimum window size and the signed
+saver on a Mac. Keep the live camera and display checks opt-in.
 
 ## v0.6.3
 

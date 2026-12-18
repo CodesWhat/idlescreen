@@ -1,15 +1,15 @@
 ---
-title: Scene and looks
+title: Screen savers and looks
 description: Pick a pattern, tune it, and keep your favorites as Saved Looks.
 ---
 
-The companion window has five pages in its top navigation: Scene, Aquarium, Displays, Agents and Settings. This page covers Scene. The Aquarium page is covered in [Aquarium](/aquarium). Scene gives most of the window to the screen saver preview, with a visible scene library on the left and a compact control row along the bottom.
+Open **Screen Savers** to see your current choice. Select a tile to preview it. **All Screen Savers** takes you back and keeps your draft. **Use** followed by the saver name switches savers. **Apply Changes** updates the current saver. **Start Now** runs the applied choice.
 
-The window resizes freely. The preview keeps the selected display’s proportions, including portrait and ultrawide screens. Use the display picker above the preview to choose a screen. Browse the scene thumbnails and names in the library. Hide library gives the preview more room; Show library brings the choices back. More, or the inspector button, opens every adjustment on the right. IdleScreen remembers your inspector choices and selected display between launches.
+Choose **Preview Full Screen** to try the draft. Escape returns to editing. When you have multiple displays, **Preview on** changes the display used for the preview. Set the actual layout in **Settings → Displays**.
 
 ## Patterns
 
-Each pattern is a Metal-rendered field of animated characters. Camera, Aquarium and Pixel Materials appear first in the Scene library, followed by the glyph scenes. See [Camera mode](/camera) for that one.
+The gallery groups [Aquarium](/aquarium), [Camera](/camera) and Pixel Materials under Scenes. Patterns follow, with Scroller and Auto Cycle under Text & Rotation.
 
 | Pattern | Feel |
 | --- | --- |
@@ -37,15 +37,15 @@ Each pattern is a Metal-rendered field of animated characters. Camera, Aquarium 
 | Pixel Materials | Sand and water worlds |
 | Aquarium | A 3D planted tank on a table, covered on the [Aquarium page](/aquarium) |
 
-Scroller is drawn in the 16 standard VGA colours as sharp pixels rather than a field of characters. It scrolls the time of day right to left on a sine wave, and Reduce Motion holds it still, shrinking the type or using a finer pixel grid so a long phrase fits on screen. The Text field in Scene sets your own phrase instead: A-Z, 0-9, space and `: . ! -`, up to 32 characters, and an empty field shows the time. Framing doesn't apply to it. Auto Cycle rotates through the other styles, except Scroller.
+Scroller is drawn in the 16 standard VGA colours as sharp pixels rather than a field of characters. It scrolls the time of day right to left on a sine wave, and Reduce Motion holds it still, shrinking the type or using a finer pixel grid so a long phrase fits on screen. The **Message** field sets your own phrase instead: A-Z, 0-9, space and `: . ! -`, up to 32 characters, and an empty field shows the time. Framing doesn't apply to it. Auto Cycle rotates through the other styles, except Scroller.
 
 ## Controls
 
-The compact row has speed or cell scale, palette, glyph size and contrast. Open More for the full inspector. The inspector has native controls for the current scene: speed, scale, glyph size and contrast, where they apply. Pattern-specific adjustments are under Pattern, and quality is under Rendering. The palette swatches select Cobalt, Ember, Phosphor, Ivory, Blueprint or Signal. Camera Color is also available for camera looks.
+The panel beside the preview shows controls for that saver. Look under **Pattern** for effect settings and **Rendering** for quality.
 
 ## Pixel Materials
 
-Pixel Materials runs sand and water simulations. Scene state is deterministic: the same seed gives the same world, and New draws a new seed.
+Pixel Materials runs sand and water simulations. Scene state is deterministic: the same seed gives the same world, and **Try Another Layout** picks a new seed. Expand **Advanced** to see the seed.
 
 - **Material**: sand, water or mixed.
 - **Terrain**: watershed, terraces or caverns.
@@ -58,16 +58,16 @@ Pixel Materials uses the same display boundary as every other pattern, so terrai
 
 ## Saved Looks
 
-A Saved Look brings back an exact saver and its styling in one click. Open Your looks in the library:
+Open **Looks** in the saver editor. Each saver has its own list. You can store up to 32 looks in total.
 
-- **Save look…** at the bottom of the inspector stores the current look and opens Your looks. You can keep up to 32.
-- Click a look to apply it.
-- Right-click a look for **Apply**, **Update from Current**, **Rename…** and **Delete…**.
+- **Save As…** saves the preview without applying it.
+- Choose a look and select **Preview** to load it into the draft.
+- **Update from Preview**, **Rename…** and **Delete…** manage an existing look. **Discard Draft** restores your last applied settings.
 
 ## Keyboard shortcuts
 
-- **Command-1 through Command-5**: Scene, Aquarium, Displays, Agents and Settings.
-- **Option-Command-I**: show or hide the current inspector.
-- **Shift-Command-L**: open or close the scene library.
+- **Command-[** returns to the gallery from the editor.
+- **Command-Return** applies the preview. **Command-Z** undoes an edit or application.
+- **Command-comma** opens Settings.
 
-Procedural scenes, including Topograph, offer Full Bleed or Horizon framing. Full Bleed keeps the pattern visible across the display and is the default for new configurations. Horizon adds a dim sky above the ground. In a panorama across stacked displays, one display may show mostly that sky. The framing menu above the preview changes this directly.
+Procedural scenes, including Topograph, offer Full Bleed or Horizon framing. Full Bleed keeps the pattern visible across the display and is the default for new configurations. Horizon adds a dim sky above the ground. In a panorama across stacked displays, one display may show mostly that sky. Use **Framing** beside the preview to change it.

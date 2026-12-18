@@ -3,24 +3,24 @@ title: Camera mode
 description: How the camera effects work and what stays private.
 ---
 
-Camera is one of the savers in Scene. It renders your live camera as animated characters, with a Camera Color palette and a Mirror camera toggle. You choose the camera in Scene, and IdleScreen recovers automatically after permission or device changes.
+Camera renders an image as animated characters. You can mirror the image, use the Camera Color palette and choose a preferred device.
 
 ## Camera view
 
-Choose **Camera** in Scene. The controls above the preview switch between four treatments.
+Open **Camera** in the gallery. The preview starts with a generated sample. Try the four treatments beside the preview.
 
 - **Classic** maps brightness to characters.
 - **Contour** traces the edges of moving subjects.
 - **Relief** shades the image as if lit from one side. The light stays on that side when you mirror the image.
 - **Negative** reverses brightness and inverts the colors when you use Camera Color.
 
-**Pause preview** releases the companion window’s camera request and shows the fallback. Other consumers, including a running screen saver, can still use the camera. Choose **Resume preview** to reconnect. A quiet display never requests camera frames for its preview.
+Choose **Live Preview** to use the camera. **Pause Preview** releases the companion’s request and returns to the sample. A running saver can still use the camera. Quiet displays never request preview frames.
 
-Open **More** to pick the fallback scene. For example, use Aquarium to return to a planted tank when a camera is unavailable. Save a look to recall the treatment and fallback. Pause, mirror and device selection stay separate from the look.
+Use **Fallback** to pick the fallback scene. For example, use Aquarium to return to a planted tank when a camera is unavailable. Save a look to recall the treatment and fallback. Pause, mirror and device selection stay separate from the look.
 
 ## Turning it on
 
-Camera access is requested only when you explicitly choose a camera effect, or from the optional third step of [setup](/getting-started#first-run). Scene's camera card tells you where you stand:
+Camera setup is optional. If you need permission for live video, follow the camera guidance or open **Settings → Diagnostics**.
 
 | State | What the card says | What to do |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ Camera access is requested only when you explicitly choose a camera effect, or f
 | Restricted | Camera access is restricted | A policy on this Mac blocks the camera. Ask whoever manages it. |
 | Allowed but failing | The camera isn't working | Open Settings to check it. |
 
-If setup isn't finished, the card asks you to finish setup first. The preview badge in Scene reads Camera Live, Camera Starting, Camera Unavailable or Camera Checking.
+If setup isn't finished, the card asks you to finish setup first. During Live Preview the badge reads Camera Live, Camera Starting, Camera Unavailable or Camera Checking.
 
 If a camera frame is unavailable or stale, the renderer falls back to a procedural source.
 
