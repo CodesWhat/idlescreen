@@ -10,7 +10,10 @@ struct AquariumBehaviorTests {
   private func evaluateMotion(_ test: String) throws {
     let runtime = try #require(IdleScreenAquariumRuntime.sceneURL).deletingLastPathComponent()
     let context = try #require(JSContext())
-    for path in ["vendor/three.min.js", "surface-motion.js", "fish-motion.js"] {
+    for path in [
+      "vendor/three.min.js", "surface-motion.js", "fish-motion.js", "cleaner-poses-v2.js",
+      "cleaner-pane-art.js", "cleaner-scale-adapter.js",
+    ] {
       let url = runtime.appendingPathComponent(path)
       context.evaluateScript(try String(contentsOf: url, encoding: .utf8), withSourceURL: url)
       try #require(
@@ -57,6 +60,50 @@ struct AquariumBehaviorTests {
       check(oto.still>snail.still && oto.peak>4*snail.peak,'scoots and glides should differ');
       check(oto.peak<.34 && snail.peak<.055,'unsafe surface speed');
       check(Math.abs(oto.distance-trace('otocinclus',30).distance)<.025,'frame rate changed pace');
+      """)
+  }
+
+  @Test func glassSuckerBracesBeforeReversingWithoutOrbiting() throws {
+    try evaluateMotion(
+      """
+      for(const hz of [20,30]){
+        const a=motion.create(THREE,new THREE.Vector3(0,3,3.96),8402,'otocinclus','glass');
+        a.glassHeading={along:1,up:0};
+        const goal=new THREE.Vector3(-.12,3.01,3.96);
+        let prior=0,total=0;
+        for(let i=0;i<24*hz;i++){
+          const before=a.position.distanceTo(goal);
+          motion.step(THREE,a,1/hz,goal,bounds,null,null,[a],'approach');
+          const angle=Math.atan2(a.glassHeading.up,a.glassHeading.along),d=angle-prior;
+          const turn=Math.abs(Math.atan2(Math.sin(d),Math.cos(d)));
+          check(turn*hz<Math.PI/4,'spun too fast');
+          check(a.position.distanceTo(goal)<=before+1e-8,'scooted away during reversal');
+          total+=turn;
+          prior=angle;
+        }
+        check(total<Math.PI+.1 && a.position.distanceTo(goal)<.08,'orbited or stalled');
+      }
+      """)
+  }
+
+  @Test func suckerMouthStaysAnchoredWhileFinsMove() throws {
+    try evaluateMotion(
+      """
+      const poses=new Set();
+      for(let phase=0;phase<4;phase++){
+        const pixels=new Map();
+        const ctx={fillRect(x,y,w,h){
+          check(w===1 && h===1 && Number.isInteger(x) && Number.isInteger(y),'off grid');
+          pixels.set(y*32+x,this.fillStyle);
+        }};
+        const art=AquariumCleanerPaneArt.createSprite('otocinclus',phase,'daylight','natural',
+          {pane:'front',createCanvas:()=>({getContext:()=>ctx})});
+        const metrics=AquariumCleanerScaleAdapter.metrics(art);
+        check(metrics.anchor.join() === '16.5,10.5' && pixels.has(336),'mouth slipped');
+        check(new Set(pixels.values()).size<=12,'palette grew');
+        poses.add(JSON.stringify(art.anatomy.parts.caudal));
+      }
+      check(poses.size>=3,'tail is rigid');
       """)
   }
 

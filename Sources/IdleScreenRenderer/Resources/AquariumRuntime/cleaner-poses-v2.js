@@ -46,14 +46,43 @@
   if(oto){
    if(ventral){
     const widths=[2,4,5,6,6,6,6,5,5,5,5,5,5,4,4,4,4,4,3,3,3,3,3,2,2,2,2,1,1,1,1];
-    widths.forEach((half,i)=>rect('body',16-half,5+i,half*2+1,1,i<9?'shade':'body'));
-    ellipse('belly',16,20,3,10,'belly');ellipse('belly',16,10,3,4,'light');
-    fin('pectoral-left',[[11,15],[4,18+sway],[9,22],[12,18]],[11,15]);
-    fin('pectoral-right',[[21,15],[28,18-sway],[23,22],[20,18]],[21,15]);
-    fin('pelvic-left',[[13,27],[9,31],[14,30]],[13,27]);fin('pelvic-right',[[19,27],[23,31],[18,30]],[19,27]);
-    fin('caudal',[[16,34],[10,43],[16,41],[22,43]],[16,34]);
-    p('eyes',10,9,'eye');p('eyes',22,9,'eye');ellipse('mouth',16,10,2,2,'mouth');p('mouth',16,10,'dark');p('mouth',15+frame%2,11,'light');p('mouth',16,12,'footShade');
-    rect('gill',12,13,1,2,frame<2?'light':'body');rect('gill',20,13,1,2,frame%2?'body':'light');
+    // The mouth and head stay planted as the fins brace and the tail flexes.
+    const tip=16+sway;
+    fin('caudal',[[15,33],[tip-6,41],[tip-6,43],[tip,40],[tip+6,43],[tip+6,41],[17,33]],[16,34],false);
+    for(const side of [-1,1]){
+     const x=d=>16+side*d, end=19+side*sway;
+     const pec=side<0?'pectoral-left':'pectoral-right';
+     fin(pec,[[x(4),14],[x(12),end],[x(11),end+3],[x(6),22],[x(4),19]],[x(4),15],false);
+     line(pec,[[x(5),15],[x(12),end],[x(11),end+3]],'shade');
+     line(pec,[[x(5),17],[x(10),end+1]],'ray');
+     fin(side<0?'pelvic-left':'pelvic-right',[[x(2),24],[x(7),30],[x(3),29]],[x(2),24]);
+     line('caudal',[[16,35],[tip+side*6,41],[tip+side*6,43]],'shade');
+     line('caudal',[[16,36],[tip+side*3,41]],'ray');
+    }
+    widths.forEach((half,i)=>{
+     const y=5+i;
+     rect('body',16-half,y,half*2+1,1,x=>{
+      const edge=half-Math.abs(x-16);
+      if(!edge)return i<24?'dark':'shade';
+      if(i<2||i>=26)return 'shade';
+      if(edge===1)return i<13?'shade':'body';
+      return i<9?'light':'belly';
+     });
+    });
+    ellipse('belly',16,20,3,8,'belly');
+    rect('belly',14,16,2,7,'light');
+    rect('belly',15,15,3,1,'light');
+    for(const side of [-1,1]){
+     const x=16+side*5;
+     ellipse('eyes',x,9,1,2,'eye');
+     p('eyes',x,8,'ray');
+     const open=frame===1||frame===2;
+     line('gill',[[16+side*4,12],[16+side*3,14],[16+side*2,14]],open?'shade':'body');
+    }
+    ellipse('mouth',16,10,3,3,'body');
+    ellipse('mouth',16,10,2,2,'belly');
+    rect('mouth',15,10,3,frame===1?2:1,'dark');
+    rect('body',15,32,3,2,'dark');
     contact={kind:'sucker-mouth',surface:'image-plane',point:[16,10],mouth:[16,10],patchPixels:[[15,10],[16,10],[17,10]],heading:[0,-1]};axis=[[16,5],[10,43]];axisMode='y';
    }else{
     poly('body',[[10,13],[16,10],[30,8],[39,10],[44,14],[44,17],[40,19],[33,19],[24,17],[15,16]],'body');

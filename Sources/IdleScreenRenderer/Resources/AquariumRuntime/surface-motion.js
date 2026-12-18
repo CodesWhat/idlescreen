@@ -109,7 +109,9 @@
   if(attachmentDistance>1e-8){a.position.lerp(current.position,Math.min(1,budget/attachmentDistance));a.walking=true;return;}
   const target=goal?project(THREE,goal,g,goal.pane):{perimeter:a.glassTarget.perimeter,position:{y:a.glassTarget.y}};
   let along=arc(target.perimeter,current.perimeter,g.length,a.side),up=target.position.y-a.position.y,distance=Math.hypot(along,up);
-  if(distance<.08)return;along/=distance;up/=distance;
+  if(distance<.08)return;
+  const remaining=distance;
+  along/=distance;up/=distance;
   for(const other of others){
    if(other===a||other.surface!=='glass')continue;
    const p=project(THREE,other.position,g,undefined,other.pane),away=arc(current.perimeter,p.perimeter,g.length,a.side),dy=a.position.y-other.position.y,length=Math.hypot(away,dy);
@@ -119,15 +121,23 @@
   // Steer in the unwrapped perimeter plane, so a corner is a continuous
   // change of pane instead of a diagonal shortcut through the water.
   const h=a.glassHeading;
+  const oto=a.kind==='otocinclus';
+  let travel=budget;
+  if(oto&&!h.along&&!h.up)h.up=1;
   if (h.along || h.up) {
    const old=Math.atan2(h.up,h.along), angle=Math.atan2(up,along)-old;
-   const limit=elapsed*(a.kind==='otocinclus'?3.8:.85);
-   const nextAngle=old+clamp(Math.atan2(Math.sin(angle),Math.cos(angle)),-limit,limit);
+   const delta=Math.atan2(Math.sin(angle),Math.cos(angle));
+   const limit=elapsed*(oto?.78:.85);
+   // Turn around the sucker before scooting. Full thrust across a nearby
+   // goal makes the animal orbit it instead of closing the last gap.
+   const turn=clamp(oto?delta*(1-Math.exp(-3*elapsed)):delta,-limit,limit);
+   if(oto)travel=Math.min(budget,remaining*elapsed*1.2)*Math.max(0,Math.cos(delta-turn))**2;
+   const nextAngle=old+turn;
    along=Math.cos(nextAngle);up=Math.sin(nextAngle);
   }
-  const next=sample(THREE,g,current.perimeter+along*budget,a.position.y+up*budget);
+  const next=sample(THREE,g,current.perimeter+along*travel,a.position.y+up*travel);
   a.walking=next.position.distanceToSquared(a.position)>1e-10;
-  if(Math.abs(along*budget)>.0001)a.facing=along<0?-1:1;
+  if(Math.abs(along*travel)>.0001)a.facing=along<0?-1:1;
   a.glassHeading.along=along;a.glassHeading.up=up;a.pane=next.pane;a.glassPerimeter=next.perimeter;a.position.copy(next.position);
  }
  function step(THREE,a,dt,goal,bounds,world,support,others=[],state='forage'){

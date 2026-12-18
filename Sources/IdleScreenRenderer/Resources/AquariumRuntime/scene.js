@@ -336,12 +336,22 @@ function orientGlassAnimal(a,elapsed=0){
  const frame=AquariumSurfaceMotion.projectGlass(THREE,a.surfaceMotion.position,glassBoundsFor(a),a.surfaceMotion.pane);
  const h=a.surfaceMotion.glassHeading;
  if(a.glassDirectionAngle===undefined)a.glassDirectionAngle=Math.PI/2;
- if(h&&Math.hypot(h.along,h.up)>1e-8&&elapsed>0){const desired=Math.atan2(h.up,h.along),delta=Math.atan2(Math.sin(desired-a.glassDirectionAngle),Math.cos(desired-a.glassDirectionAngle));const turn=elapsed*(a.life.species==='otocinclus'?3.8:.85);a.glassDirectionAngle+=THREE.MathUtils.clamp(delta,-turn,turn);}
+ if(h&&Math.hypot(h.along,h.up)>1e-8&&elapsed>0){
+  const desired=Math.atan2(h.up,h.along);
+  if(a.life.species==='otocinclus'){
+   // Surface motion already limits this pivot, including the first scoot.
+   a.glassDirectionAngle=desired;
+  }else{
+   const angle=desired-a.glassDirectionAngle;
+   const delta=Math.atan2(Math.sin(angle),Math.cos(angle));
+   a.glassDirectionAngle+=THREE.MathUtils.clamp(delta,-elapsed*.85,elapsed*.85);
+  }
+ }
  const out=frame.normal.clone().negate(),up=new THREE.Vector3(0,1,0),right=up.clone().cross(out),basis=new THREE.Matrix4().makeBasis(right,up,out);
  const axis=a.frames[0].bodyReferenceAxis?.axis||(a.life.species==='otocinclus'?'y':'x');
  // A feeding oto pivots around the anchored sucker. Its mouth never leaves the pane.
  const rasp = a.life.species === 'otocinclus' ? (a.surfaceMotion.feeding || 0)
-   * (.052 * Math.sin(clock * 4.7 + a.phase) + .025 * Math.sin(clock * 8.4)) : 0;
+   * (.018 * Math.sin(clock * 3.1 + a.phase) + .007 * Math.sin(clock * 5.2)) : 0;
  a.o.quaternion.setFromRotationMatrix(basis);
  a.o.rotateZ(a.glassDirectionAngle + rasp - (axis === 'y' ? Math.PI / 2 : 0));
  a.o.scale.setScalar(a.scale);
