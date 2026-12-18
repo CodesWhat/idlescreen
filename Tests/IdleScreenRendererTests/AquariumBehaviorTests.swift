@@ -86,6 +86,28 @@ struct AquariumBehaviorTests {
       """)
   }
 
+  @Test func crowdedGrazersDoNotSpinAroundASharedPatch() throws {
+    try evaluateMotion(
+      """
+      for(const hz of [20,30]){
+        const agents=Array.from({length:3},(_,j)=>motion.create(THREE,
+          new THREE.Vector3(.15*(j-1),3+.02*j,3.96),8411+j*101,'otocinclus','glass'));
+        const goal=new THREE.Vector3(.05,3.14,3.96);
+        for(let i=0;i<12*hz;i++)for(const a of agents){
+          motion.step(THREE,a,1/hz,goal,bounds,null,null,agents,'approach');
+          const h=a.glassHeading;
+          const angle=h.up||h.along?Math.atan2(h.up,h.along):Math.PI/2;
+          const delta=angle-(a.previousAngle??Math.PI/2);
+          a.previousAngle=angle;
+          a.turns??=[];
+          a.turns.push(Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta))));
+          if(a.turns.length>2*hz)a.turns.shift();
+          check(a.turns.reduce((sum,x)=>sum+x,0)<Math.PI/2,'spun while competing for food');
+        }
+      }
+      """)
+  }
+
   @Test func suckerMouthStaysAnchoredWhileFinsMove() throws {
     try evaluateMotion(
       """
