@@ -5,6 +5,44 @@ import Testing
 
 @Suite("Saved looks")
 struct SavedLookTests {
+  @Test("older looks keep their classic camera and full tank")
+  func legacyCreative() throws {
+    let old = try JSONDecoder().decode(
+      IdleScreenCreativeConfiguration.self,
+      from: Data(#"{"pattern":"aquarium"}"#.utf8))
+    #expect(old.pattern == .aquarium)
+    #expect(old.cameraStyle == .classic)
+    #expect(old.aquarium == .init())
+  }
+
+  @Test("looks retain the camera treatment and both aquarium views")
+  func visualPresentation() throws {
+    var config = makeConfiguration()
+    config.creative.cameraStyle = .relief
+    config.creative.aquarium.view = .macro
+    #expect(config.creative.aquarium.resolvedView(isPrimary: false) == .macro)
+    config.creative.aquarium.secondary = .cinematic
+    config.creative.aquarium.shrimpID = "shrimp-3"
+    config.creative.aquarium.lighting = .moonlight
+    var layout = IdleScreenHabitat()
+    layout.scene = .cove
+    layout.size = .fit
+    layout.room = .afterDark
+    config.creative.aquarium.habitat = layout
+    #expect(config.creative.aquarium.resolvedHabitat(isPrimary: false) == layout)
+    layout.shape = .shallow
+    config.creative.aquarium.secondaryHabitat = layout
+    #expect(config.creative.aquarium.resolvedHabitat(isPrimary: true).shape == .rectangle)
+    #expect(config.creative.aquarium.resolvedHabitat(isPrimary: false).shape == .shallow)
+    let saved = try config.savingCurrentLook(id: UUID(), named: "Night")
+    let restored = try JSONDecoder().decode(
+      IdleScreenConfiguration.self,
+      from: JSONEncoder().encode(saved))
+    let look = try #require(restored.savedLooks.first)
+    #expect(look.snapshot.creative == config.creative)
+    #expect(look.snapshot.creative.aquarium.resolvedView(isPrimary: false) == .cinematic)
+  }
+
   private func makeConfiguration() -> IdleScreenConfiguration {
     var configuration = IdleScreenConfiguration.default
     configuration.source = .camera

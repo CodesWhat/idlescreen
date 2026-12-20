@@ -35,7 +35,7 @@ const test = base.extend({
 });
 
 const pages = [
-  '/docs', '/docs/getting-started', '/docs/studio', '/docs/displays', '/docs/camera', '/docs/agent-signals',
+  '/docs', '/docs/getting-started', '/docs/studio', '/docs/aquarium', '/docs/displays', '/docs/camera', '/docs/agent-signals',
   '/docs/menu-bar', '/docs/troubleshooting', '/docs/building', '/docs/architecture', '/docs/security', '/docs/changelog',
 ];
 

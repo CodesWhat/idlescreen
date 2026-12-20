@@ -753,7 +753,7 @@ if ! grep -Fq 'ScreenSaverSelectionClient' "$project_root/Products/IdleScreenApp
 fi
 
 for selection_surface in \
-  "$project_root/Products/IdleScreenApp/IdleScreenStudio.swift" \
+  "$project_root/Products/IdleScreenApp/SaverGallery.swift" \
   "$project_root/Products/IdleScreenApp/IdleScreenMenuBar.swift" \
   "$project_root/Products/IdleScreenApp/SystemViews.swift"; do
   if ! grep -Fq 'model.selection?.isSelectedEverywhere' "$selection_surface"; then

@@ -8,6 +8,24 @@ import Testing
 
 @Suite("Companion source compile gate")
 struct IdleScreenAppCompileGateSmokeTests {
+  @Test("Studio and the saver agree on the camera treatment and display view")
+  func presentationBridge() {
+    var config = IdleScreenConfiguration.default
+    config.source = .camera
+    for style in IdleScreenCameraStyle.allCases {
+      config.creative.cameraStyle = style
+      let mapped = IdleScreenRendererConfigurationBridge.configuration(for: config, assignment: nil)
+      #expect(String(describing: mapped.cameraTreatment) == style.rawValue)
+    }
+    config.creative.aquarium.view = .follow
+    config.creative.aquarium.secondary = .glyphs
+    config.creative.aquarium.shrimpID = "shrimp-1"
+    #expect(config.creative.aquarium.presentation(isPrimary: true).view == "follow")
+    #expect(
+      config.creative.aquarium.presentation(isPrimary: false)
+        == .init(view: "glyphs", shrimpID: "shrimp-1"))
+  }
+
   @MainActor
   @Test("partial native resize requests preserve the valid dimension")
   func previewWindowPartialResize() {
@@ -1000,5 +1018,126 @@ struct ProcessHealthRefreshTests {
     // No later write may bring the older snapshot back.
     try await Task.sleep(for: .milliseconds(100))
     #expect(model.processHealth.map(\.processIdentifier) == [2])
+  }
+}
+
+@Suite("Gallery drafts")
+@MainActor
+struct SaverWorkspaceTests {
+  @Test func cameraSetupAndDraftSelection() {
+    let nav = IdleScreenCompanionNavigation()
+    nav.showSetup(fromCamera: true)
+    #expect(nav.setupSession.autoSkipEvaluated)
+    #expect(!nav.setupSession.cameraSkipped)
+    nav.workspace.open(.camera, active: .default)
+    var pinned = IdleScreenConfiguration.default
+    pinned.camera.selection = .device(uniqueID: "external")
+    #expect(nav.workspace.requiresCameraApply(pinned))
+    nav.workspace.updatePreferredCamera("external")
+    #expect(nav.workspace.requiresCameraApply(.default))
+    #expect(!nav.workspace.requiresCameraApply(nav.workspace.configuration))
+  }
+
+  @Test func everyTileIsReadOnlyUntilUse() throws {
+    let fixture = try AgentModelFixture(now: Date())
+    defer { fixture.removeScratchDirectory() }
+    let model = fixture.model
+    let nav = IdleScreenCompanionNavigation()
+    let workspace = nav.workspace
+    let initial = model.configuration
+    let tiles = SaverGallery.scenes + SaverGallery.patterns + SaverGallery.special
+    #expect(tiles.count == 24)
+    #expect(Set(tiles.map(\.id)).count == 24)
+    for tile in tiles {
+      workspace.open(tile, active: initial)
+      #expect(workspace.configuration.saver == tile)
+      #expect(!workspace.hasDraft(tile))
+      #expect(nav.cameraPreviewPaused)
+      workspace.close()
+    }
+    #expect(model.configuration == initial)
+    #expect(!workspace.canUndo)
+  }
+
+  @Test func interruptedCommitRecoversOnlyMatchingVisualAndRevision() throws {
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    var active = IdleScreenConfiguration.default
+    active.source = .camera
+    active.revision = 7
+    let visual = try JSONSerialization.jsonObject(with: JSONEncoder().encode(SaverVisual(active)))
+    let pending: [String: Any] = [
+      "revision": 7, "visual": visual,
+      "library": ["drafts": ["camera": visual], "applied": [:]],
+    ]
+    for revision in [6, 7] {
+      active.revision = UInt64(revision)
+      defaults.set(
+        try JSONSerialization.data(withJSONObject: pending),
+        forKey: "studio.saverLibrary.v1.pending")
+      let workspace = SaverWorkspace(preferences: defaults)
+      workspace.open(.camera, active: active)
+      #expect(workspace.hasDraft(.camera) == (revision == 7))
+      #expect(defaults.data(forKey: "studio.saverLibrary.v1.pending") == nil)
+    }
+  }
+
+  @Test func durableDraftAndSingleCommitPreserveOtherSettings() throws {
+    let fixture = try AgentModelFixture(now: Date())
+    defer { fixture.removeScratchDirectory() }
+    let model = fixture.model
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let initial = model.configuration
+    let workspace = SaverWorkspace(preferences: defaults)
+    workspace.open(.pattern(.demoScroller), active: initial)
+    workspace.updateCreativeScrollerPhrase("Hello")
+    workspace.close()
+    #expect(model.configuration == initial)
+    let restored = SaverWorkspace(preferences: defaults)
+    restored.open(.pattern(.demoScroller), active: initial)
+    #expect(restored.configuration.creative.settings.scrollerPhrase == "HELLO")
+    model.updateDisplayPolicy(.focusDisplay)
+    let before = model.configuration
+    restored.apply(to: model)
+    #expect(model.configuration.revision == before.revision + 1)
+    #expect(model.configuration.display == before.display)
+    #expect(model.configuration.saver == .pattern(.demoScroller))
+    restored.apply(to: model)
+    #expect(model.configuration.revision == before.revision + 1)
+    restored.undo(in: model)
+    #expect(model.configuration.saver == initial.saver)
+    #expect(restored.hasDraft(.pattern(.demoScroller)))
+    restored.discard()
+    #expect(!restored.hasDraft(.pattern(.demoScroller)))
+  }
+
+  @Test func looksAndDeviceChoicesStaySeparate() throws {
+    let fixture = try AgentModelFixture(now: Date())
+    defer { fixture.removeScratchDirectory() }
+    let model = fixture.model
+    let initial = model.configuration
+    let workspace = SaverWorkspace()
+    workspace.open(.camera, active: initial)
+    workspace.updateCameraStyle(.relief)
+    workspace.updateCameraMirroring(!initial.camera.isMirrored)
+    #expect(model.storeLook(SaverVisual(workspace.configuration), name: "Relief"))
+    #expect(SaverVisual(model.configuration) == SaverVisual(initial))
+    let look = try #require(model.configuration.savedLooks.first)
+    workspace.discard()
+    workspace.load(look)
+    #expect(workspace.configuration.camera == initial.camera)
+    #expect(workspace.configuration.creative.cameraStyle == .relief)
+    #expect(model.configuration.saver == initial.saver)
+    workspace.apply(to: model)
+    #expect(model.configuration.source == .camera)
+    #expect(model.configuration.savedLooks == [look])
+    workspace.updateCameraStyle(.negative)
+    #expect(model.configuration.creative.cameraStyle == .relief)
+    workspace.undo(in: model)
+    #expect(!workspace.hasDraft(.camera))
+    #expect(model.configuration.creative.cameraStyle == .relief)
   }
 }

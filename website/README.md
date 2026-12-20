@@ -1,10 +1,9 @@
 # IdleScreen website
 
-Static site for https://idlescreen.codeswhat.com. It's plain HTML, CSS and one small
-JavaScript module. `dist/` is the whole artifact: serve it from any static host.
-Same approach as the Dilated site.
-
-Not deployed from here yet. The Vercel project and DNS are set up separately.
+The Vercel project `idlescreen-website` serves https://idlescreen.codeswhat.com.
+Its root is `website/`. The build in `vercel.json` exports the docs from
+`../docs-site` into `dist/docs` and serves the combined `dist/` directory.
+Use the released source for production so the guides match the installed app.
 
 ## Look
 
@@ -18,8 +17,7 @@ OFL texts sit next to them in `dist/assets/fonts/`.
 
 Every claim comes from the README, `docs/ARCHITECTURE.md`, `SECURITY.md` or the
 code. The product name is IdleScreen in prose. Lowercase `idlescreen` stays only
-where it is a literal identifier: the cask name, URLs, repo paths, `idlescreenctl`
-and `/Applications/idlescreen.app`.
+where it is a literal identifier: the cask name, URLs, repo paths and `idlescreenctl`. The app installs at `/Applications/IdleScreen.app`.
 
 ## Screenshots
 

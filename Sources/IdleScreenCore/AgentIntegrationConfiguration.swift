@@ -107,7 +107,7 @@ public struct IdleScreenAgentIntegrationConfiguration: Codable, Equatable, Senda
     displayDestination: IdleScreenAgentDisplayDestination = .primary,
     overlayPosition: IdleScreenAgentOverlayPosition = .topTrailing,
     showsProviderLabel: Bool = true,
-    showsMessage: Bool = true,
+    showsMessage: Bool = false,
     stateVisuals: IdleScreenAgentStateVisuals = .default
   ) {
     self.codexEnabled = codexEnabled

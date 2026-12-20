@@ -10,9 +10,9 @@ import IdleScreenDisplay
 enum StudioCameraPreviewReconciliation {
   static func usesCamera(
     source: IdleScreenSource,
-    previewRole: DisplaySceneRole?
+    previewRole: DisplaySceneRole?, paused: Bool = false
   ) -> Bool {
-    guard source == .camera else { return false }
+    guard !paused, source == .camera else { return false }
     if case .quiet = previewRole { return false }
     return true
   }

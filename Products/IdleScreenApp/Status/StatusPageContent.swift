@@ -15,7 +15,7 @@ struct StatusPageContent<Technical: View>: View {
   var body: some View {
     WorkbenchSplit(showsInspector: showsInspector) {
       VStack(spacing: 0) {
-        WorkbenchHeader(title: "Setup & settings", summary: "Keep IdleScreen connected to macOS.") {
+        WorkbenchHeader(title: "Diagnostics", summary: "Screen saver and camera checks") {
           Button("Refresh", action: refresh)
             .buttonStyle(.designSecondary)
             .accessibilityHint("Checks IdleScreen again")

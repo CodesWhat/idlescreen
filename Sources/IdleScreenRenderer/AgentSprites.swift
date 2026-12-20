@@ -6,6 +6,8 @@ import simd
 public enum IdleScreenAgentSpriteKind: String, Equatable, Sendable {
   case claude
   case codex
+
+  public var badgePixels: [[SIMD3<Float>?]] { AgentSpriteLayout.badge(self) }
 }
 
 public enum IdleScreenAgentSpriteState: String, Equatable, Sendable {
@@ -103,6 +105,7 @@ struct AgentSpritePose: Equatable {
   var angle = 0.0
   /// 0 or 1 = a foot lifted, 2 = standing on both.
   var frame = 2
+  var state: IdleScreenAgentSpriteState = .working
   var brightness = 1.0
   var squash = 1.0
   var marks: [Mark] = []
@@ -185,10 +188,7 @@ extension IdleScreenAgentSprite {
 /// Pixel grids, poses and the pixel lattice for the agent sprites.
 ///
 /// Geometry is defined in sprite units, where one lattice pixel is 4 units.
-/// A lattice pixel is a square one cell wide (scaled down on narrow grids), so
-/// a sprite is crisp pixel art that ignores the glyph grid's tall cells. Each
-/// pixel is sampled four times and needs two hits, so rounded shapes keep
-/// their outline at this resolution.
+/// Each square samples one authored texel, even during a fall or a hop.
 enum AgentSpriteLayout {
   static let terracotta = SIMD3<Float>(217, 119, 87) / 255
   static let codexWhite = SIMD3<Float>(236, 242, 250) / 255
@@ -238,80 +238,70 @@ enum AgentSpriteLayout {
 
   // MARK: Shapes
 
-  private static func rect(
-    _ x: Double, _ y: Double, _ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double
-  ) -> Bool {
-    x0 <= x && x < x1 && y0 <= y && y < y1
-  }
+  // Each row is one lattice pixel. Dots are transparent, 2 punches through to the scene background.
+  private static let spark = [
+    "........44..........",
+    "...44...41....44....",
+    "...411..41...411....",
+    "....41444444411.....",
+    ".44..444111111...44.",
+    ".411441111111114411.",
+    "..3111122112211113..",
+    "....411221122113....",
+    "44441112211221111111",
+    "31111551111115511133",
+    "....111122221113....",
+    "...41111111111113...",
+    "..4113311111133113..",
+    "..33..33333333..33..",
+    "......11....11......",
+    "......11....11......",
+    ".....4411..4411.....",
+    ".....3333..3333.....",
+  ].map { Array($0.utf8) }
 
-  private static func roundedRect(
-    _ x: Double, _ y: Double, _ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double,
-    _ radius: Double
-  ) -> Bool {
-    guard rect(x, y, x0, y0, x1, y1) else { return false }
-    let cx = min(max(x, x0 + radius), x1 - radius)
-    let cy = min(max(y, y0 + radius), y1 - radius)
-    return hypot(x - cx, y - cy) <= radius
-  }
+  private static let terminal = [
+    "..........5555..........",
+    "..........3553..........",
+    "...........33...........",
+    "....4444444444444444....",
+    "...411111111111111113...",
+    "..41133333333333333113..",
+    "..41322222222222222313..",
+    "334136655666666666631333",
+    "514136665566666666631315",
+    "514136666556666666631315",
+    "314136665566666666631313",
+    "334136655666555556631333",
+    "..41366666666666666313..",
+    "..31133333333333333113..",
+    "...331111111111111133...",
+    ".....33333333333333.....",
+    "......33........33......",
+    ".....1111......1111.....",
+  ].map { Array($0.utf8) }
 
-  private static func segmentDistance(
-    _ x: Double, _ y: Double, _ cx: Double, _ cy: Double, _ angle: Double, _ length: Double
-  ) -> (distance: Double, along: Double) {
-    let dx = cos(angle)
-    let dy = sin(angle)
-    let px = x - cx
-    let py = y - cy
-    let t = max(0, min(length, px * dx + py * dy))
-    return (hypot(px - t * dx, py - t * dy), t)
-  }
+  private static let sparkPalette: [SIMD3<Float>] = [
+    .zero, terracotta, .zero, SIMD3(162, 62, 49) / 255, SIMD3(255, 175, 115) / 255,
+    SIMD3(255, 205, 143) / 255,
+  ]
+  private static let terminalPalette: [SIMD3<Float>] = [
+    .zero, codexWhite, .zero, SIMD3(120, 153, 190) / 255, SIMD3(255, 255, 255) / 255,
+    SIMD3(91, 240, 227) / 255, SIMD3(22, 42, 66) / 255,
+  ]
 
-  /// Two legs, 2 columns wide; one lifted per run frame.
-  private static func legs(_ x: Double, _ y: Double, _ frame: Int, top: Double = -12) -> Bool {
-    let left = frame != 1 ? 0.0 : -6.0
-    let right = frame != 0 ? 0.0 : -6.0
-    return rect(x, y, -20, top, -12, left) || rect(x, y, 12, top, 20, right)
-  }
-
-  /// The `>` chevron and `_` underscore on the Codex face.
-  private static func promptCut(_ x: Double, _ y: Double) -> Bool {
-    for (index, x0) in [-28.0, -20, -12, -20, -28].enumerated() {
-      let y0 = -48 + 6 * Double(index)
-      if rect(x, y, x0, y0, x0 + 12, y0 + 6) { return true }
-    }
-    return rect(x, y, 8, -24, 32, -18)
-  }
-
-  /// 0 = empty, 1 = body, 2 = cut-out (eyes, prompt).
-  private static func sample(
-    _ kind: IdleScreenAgentSpriteKind, _ x: Double, _ y: Double, _ frame: Int
-  ) -> Int {
-    switch kind {
-    case .claude:
-      if legs(x, y, frame, top: -32) { return 1 }
-      let cx = 0.0
-      let cy = -42.0
-      if rect(x, y, -8, -48, -4, -36) || rect(x, y, 4, -48, 8, -36) { return 2 }
-      if hypot((x - cx) * 0.8, y - cy) < 16 { return 1 }
-      let offset = frame == 1 ? 22.5 : 0.0
-      for k in 0..<8 {
-        let angle = (Double(k) * 45 + offset) * .pi / 180
-        let (distance, along) = segmentDistance(x, y, cx, cy, angle, 30)
-        if distance <= 7.4 - 2.4 * along / 30 { return 1 }
+  static func badge(_ kind: IdleScreenAgentSpriteKind) -> [[SIMD3<Float>?]] {
+    let palette = kind == .claude ? sparkPalette : terminalPalette
+    return (kind == .claude ? spark : terminal).map { row in
+      row.map { code in
+        guard code != UInt8(ascii: "."), code != UInt8(ascii: "2") else { return nil }
+        return palette[Int(code - UInt8(ascii: "0"))]
       }
-      return 0
-    case .codex:
-      if legs(x, y, frame) && y > -22 { return 1 }
-      if rect(x, y, -4, -66, 4, -60) || rect(x, y, -8, -72, 8, -66) { return 1 }
-      if rect(x, y, -48, -42, -40, -24) || rect(x, y, 40, -42, 48, -24) { return 1 }
-      if roundedRect(x, y, -40, -60, 40, -12, 10) {
-        return promptCut(x, y) ? 2 : 1
-      }
-      return 0
     }
   }
 
   private static func halfWidth(_ kind: IdleScreenAgentSpriteKind) -> Double {
-    kind == .claude ? 30 : 40
+    kind == .claude ? 40 : 48
   }
 
   /// Codex deflates when it falls over; Claude tips onto its side.
@@ -358,7 +348,7 @@ enum AgentSpriteLayout {
     let t = rawElapsed.isFinite ? max(0, rawElapsed) : 0
     let columns = Double(metrics.columns)
     let span = metrics.span
-    var pose = AgentSpritePose(kind: kind, x: parkX)
+    var pose = AgentSpritePose(kind: kind, x: parkX, state: state)
 
     if state == .working {
       if reduceMotion { return pose }
@@ -503,49 +493,54 @@ enum AgentSpriteLayout {
     Int((pose.x / scale).rounded())
   }
 
-  /// Fill and cut-out pixels for one pose.
   static func shapePixels(
-    _ pose: AgentSpritePose,
-    scale: Double
-  ) -> (fill: Set<Pixel>, cut: Set<Pixel>) {
-    let unit = unitsPerPixel
-    let angle = pose.angle * .pi / 180
-    let ca = cos(angle)
-    let sa = sin(angle)
-    let pivotUp = abs(pivotY) * abs(ca) + halfWidth(pose.kind) * abs(sa)
+    _ pose: AgentSpritePose, scale: Double
+  ) -> (fill: Set<Pixel>, cut: Set<Pixel>, shades: [Int: Set<Pixel>]) {
+    let art = pose.kind == .claude ? spark : terminal
+    let half = art[0].count / 2
     let centre = centreColumn(pose, scale: scale)
-    let reach = 100.0
-    let across = Int((reach / unit).rounded(.up)) + 1
-    let height = Int(((reach + pose.up) / unit).rounded(.down))
+    let radians = pose.angle * .pi / 180
+    let ca = cos(radians)
+    let sa = sin(radians)
+    let pivot = -pivotY / unitsPerPixel
+    let rise = (pose.up / unitsPerPixel).rounded()
+    let base = pivot * abs(ca) + Double(half) * abs(sa)
+    let reach = Int(ceil(Double(half) * abs(ca) + pivot * abs(sa)))
     var fill = Set<Pixel>()
     var cut = Set<Pixel>()
-    let offsets: [(Double, Double)] = [(0.25, 0.25), (0.75, 0.25), (0.25, 0.75), (0.75, 0.75)]
-    for level in 0...height {
-      for column in (centre - across)...(centre + across) {
-        var hits = [0, 0, 0]
-        for (fx, fy) in offsets {
-          let wx = (Double(column - centre) + fx) * unit
-          let h = (Double(level) + fy) * unit
-          let localX: Double
-          let localY: Double
-          if pose.squash != 1 {
-            localX = wx
-            localY = -(h - pose.up) / pose.squash
-          } else {
-            let wy = -(h - pose.up - pivotUp)
-            localX = ca * wx + sa * wy
-            localY = -sa * wx + ca * wy + pivotY
-          }
-          hits[sample(pose.kind, localX, localY, pose.frame)] += 1
+    var shades: [Int: Set<Pixel>] = [:]
+    for level in 0..<Int(ceil(2 * base + rise)) {
+      for column in -reach..<reach {
+        let x = Double(column) + 0.5
+        let y = base - (Double(level) + 0.5 - rise) / pose.squash
+        var u = Int(floor(ca * x + sa * y)) + half
+        var v = Int(floor(-sa * x + ca * y + pivot))
+        guard u >= 0, u < half * 2, v >= 0, v < art.count else { continue }
+        if v >= art.count - 3 && pose.frame < 2 {
+          let lifted = pose.frame == (u < half ? 1 : 0)
+          if lifted { v += 1 }
+          if v >= art.count - 2 { u += lifted ? 1 : -1 }
+          guard v < art.count, art[v].indices.contains(u) else { continue }
         }
-        if hits[2] >= 2 {
-          cut.insert(Pixel(column: column, level: level))
-        } else if hits[1] + hits[2] >= 2 {
-          fill.insert(Pixel(column: column, level: level))
+        let code = art[v][u]
+        guard code != UInt8(ascii: ".") else { continue }
+        let pixel = Pixel(column: centre + column, level: level)
+        var shade = Int(code - UInt8(ascii: "0"))
+        if pose.kind == .claude {
+          if pose.state == .done && v == 9 && (u == 7 || u == 12) { shade = 2 }
+          if pose.state == .needsAttention && (v == 10 || v == 11) {
+            if (8...11).contains(u) { shade = (9...10).contains(u) ? 2 : 1 }
+          }
+        }
+        if shade == 2 {
+          cut.insert(pixel)
+        } else {
+          fill.insert(pixel)
+          shades[shade, default: []].insert(pixel)
         }
       }
     }
-    return (fill, cut)
+    return (fill, cut, shades)
   }
 
   private static func patternPixels(
@@ -589,13 +584,22 @@ enum AgentSpriteLayout {
     var groundY: Double
     /// Set when the cells are not the view divided evenly.
     var cellGrid: CellGrid?
+    var viewport: IdleScreenRendererViewport = .full
 
     var cellWidth: Double { cellGrid?.cellWidth ?? width / Double(max(1, columns)) }
     var cellHeight: Double { cellGrid?.cellHeight ?? height / Double(max(1, rows)) }
     /// Points the first cell starts before the view's left and top edges.
     var offsetX: Double { cellGrid?.offsetX ?? 0 }
     var offsetY: Double { cellGrid?.offsetY ?? 0 }
-    var scale: Double { AgentSpriteLayout.scale(sceneColumns: sceneColumns) }
+    var scale: Double {
+      // Leave headroom for the full hop and marker even in a shallow preview.
+      let sceneHeight = height / viewport.height
+      // Vertical slices can have different local floors. Reserve the same horizon on each.
+      let ground =
+        viewport.height < 1 ? sceneHeight * IdleScreenSceneFramingMask.horizonFraction : groundY
+      let available = min(sceneHeight / 48, ground / 30)
+      return min(AgentSpriteLayout.scale(sceneColumns: sceneColumns), available / cellWidth)
+    }
     /// Side of one lattice pixel, in points.
     var pixel: Double { scale * cellWidth }
 
@@ -632,6 +636,7 @@ enum AgentSpriteLayout {
     else { return AgentSpriteLayer() }
 
     let scale = geometry.scale
+    guard scale > 0 else { return AgentSpriteLayer() }
     var items: [Item] = []
     var touched = Set<Int>()
     let stride = 1_000_000
@@ -685,7 +690,7 @@ enum AgentSpriteLayout {
 
     for pose in poses where pose.visible {
       let centre = centreColumn(pose, scale: scale)
-      let (fill, cut) = shapePixels(pose, scale: scale)
+      let (fill, cut, shades) = shapePixels(pose, scale: scale)
       var marks: [(Set<Pixel>, SIMD3<Float>)] = []
       for mark in pose.marks {
         let pixels = patternPixels(
@@ -700,8 +705,21 @@ enum AgentSpriteLayout {
       for (pixels, _) in marks { touch(pixels) }
       touch(sparkle)
 
-      let body = pose.kind == .claude ? terracotta : codexWhite
-      put(fill, color: solid(body, Float(pose.brightness)), priority: 3)
+      let palette = pose.kind == .claude ? sparkPalette : terminalPalette
+      for shade in shades.keys.sorted() {
+        if let pixels = shades[shade] {
+          var color = palette[shade]
+          if pose.kind == .codex && shade == 5 {
+            switch pose.state {
+            case .working: break
+            case .needsAttention: color = yellow
+            case .done: color = mint
+            case .error: color = red
+            }
+          }
+          put(pixels, color: solid(color, Float(pose.brightness)), priority: 3)
+        }
+      }
       put(cut, color: SIMD4(background, 1), priority: 2)
       for (pixels, color) in marks { put(pixels, color: solid(color, 1), priority: 3) }
       put(sparkle, color: solid(sparkleColor, 1), priority: 1)
@@ -778,7 +796,8 @@ enum AgentSpriteLayout {
     let geometry = Geometry(
       columns: columns, rows: rows, sceneColumns: sceneColumns, originColumn: origin,
       width: viewSize.width, height: viewSize.height,
-      groundY: groundRow * viewSize.height / Double(max(1, rows)), cellGrid: cells)
+      groundY: groundRow * viewSize.height / Double(max(1, rows)), cellGrid: cells,
+      viewport: viewport.normalized)
     return layer(
       poses: poses, geometry: geometry, sceneBrightness: Float(sceneBrightness),
       background: background)

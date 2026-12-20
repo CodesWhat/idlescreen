@@ -45,7 +45,7 @@ public struct IdleScreenAppearance: Codable, Equatable, Sendable {
 }
 
 public struct IdleScreenConfiguration: Codable, Equatable, Sendable {
-  public static let currentSchemaVersion = 9
+  public static let currentSchemaVersion = 10
 
   public var schemaVersion: Int
   public var revision: UInt64
@@ -122,8 +122,8 @@ public struct IdleScreenConfiguration: Codable, Equatable, Sendable {
   /// 1 through 4 predate the camera mirror option, schema 6 retires the
   /// Hybrid source, schema 7 adds explicit display-scene policy, and schema
   /// 8 adds Pixel Materials, and schema 9 adds explicitly opted-out local
-  /// agent integrations. A
-  /// persisted Hybrid configuration decodes as Generative while retaining
+  /// agent integrations. Schema 10 protects camera treatments and aquarium
+  /// presentation from older writers. A persisted Hybrid configuration decodes as Generative while retaining
   /// its creative pattern and settings. Missing fields gain their production
   /// defaults on read.
   public init(from decoder: Decoder) throws {

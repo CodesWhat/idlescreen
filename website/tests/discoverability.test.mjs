@@ -73,3 +73,10 @@ test('requirements state macOS 26 support and that macOS 27 is untested', () => 
   assert.match(html, /macOS 27 has not been tested yet/);
   assert.match(html, /github\.com\/CodesWhat\/idlescreen\/issues/);
 });
+
+test('the README links to release records on the active development branch', async () => {
+  const readme = await readFile(new URL('../../README.md', import.meta.url), 'utf8');
+  for (const name of ['ROADMAP', 'PROJECT_STATUS']) {
+    assert.ok(readme.includes(`](https://github.com/CodesWhat/idlescreen/blob/dev/v0.1/docs/${name}.md)`));
+  }
+});

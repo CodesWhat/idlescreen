@@ -1,6 +1,7 @@
 // IdleScreen companion workbench.
 // macOS 26+, SwiftUI.
 
+import Combine
 import Foundation
 import IdleScreenCore
 import IdleScreenDisplay
@@ -27,6 +28,14 @@ struct IdleScreenApp: App {
         .id(assetName)
     }
     .menuBarExtraStyle(.menu)
+    .commands {
+      CommandGroup(after: .appInfo) {
+        Button("IdleScreen Settings…") { appDelegate.showSettings() }.keyboardShortcut(",")
+      }
+      CommandGroup(after: .help) {
+        Button("Diagnostics…") { appDelegate.showDiagnostics() }
+      }
+    }
   }
 }
 
@@ -55,6 +64,22 @@ enum Destination: String, CaseIterable, Identifiable {
 @Observable
 final class IdleScreenCompanionNavigation {
   var destination: Destination = .studio
+  // Stays paused across navigation and device changes. Never changes the saver.
+  var cameraPreviewPaused = true
+  let workspace: SaverWorkspace
+  var settingsTab: CompanionSettingsTab = .general
+  var showingSetup = false
+  func showSetup(fromCamera: Bool = false) {
+    if fromCamera { setupSession.reopenFromCameraCard() } else { setupSession.continueSetup() }
+    settings(.general)
+    showingSetup = true
+  }
+  var openPreferences: (() -> Void)?
+
+  func settings(_ tab: CompanionSettingsTab) {
+    settingsTab = tab
+    openPreferences?()
+  }
   /// Setup progress that survives navigating away and back: the camera skip, the one-time upgrade auto-skip, the last fresh
   /// macOS answer, and "Set up later".
   var setupSession = SetupSession()
@@ -73,6 +98,7 @@ final class IdleScreenCompanionNavigation {
   }
 
   init(preferences: UserDefaults? = nil) {
+    workspace = SaverWorkspace(preferences: preferences)
     self.preferences = preferences
     showsSavedLooks = preferences?.bool(forKey: Preference.savedLooks) ?? false
     isInspectorVisible = preferences?.object(forKey: Preference.inspector) as? Bool ?? true
@@ -101,7 +127,7 @@ final class IdleScreenCompanionNavigation {
   }
 
   func showCameraDiagnostics() {
-    destination = .status
+    settings(.diagnostics)
   }
 }
 
@@ -110,62 +136,54 @@ struct ContentView: View {
   @Environment(IdleScreenCompanionCameraClient.self) private var cameraClient
   @Environment(IdleScreenCompanionNavigation.self) private var navigation
   @Environment(DisplaySceneCoordinator.self) private var displayCoordinator
-  @AppStorage(IdleScreenSetupStore.completedKey) private var setupCompleted = false
-
   var body: some View {
-    VStack(spacing: 0) {
-      toolbar
-      Divider()
-      Group {
-        switch navigation.destination {
-        case .studio:
-          if !showsSetup {
-            StudioView()
-          } else {
-            SetupFlowView(
-              onFinish: { setupCompleted = true },
-              onLater: { navigation.setupSession.deferSetup() }
-            )
+    ZStack {
+      let browsing = navigation.workspace.entry == nil && navigation.destination == .studio
+      SaverGallery()
+        .opacity(browsing ? 1 : 0)
+        .allowsHitTesting(browsing)
+        .disabled(!browsing)
+        .accessibilityHidden(!browsing)
+      if !browsing {
+        Group {
+          switch navigation.destination {
+          case .studio: StudioView()
+          case .aquarium:
+            VStack(spacing: 0) {
+              HStack {
+                Button("Aquarium", systemImage: "chevron.left") { navigation.destination = .studio }
+                  .buttonStyle(.designSecondary).keyboardShortcut("[")
+                Text("Changes save to the shared tank immediately.").foregroundStyle(
+                  DesignPalette.ink2)
+                Spacer()
+              }.padding(.leading, 96).frame(height: 54)
+              DesignHairline()
+              IdleScreenAquariumWorkspaceView()
+            }
+          case .displays: DisplaysView()
+          case .integrations: IntegrationsView()
+          case .status: StatusView()
           }
-        case .aquarium: IdleScreenAquariumWorkspaceView()
-        case .displays: DisplaysView()
-        case .integrations: IntegrationsView()
-        case .status: StatusView()
         }
+        .background(DesignPalette.surface)
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .accessibilityElement(children: .contain)
-      .accessibilityIdentifier("destination-root-\(navigation.destination.id)")
-      Divider()
-      HStack {
-        Image(systemName: statusSummary.pillKind.symbol)
-          .foregroundStyle(statusSummary.pillKind.color)
-        Text(statusSummary.pillLabel)
-        Spacer()
-        if showsSetupBanner && !showsSetup {
-          Button("Continue setup") { navigation.setupSession.continueSetup() }
-            .buttonStyle(.plain)
-            .foregroundStyle(DesignPalette.accentMark)
-            .accessibilityHint("Returns to the setup steps.")
-        } else {
-          Text("Changes save automatically")
-        }
-      }
-      .font(DesignFont.sans(DesignFont.eyebrow))
-      .foregroundStyle(DesignPalette.ink2)
-      .padding(.horizontal, 20)
-      .frame(height: 22)
     }
     .background(DesignPalette.bg)
-    .background {
-      ForEach(Array(Destination.primaryCases.enumerated()), id: \.element) { index, destination in
-        Button(destination.rawValue) { navigation.destination = destination }
-          .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
-          .hidden().accessibilityHidden(true)
-      }
-    }
-    .windowAppearance(Self.windowAppearance(for: navigation.destination, showsSetup: showsSetup))
     .ignoresSafeArea()
+    .windowAppearance(Self.windowAppearance(for: navigation.destination))
+    .onAppear { model.refresh() }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
+    { _ in model.refresh() }
+    .alert(
+      "Couldn’t save changes",
+      isPresented: Binding(
+        get: { navigation.workspace.error != nil },
+        set: { if !$0 { navigation.workspace.error = nil } })
+    ) {
+      Button("OK") { navigation.workspace.error = nil }
+    } message: {
+      Text(navigation.workspace.error ?? "")
+    }
     .onChange(of: model.configuration.revision, initial: true) {
       _, _ in updateDisplayPresentation()
     }
@@ -201,88 +219,22 @@ struct ContentView: View {
       configurationRevision: model.configuration.revision)
   }
 
-  private var showsSetup: Bool { !(setupCompleted || navigation.isSetupDeferred) }
-
   static func windowAppearance(for destination: Destination, showsSetup: Bool = false)
     -> NSAppearance?
   {
     nil
   }
 
-  private var toolbar: some View {
-    @Bindable var navigation = navigation
-    return ZStack {
-      HStack {
-        Text("IdleScreen").font(DesignFont.display(24))
-          .padding(.leading, 82)
-        Spacer()
-        Button {
-          model.startScreenSaver()
-        } label: {
-          Label("Start IdleScreen", systemImage: "play.fill")
-        }
-        .buttonStyle(.designPrimary)
-        .disabled(model.isRegistering || model.isStartingScreenSaver || !model.isExtensionEmbedded)
-        Button {
-          if navigation.destination == .studio {
-            navigation.isSceneInspectorVisible.toggle()
-          } else {
-            navigation.isInspectorVisible.toggle()
-          }
-        } label: {
-          Image(systemName: "sidebar.trailing")
-        }
-        .buttonStyle(.designSecondary)
-        .keyboardShortcut("i", modifiers: [.command, .option])
-        .accessibilityLabel("Inspector")
-        .accessibilityValue(navigation.currentInspectorVisible ? "Shown" : "Hidden")
-        .help("Show or hide the inspector")
-        .disabled(showsSetup && navigation.destination == .studio)
-      }
-      Picker("App section", selection: $navigation.destination) {
-        ForEach(Destination.primaryCases) { destination in
-          Text(destination.rawValue).tag(destination)
-        }
-      }
-      .labelsHidden()
-      .pickerStyle(.segmented)
-      .frame(width: 300)
-      .accessibilityLabel("App section")
-    }
-    .padding(.horizontal, 18)
-    .frame(height: 48)
-    .background(DesignPalette.surface)
-  }
-
-  /// The required steps as macOS last reported them, ignoring a refresh that is in flight or failed.
-  private var showsSetupBanner: Bool {
-    let live = SetupInputs(
-      registrationCurrent: model.registrationAssessment.isCurrentBuild,
-      selectedEverywhere: model.selection?.isSelectedEverywhere == true,
-      cameraAccess: .unknown,
-      cameraSkipped: false
-    )
-    let inputs = SetupInputs.settled(
-      live: live, lastFresh: navigation.setupSession.lastFreshInputs,
-      isFresh: model.hasFreshSaverStatus)
-    return SetupGate.showsStudioBanner(
-      setupCompleted: setupCompleted,
-      requiredStepsDone: SetupProgress(inputs).requiredStepsDone)
-  }
-
-  private var statusSummary: StatusSummary {
-    StatusSummary(
-      StatusInputs.live(model: model, cameraClient: cameraClient, setupCompleted: setupCompleted))
-  }
 }
 
 struct StudioView: View {
-  @Environment(IdleScreenAppModel.self) private var model
+  @Environment(IdleScreenAppModel.self) private var activeModel
+  private var model: SaverWorkspace { navigation.workspace }
   @Environment(IdleScreenCompanionCameraClient.self) private var cameraClient
   @Environment(IdleScreenCompanionNavigation.self) private var navigation
   @Environment(DisplaySceneCoordinator.self) private var displayCoordinator
-  @State private var isSaverChooserExpanded = true
-  @State private var isMoreGlyphScenesExpanded = false
+  @State private var immersive = false
+  @State private var enteredFullScreen = false
   @State private var isPixelAdvancedExpanded = false
   @State private var isLoupeEnabled = false
   @State private var loupePointerLocation: CGPoint?
@@ -295,7 +247,6 @@ struct StudioView: View {
   @State private var lookNameDraft = ""
   @State private var lookBeingRenamed: IdleScreenSavedLook?
   @State private var pendingLookDeletion: IdleScreenSavedLook?
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @AppStorage(IdleScreenSetupStore.completedKey) private var setupCompleted = false
 
   /// Render fixtures can open advanced material controls.
@@ -304,6 +255,8 @@ struct StudioView: View {
   }
 
   private enum CameraPillStatus {
+    case quiet
+    case paused
     case live
     case starting
     case unavailable
@@ -311,6 +264,8 @@ struct StudioView: View {
 
     var label: String {
       switch self {
+      case .quiet: "Quiet display"
+      case .paused: "Sample"
       case .live: "Camera Live"
       case .starting: "Camera Starting"
       case .unavailable: "Camera Unavailable"
@@ -320,6 +275,7 @@ struct StudioView: View {
 
     var kind: DesignStatusKind {
       switch self {
+      case .paused, .quiet: .neutral
       case .live: .ok
       case .starting, .checking: .pending
       case .unavailable: .attention
@@ -328,29 +284,30 @@ struct StudioView: View {
   }
 
   var body: some View {
-    WorkbenchSplit(showsInspector: navigation.isSceneInspectorVisible) {
-      HStack(spacing: 0) {
-        if isSaverChooserExpanded {
-          saverChooser.frame(width: 208)
-          Divider()
-        }
-        previewCanvas
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(.black)
-          .overlay(alignment: .top) {
-            canvasToolbar.environment(\.colorScheme, .dark)
-          }
-          .overlay(alignment: .bottom) {
-            if !navigation.isSceneInspectorVisible {
-              compactSettingsDock
-                .padding(12)
-                .environment(\.colorScheme, .dark)
-            }
-          }
+    VStack(spacing: 0) {
+      if !immersive {
+        editorHeader
+        DesignHairline()
       }
-
-    } inspector: {
-      sceneInspector
+      HStack(spacing: 0) {
+        VStack(spacing: 0) {
+          previewCanvas.frame(maxWidth: .infinity, maxHeight: .infinity).background(.black)
+          if !immersive { canvasToolbar }
+        }
+        if !immersive {
+          Divider()
+          Group { if aquariumSelected { tankInspector } else { sceneInspector } }
+            .frame(width: 320)
+            .background(DesignPalette.surface)
+        }
+      }
+    }
+    .background(DesignPalette.surface)
+    .onExitCommand { if immersive { exitPreview() } else { model.close() } }
+    .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) {
+      _ in
+      immersive = false
+      enteredFullScreen = false
     }
     .onAppear {
       studioClockStartedAt = Date()
@@ -362,6 +319,9 @@ struct StudioView: View {
     .onChange(of: navigation.previewDisplayIdentifier) { _, _ in
       reconcileCameraPreviewSurface()
     }
+    .onChange(of: model.requiresCameraApply(activeModel.configuration)) { _, pending in
+      if pending { navigation.cameraPreviewPaused = true }
+    }
     .onChange(of: previewUsesCamera) { _, _ in
       reconcileCameraPreviewSurface()
     }
@@ -372,15 +332,15 @@ struct StudioView: View {
     .onDisappear {
       isLoupeEnabled = false
       loupePointerLocation = nil
+      navigation.cameraPreviewPaused = true
       endCameraPreviewSurface()
     }
     .alert("Save Current Look", isPresented: $isSaveLookPresented) {
       TextField("Look name", text: $lookNameDraft)
       Button("Cancel", role: .cancel) {}
       Button("Save") {
-        if model.saveCurrentLook(named: lookNameDraft) {
-          navigation.showsSavedLooks = true
-          isSaverChooserExpanded = true
+        if !activeModel.storeLook(SaverVisual(model.configuration), name: lookNameDraft) {
+          model.error = "Couldn’t save this look. Check the name and try again."
         }
       }
       .disabled(lookNameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -398,7 +358,7 @@ struct StudioView: View {
       Button("Cancel", role: .cancel) { lookBeingRenamed = nil }
       Button("Rename") {
         if let lookBeingRenamed {
-          _ = model.renameSavedLook(
+          _ = activeModel.renameSavedLook(
             id: lookBeingRenamed.id,
             to: lookNameDraft
           )
@@ -416,7 +376,7 @@ struct StudioView: View {
       presenting: pendingLookDeletion
     ) { savedLook in
       Button("Delete “\(savedLook.name)”", role: .destructive) {
-        _ = model.removeSavedLook(id: savedLook.id)
+        _ = activeModel.removeSavedLook(id: savedLook.id)
         pendingLookDeletion = nil
       }
       Button("Cancel", role: .cancel) { pendingLookDeletion = nil }
@@ -443,9 +403,8 @@ struct StudioView: View {
                 IdleScreenMetalPreview(
                   configuration: previewRendererConfiguration(at: timeline.date),
                   mode: previewRendererMode,
-                  cameraFrame: previewUsesCamera
-                    ? cameraClient.rendererCameraFrame : nil,
-                  cameraFrameRelay: cameraClient.rendererFrameRelay,
+                  cameraFrame: previewFrame,
+                  cameraFrameRelay: previewUsesCamera ? cameraClient.rendererFrameRelay : nil,
                   pointerLocationDidChange: { location in
                     guard isLoupeEnabled else { return }
                     loupePointerLocation = location
@@ -475,8 +434,7 @@ struct StudioView: View {
                 IdleScreenLoupeView(
                   configuration: previewRendererConfiguration(at: timeline.date),
                   mode: previewRendererMode,
-                  cameraFrame: previewUsesCamera
-                    ? cameraClient.rendererCameraFrame : nil,
+                  cameraFrame: previewFrame,
                   canvasSize: canvasSize,
                   pointerLocation: loupePointerLocation,
                   elapsedTime: max(
@@ -489,7 +447,7 @@ struct StudioView: View {
               }
             }
 
-            if cameraSourceSelected,
+            if previewUsesCamera,
               let guidance = cameraSetupGuidance
             {
               cameraSetupOverlay(guidance)
@@ -528,6 +486,15 @@ struct StudioView: View {
         aquariumPreview.stop()
       }
     }
+    .task(id: aquariumPreview.phase == .running ? tankPresentation : nil) {
+      if aquariumPreviewWanted, aquariumPreview.phase == .running {
+        await aquariumPreview.update(tankPresentation)
+        while !Task.isCancelled, aquariumPreview.phase == .running, aquariumSelected {
+          do { try await Task.sleep(for: .seconds(8)) } catch { return }
+          await aquariumPreview.refreshStock()
+        }
+      }
+    }
     .onDisappear { aquariumPreview.stop() }
   }
 
@@ -545,13 +512,6 @@ struct StudioView: View {
         isQuietDisplay: isQuietDisplay)
   }
 
-  private var rendererMode: IdleScreenRendererMode {
-    switch model.configuration.source {
-    case .generative: .generative
-    case .camera: .camera
-    }
-  }
-
   private var previewAssignment: DisplaySceneAssignment? {
     let plan = displayCoordinator.latestPlan
     if let identifier = navigation.previewDisplayIdentifier,
@@ -562,36 +522,73 @@ struct StudioView: View {
     return plan?.assignments.first(where: { !$0.isMirrorFollower })
   }
 
+  private var sampleRequested: Bool {
+    navigation.cameraPreviewPaused || model.requiresCameraApply(activeModel.configuration)
+  }
+
   private var previewUsesCamera: Bool {
     StudioCameraPreviewReconciliation.usesCamera(
       source: model.configuration.source,
-      previewRole: previewAssignment?.role
+      previewRole: previewAssignment?.role,
+      paused: sampleRequested
     )
   }
 
   private var previewRendererMode: IdleScreenRendererMode {
-    previewUsesCamera ? rendererMode : .generative
+    // Keep the lease while waiting for a fresh frame, but show the same fallback as the saver.
+    usesSample || (previewUsesCamera && !cameraClient.isUsingProceduralFallback)
+      ? .camera : .generative
   }
 
   private func previewRendererConfiguration(at date: Date) -> IdleScreenRendererConfiguration {
-    model.agentIntegration.configurationApplyingActiveAgentSignal(at: date)
+    model.configuration
       .rendererConfiguration(
         for: previewAssignment,
-        agentPresentations: model.agentIntegration.agentPresentations(at: date),
+        agentPresentations: activeModel.agentIntegration.agentPresentations(at: date),
         reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
       )
   }
+
+  private var usesSample: Bool {
+    cameraSourceSelected && sampleRequested && !isQuietPreview
+  }
+
+  private var previewFrame: IdleScreenRendererCameraFrame? {
+    if usesSample { return Self.sampleFrame }
+    return previewUsesCamera ? cameraClient.rendererCameraFrame : nil
+  }
+
+  private static let sampleFrame: IdleScreenRendererCameraFrame? = {
+    var pixels = [UInt8]()
+    for y in 0..<90 {
+      for x in 0..<160 {
+        let sun = (x - 104) * (x - 104) + (y - 30) * (y - 30) < 225
+        let ridge = 50 + Int(10 * sin(Double(x) / 16))
+        if y > 64 {
+          let reflection = abs(x - 104 + Int(5 * sin(Double(y) * 2))) < (90 - y) / 2
+          pixels += reflection ? [110, 180, 245, 255] : [100, 55, 24, 255]
+        } else if y > ridge {
+          pixels += [78, 42, 25, 255]
+        } else {
+          pixels += sun ? [167, 234, 255, 255] : [185, UInt8(65 + y * 2), UInt8(48 + y * 3), 255]
+        }
+      }
+    }
+    return pixels.withUnsafeBytes {
+      IdleScreenRendererCameraFrame.samplingBGRA(
+        producerStreamEpoch: UInt64.max, sequence: 1, width: 160, height: 90, bytesPerRow: 640,
+        pixels: $0, columns: 160, rows: 90)
+    }
+  }()
 
   private var cameraSourceSelected: Bool {
     model.configuration.source == .camera
   }
 
   private var cameraPillStatus: CameraPillStatus {
-    if cameraClient.isPreviewLeaseRequested,
-      cameraClient.isPreviewLeaseAttached,
-      cameraClient.frameReadiness == .ready,
-      cameraClient.rendererCameraFrame != nil
-    {
+    if isQuietPreview { return .quiet }
+    if sampleRequested { return .paused }
+    if previewRendererMode == .camera {
       return .live
     }
     if cameraSetupGuidance != nil {
@@ -607,6 +604,11 @@ struct StudioView: View {
 
   private func reconcileCameraPreviewSurface() {
     if !previewUsesCamera {
+      if cameraSourceSelected && sampleRequested
+        && cameraClient.isPreviewLeaseRequested
+      {
+        cameraClient.stopCameraPreview()
+      }
       endCameraPreviewSurface()
     } else {
       cameraClient.studioCameraPreviewDidAppear()
@@ -647,11 +649,11 @@ struct StudioView: View {
   private func performCameraSetupAction(_ action: CameraCardGuidance.Action) {
     switch action {
     case .openSetup:
-      navigation.setupSession.reopenFromCameraCard()
+      navigation.showSetup(fromCamera: true)
     case .allowAccess, .openCameraPrivacy:
       cameraClient.performSetupCameraAction()
     case .openStatus:
-      navigation.destination = .status
+      navigation.settings(.diagnostics)
     case .none:
       break
     }
@@ -718,66 +720,119 @@ struct StudioView: View {
   }
 
   private var canvasToolbarItems: some View {
-    HStack(spacing: 12) {
-      Menu {
-        ForEach(previewDisplays, id: \.persistentIdentifier) { display in
-          Button(displayLabel(display.persistentIdentifier)) {
-            navigation.previewDisplayIdentifier = display.persistentIdentifier
-          }
+    HStack(spacing: 14) {
+      Button("Preview Full Screen", systemImage: "arrow.up.left.and.arrow.down.right") {
+        isLoupeEnabled = false
+        immersive = true
+        if let window = NSApp.keyWindow, !window.styleMask.contains(.fullScreen) {
+          enteredFullScreen = true
+          window.toggleFullScreen(nil)
         }
-      } label: {
-        Label(previewDisplayLabel, systemImage: "display")
-      }
-      .menuStyle(.borderlessButton)
-      .fixedSize()
-      .accessibilityLabel("Preview display")
-      .disabled(previewDisplays.isEmpty)
-      Spacer()
-      if cameraSourceSelected {
-        DesignStatus(kind: cameraPillStatus.kind, text: cameraPillStatus.label)
-      } else if model.configuration.creative.pattern != .pixelMaterials,
-        model.configuration.creative.pattern != .demoScroller
-      {
+      }.help("Preview full screen. Press Escape to return.")
+      if previewDisplays.count > 1 {
         Menu {
-          Picker(
-            "Framing",
-            selection: Binding(
-              get: { model.configuration.creative.framing },
-              set: { model.updateCreativeFraming($0) }
-            )
-          ) {
-            ForEach(IdleScreenSceneFraming.allCases) { framing in
-              Text(framing.displayName).tag(framing)
+          ForEach(previewDisplays, id: \.persistentIdentifier) { display in
+            Button(displayLabel(display.persistentIdentifier)) {
+              navigation.previewDisplayIdentifier = display.persistentIdentifier
             }
           }
         } label: {
-          Text(model.configuration.creative.framing.displayName)
+          Label("Preview on · \(previewDisplayLabel)", systemImage: "display")
         }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .accessibilityLabel("Framing")
+        .menuStyle(.borderlessButton).fixedSize().accessibilityLabel("Preview on")
       }
-      Button {
-        animate { isSaverChooserExpanded.toggle() }
-      } label: {
-        Label(
-          isSaverChooserExpanded ? "Hide library" : "Show library", systemImage: "sidebar.leading")
+      Spacer(minLength: 0)
+      if cameraSourceSelected {
+        DesignStatus(kind: cameraPillStatus.kind, text: cameraPillStatus.label)
+        Button(
+          navigation.cameraPreviewPaused ? "Live Preview" : "Pause Preview",
+          systemImage: navigation.cameraPreviewPaused ? "video" : "pause.fill"
+        ) {
+          navigation.cameraPreviewPaused.toggle()
+        }.accessibilityIdentifier("camera-preview-toggle")
+          .disabled(isQuietPreview || model.requiresCameraApply(activeModel.configuration))
+        if model.requiresCameraApply(activeModel.configuration) {
+          Text("Apply camera changes to preview.").font(.caption)
+        }
       }
-      .keyboardShortcut("l", modifiers: [.command, .shift])
-      .accessibilityValue(isSaverChooserExpanded ? "Shown" : "Hidden")
-      Button {
-        isLoupeEnabled.toggle()
-        loupePointerLocation = nil
-      } label: {
-        Label("Loupe", systemImage: "magnifyingglass")
-      }
-      .accessibilityValue(isLoupeEnabled ? "On" : "Off")
-      Button {
-        NSApp.keyWindow?.toggleFullScreen(nil)
-      } label: {
-        Label("Full screen", systemImage: "arrow.up.left.and.arrow.down.right")
+      if !aquariumSelected && !isQuietPreview
+        && !(aquariumPreviewWanted && aquariumPreview.isPresenting)
+        && (cameraSourceSelected
+          || ![.pixelMaterials, .demoScroller].contains(model.configuration.creative.pattern))
+      {
+        Button("Inspect Cells", systemImage: "magnifyingglass") {
+          isLoupeEnabled.toggle()
+          loupePointerLocation = nil
+        }.accessibilityValue(isLoupeEnabled ? "On" : "Off")
+          .foregroundStyle(isLoupeEnabled ? DesignPalette.accentMark : DesignPalette.ink2)
       }
     }
+  }
+
+  private func exitPreview() {
+    immersive = false
+    if enteredFullScreen, let window = NSApp.keyWindow, window.styleMask.contains(.fullScreen) {
+      window.toggleFullScreen(nil)
+    }
+    enteredFullScreen = false
+  }
+
+  private var editorHeader: some View {
+    let current = activeModel.configuration.saver == model.configuration.saver
+    let dirty = model.hasDraft(model.configuration.saver)
+    return HStack(spacing: 12) {
+      Button("All Screen Savers", systemImage: "chevron.left") { model.close() }
+        .buttonStyle(.designSecondary).keyboardShortcut("[")
+      Text(selectedSaverName).font(DesignFont.display(26)).lineLimit(1)
+      if dirty { Text("Draft").designEyebrow() }
+      Spacer(minLength: 4)
+      SaverUndoButton()
+      looksMenu
+      if current && !dirty {
+        Label("Current", systemImage: "checkmark").foregroundStyle(DesignPalette.accentMark)
+      } else {
+        Button(current ? "Apply Changes" : "Use \(selectedSaverName)") {
+          model.apply(to: activeModel)
+        }
+        .buttonStyle(.designPrimary).keyboardShortcut(.return, modifiers: .command)
+      }
+    }
+    .padding(.leading, 96).padding(.trailing, 20).frame(height: 60)
+  }
+
+  private var looksMenu: some View {
+    let looks = activeModel.configuration.savedLooks.filter {
+      $0.snapshot.saver == model.configuration.saver
+    }
+    return Menu("Looks") {
+      Button("Save As…") { beginSavingLook() }
+        .disabled(activeModel.configuration.savedLooks.count >= IdleScreenSavedLook.maximumCount)
+      if activeModel.configuration.savedLooks.count >= IdleScreenSavedLook.maximumCount {
+        Text("Delete a look to make room.")
+      }
+      ForEach(looks) { look in
+        Menu(look.name) {
+          Button("Preview") { model.load(look) }
+          Button("Update from Preview") {
+            if !activeModel.storeLook(
+              SaverVisual(model.configuration), name: look.name, replacing: look.id)
+            {
+              model.error = "Couldn’t update the saved look."
+            }
+          }.disabled(look.snapshot == SaverVisual(model.configuration).look)
+          Button("Rename…") {
+            lookNameDraft = look.name
+            lookBeingRenamed = look
+          }
+          Divider()
+          Button("Delete…", role: .destructive) { pendingLookDeletion = look }
+        }
+      }
+      if model.hasDraft(model.configuration.saver) {
+        Divider()
+        Button("Discard Draft") { model.discard() }
+      }
+    }.fixedSize()
   }
 
   private var previewDisplays: [DisplayTopology.Display] {
@@ -807,250 +862,269 @@ struct StudioView: View {
     return previewDisplays[index].isPrimary ? "Main display" : "Display \(index + 1)"
   }
 
-  private var saverChooser: some View {
-    VStack(spacing: 0) {
-      Picker(
-        "Scene library",
-        selection: Binding(
-          get: { navigation.showsSavedLooks },
-          set: { navigation.showsSavedLooks = $0 }
-        )
-      ) {
-        Text("Scenes").tag(false)
-        Text("Your looks").tag(true)
+  private var aquariumSelected: Bool {
+    !cameraSourceSelected && model.configuration.creative.pattern == .aquarium
+  }
+
+  private var cameraStylePicker: some View {
+    Picker(
+      "Camera treatment",
+      selection: Binding(
+        get: { model.configuration.creative.cameraStyle },
+        set: { model.updateCameraStyle($0) }
+      )
+    ) {
+      ForEach(IdleScreenCameraStyle.allCases, id: \.self) { style in
+        Text(style.rawValue.capitalized).tag(style)
       }
-      .pickerStyle(.segmented)
-      .labelsHidden()
-      .accessibilityLabel("Scene library")
-      .accessibilityIdentifier("scene-library-picker")
-      .controlSize(.small)
-      .padding(12)
-      DesignHairline()
-      ScrollView {
-        LazyVStack(spacing: 4) {
-          if navigation.showsSavedLooks {
-            if model.configuration.savedLooks.isEmpty {
-              Text("No saved looks yet. Save this scene to keep its adjustments.")
-                .font(DesignFont.sans(DesignFont.caption))
-                .foregroundStyle(DesignPalette.ink2)
-                .padding(.vertical, 16)
-            }
-            ForEach(model.configuration.savedLooks) { savedLook in
-              Button {
-                _ = model.applySavedLook(id: savedLook.id)
-              } label: {
-                SavedLookChooserCard(savedLook: savedLook)
-              }
-              .buttonStyle(.plain)
-              .accessibilityLabel(savedLook.name)
-              .contextMenu {
-                Button("Apply") { _ = model.applySavedLook(id: savedLook.id) }
-                Button("Update from Current") { _ = model.replaceSavedLook(id: savedLook.id) }
-                Button("Rename…") {
-                  lookNameDraft = savedLook.name
-                  lookBeingRenamed = savedLook
-                }
-                Button("Delete…", role: .destructive) { pendingLookDeletion = savedLook }
-              }
-            }
-          } else {
-            ForEach(IdleScreenSceneLibrary.families) { entry in
-              sceneLibraryRow(entry)
-            }
-            Text("Glyph scenes")
-              .designEyebrow()
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .padding(.horizontal, 6)
-              .padding(.top, 12)
-              .padding(.bottom, 4)
-              .accessibilityAddTraits(.isHeader)
-            ForEach(IdleScreenSceneLibrary.featuredGlyphs) { entry in
-              sceneLibraryRow(entry)
-            }
-            DisclosureGroup(isExpanded: $isMoreGlyphScenesExpanded) {
-              VStack(spacing: 4) {
-                ForEach(IdleScreenSceneLibrary.moreGlyphs) { entry in
-                  sceneLibraryRow(entry)
-                }
-              }
-            } label: {
-              VStack(alignment: .leading, spacing: 3) {
-                Text("More glyph scenes")
-                  .font(DesignFont.sans(DesignFont.caption))
-                if !isMoreGlyphScenesExpanded,
-                  IdleScreenSceneLibrary.moreGlyphs.contains(librarySelection)
-                {
-                  Text("Selected: \(librarySelection.title)")
-                    .font(DesignFont.sans(DesignFont.eyebrow))
-                    .foregroundStyle(DesignPalette.ink2)
-                }
-              }
-            }
-            .padding(.horizontal, 6)
-            .padding(.top, 8)
+    }
+    .labelsHidden().accessibilityLabel("Camera treatment")
+    .accessibilityIdentifier("camera-treatment")
+  }
+
+  private var fallbackPicker: some View {
+    Picker(
+      "Fallback",
+      selection: Binding(
+        get: { model.configuration.creative.pattern },
+        set: { model.updateCreativePattern($0) }
+      )
+    ) {
+      ForEach(IdleScreenCreativePattern.allCases) { pattern in
+        Text(pattern.displayName).tag(pattern)
+      }
+    }.pickerStyle(.menu).accessibilityIdentifier("camera-fallback")
+  }
+
+  private var isQuietPreview: Bool {
+    if case .quiet? = previewAssignment?.role { return true }
+    return false
+  }
+
+  private var tankPresentation: IdleScreenAquariumWebSurface.Presentation {
+    model.configuration.creative.aquarium.presentation(
+      isPrimary: selectedPreviewDisplay?.isPrimary ?? true,
+      isFocus: previewAssignment?.ownsFocalElement == true
+        || {
+          if case .focus? = previewAssignment?.role { return true }
+          return false
+        }(),
+      agents: activeModel.configuration.agentIntegration,
+      activity: activeModel.agentIntegration.agentPresentations())
+  }
+
+  private var tankViewBinding: Binding<IdleScreenTankView> {
+    Binding(
+      get: {
+        model.configuration.creative.aquarium.resolvedView(
+          isPrimary: selectedPreviewDisplay?.isPrimary ?? true)
+      },
+      set: { view in
+        let primary = selectedPreviewDisplay?.isPrimary ?? true
+        model.updateAquarium {
+          if primary { $0.view = view } else { $0.secondary = view }
+        }
+      })
+  }
+
+  private var tankPicker: some View {
+    Picker("Aquarium view", selection: tankViewBinding) {
+      ForEach(IdleScreenTankView.allCases, id: \.self) { view in
+        Text(view.rawValue.capitalized).tag(view)
+      }
+    }
+    .labelsHidden().accessibilityLabel("Aquarium view")
+    .accessibilityIdentifier("aquarium-view")
+  }
+
+  private var tankLighting: some View {
+    Picker(
+      "Light",
+      selection: Binding(
+        get: { model.configuration.creative.aquarium.lighting },
+        set: { value in model.updateAquarium { $0.lighting = value } }
+      )
+    ) {
+      ForEach(IdleScreenTankLighting.allCases, id: \.self) { light in
+        Text(light == .original ? "Tank setting" : light.rawValue.capitalized).tag(light)
+      }
+    }.pickerStyle(.menu)
+  }
+
+  private var secondaryPicker: some View {
+    Picker(
+      "Other displays",
+      selection: Binding<IdleScreenTankView?>(
+        get: { model.configuration.creative.aquarium.secondary },
+        set: { value in model.updateAquarium { $0.secondary = value } }
+      )
+    ) {
+      Text("Match main").tag(nil as IdleScreenTankView?)
+      ForEach(IdleScreenTankView.allCases, id: \.self) { view in
+        Text(view.rawValue.capitalized).tag(Optional(view))
+      }
+    }.pickerStyle(.menu)
+  }
+
+  private var subjectPicker: some View {
+    let selected = model.configuration.creative.aquarium.shrimpID
+    let residents = aquariumPreview.shrimp
+    return Picker(
+      "Shrimp",
+      selection: Binding<String?>(
+        get: { model.configuration.creative.aquarium.shrimpID },
+        set: { value in model.updateAquarium { $0.shrimpID = value } }
+      )
+    ) {
+      Text("Automatic").tag(nil as String?)
+      if let selected, !residents.contains(where: { $0.id == selected }) {
+        Text("Unavailable · whole tank").tag(Optional(selected))
+      }
+      ForEach(Array(residents.enumerated()), id: \.element.id) { number, shrimp in
+        Text("\(number + 1) · \(shrimpName(shrimp))").tag(Optional(shrimp.id))
+      }
+    }.pickerStyle(.menu)
+  }
+
+  private func shrimpName(_ shrimp: IdleScreenAquariumWebSurface.StockAnimal) -> String {
+    if shrimp.variant == "red" { return "Red Cherry" }
+    return (shrimp.variant ?? shrimp.species).replacingOccurrences(of: "-", with: " ").capitalized
+  }
+
+  @ViewBuilder private var tankCaption: some View {
+    if isQuietPreview {
+      Text("Quiet display · Change its role in Displays to view the 3D tank.")
+    } else if aquariumPreview.phase == .failed {
+      Text("The 3D tank is unavailable. Showing the pixel tank.")
+    } else if aquariumPreview.phase == .loading {
+      Text("Opening the planted tank…")
+    } else if tankViewBinding.wrappedValue == .cinematic {
+      Text(
+        "Cinematic waits for grazing, feeding, molts and broods, then returns to the whole tank.")
+    } else if tankViewBinding.wrappedValue == .tank {
+      Text("Whole tank · 60 × 36 × 36 cm")
+    } else if aquariumPreview.shrimp.isEmpty {
+      Text("Add a shrimp in Manage tank to see a close-up.")
+    } else {
+      subjectPicker.fixedSize()
+    }
+  }
+
+  private func habitatRow<Value: Equatable>(
+    _ label: String, _ key: WritableKeyPath<IdleScreenHabitat, Value>,
+    _ choices: [(Value, String)]
+  ) -> some View {
+    let primary = selectedPreviewDisplay?.isPrimary ?? true
+    let layout = model.configuration.creative.aquarium.resolvedHabitat(isPrimary: primary)
+    let index = choices.firstIndex { $0.0 == layout[keyPath: key] } ?? 0
+    func move(_ delta: Int) {
+      model.updateAquarium { tank in
+        var next = tank.resolvedHabitat(isPrimary: primary)
+        next[keyPath: key] = choices[(index + delta + choices.count) % choices.count].0
+        if primary { tank.habitat = next } else { tank.secondaryHabitat = next }
+      }
+    }
+    return HStack {
+      Text(label).frame(width: 52, alignment: .leading)
+      Button {
+        move(-1)
+      } label: {
+        Image(systemName: "chevron.left")
+      }
+      .accessibilityLabel("Previous " + label)
+      Text(choices[index].1).lineLimit(1).minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity).accessibilityLabel(label + ", " + choices[index].1)
+      Button {
+        move(1)
+      } label: {
+        Image(systemName: "chevron.right")
+      }
+      .accessibilityLabel("Next " + label)
+    }.accessibilityElement(children: .contain)
+      .accessibilityAdjustableAction { direction in move(direction == .increment ? 1 : -1) }
+  }
+
+  private var tankInspector: some View {
+    WorkbenchInspector(eyebrow: "Aquarium", title: "Tank") {
+      StudioSection(title: "Setup") {
+        habitatRow(
+          "Room", \.room,
+          [
+            (.automatic, "Saved room"), (.studio, "Studio"), (.afterDark, "After dark"),
+            (.concrete, "Concrete"),
+          ])
+        habitatRow(
+          "Tank", \.shape, [(.rectangle, "Rectangle"), (.square, "Square"), (.shallow, "Shallow")])
+        habitatRow(
+          "Size", \.size, [(.room, "In the room"), (.fit, "Fit to screen"), (.close, "Close crop")])
+        habitatRow(
+          "Scene", \.scene,
+          [
+            (.saved, "My layout"), (.cove, "Pirate’s Cove"), (.brutalist, "Brutalist"),
+            (.dutch, "Dutch garden"), (.moss, "Moss jungle"), (.stone, "Stone garden"),
+            (.driftwood, "Driftwood"),
+          ])
+      }
+      StudioSection(title: "View") {
+        tankPicker.pickerStyle(.menu)
+        tankCaption.font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
+        tankLighting
+      }
+      if previewDisplays.count > 1 {
+        StudioSection(title: "Displays") {
+          secondaryPicker
+          Text("Displays share animals. Select a display to change its setup.").font(.caption)
+          if model.configuration.creative.aquarium.secondaryHabitat != nil {
+            Button("Match main setup") { model.updateAquarium { $0.secondaryHabitat = nil } }
           }
         }
-        .padding(8)
       }
-      DesignHairline()
-      Button {
-        beginSavingLook()
-      } label: {
-        Label("Save look…", systemImage: "plus").frame(maxWidth: .infinity)
-      }
-      .buttonStyle(.designSecondary)
-      .disabled(model.configuration.savedLooks.count >= IdleScreenSavedLook.maximumCount)
-      .padding(12)
+      Button("Manage Tank", systemImage: "fish") { navigation.destination = .aquarium }
+        .buttonStyle(.designSecondary).accessibilityIdentifier("manage-tank")
+      if model.hasDraft(.pattern(.aquarium)) { Button("Discard Draft") { model.discard() } }
     }
-    .background(DesignPalette.surface)
-    .onChange(of: librarySelection, initial: true) { _, selection in
-      if IdleScreenSceneLibrary.moreGlyphs.contains(selection) {
-        isMoreGlyphScenesExpanded = true
-      }
-    }
-  }
-
-  private var librarySelection: IdleScreenSceneLibraryEntry {
-    IdleScreenSceneLibrary.selection(
-      source: model.configuration.source, pattern: model.configuration.creative.pattern)
-  }
-
-  private func sceneLibraryRow(_ entry: IdleScreenSceneLibraryEntry) -> some View {
-    let isSelected = librarySelection == entry
-    let art: SaverTileArt =
-      switch entry {
-      case .camera: .camera
-      case .pattern(let pattern): .pattern(pattern)
-      }
-    return Button {
-      switch entry {
-      case .camera: selectCameraSaver()
-      case .pattern(let pattern): select(pattern)
-      }
-    } label: {
-      SaverLibraryRow(title: entry.title, art: art, isSelected: isSelected)
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel(entry.title)
-    .accessibilityIdentifier("scene-library-\(entry.id)")
-    .accessibilityAddTraits(isSelected ? .isSelected : [])
-  }
-
-  private var compactSettingsDock: some View {
-    HStack(spacing: 14) {
-      Text(selectedSaverName)
-        .font(DesignFont.sans(DesignFont.detail, .semibold))
-      StudioDivider()
-      if cameraSourceSelected {
-        cameraSelectionMenu(includesUtilities: true)
-      } else if model.configuration.creative.pattern == .pixelMaterials {
-        StudioSlider(
-          title: "Cell",
-          value: Binding(
-            get: { model.configuration.materials.cellScale },
-            set: { value in model.updatePixelMaterials { $0.cellScale = value } }),
-          range: 0.25...4,
-          layout: .inline(width: 64))
-      } else {
-        StudioSlider(
-          title: "Speed",
-          value: Binding(
-            get: { model.configuration.creative.settings.speed },
-            set: { model.updateCreativeSpeed($0) }),
-          range: IdleScreenCreativeSettings.minimumSpeed...IdleScreenCreativeSettings.maximumSpeed,
-          layout: .inline(width: 64))
-      }
-      Menu {
-        ForEach(["Cobalt", "Ember", "Phosphor", "Ivory", "Blueprint", "Signal"], id: \.self) {
-          palette in
-          Button(palette) { model.updatePalette(palette) }
-        }
-        Button("Camera Color") { model.updatePalette("Camera Color") }
-          .disabled(!model.canSelectPalette("Camera Color"))
-      } label: {
-        Text(model.configuration.appearance.palette)
-      }
-      .menuStyle(.borderlessButton)
-      .fixedSize()
-      .accessibilityLabel("Palette")
-      StudioDivider()
-      StudioSlider(
-        title: "Size",
-        value: Binding(
-          get: { model.configuration.appearance.glyphScale },
-          set: { model.updateGlyphScale($0) }),
-        layout: .inline(width: 64))
-      StudioSlider(
-        title: "Contrast",
-        value: Binding(
-          get: { model.configuration.appearance.contrast },
-          set: { model.updateContrast($0) }),
-        layout: .inline(width: 64))
-      Button("More", systemImage: "slider.horizontal.3") {
-        navigation.isSceneInspectorVisible = true
-      }
-      .buttonStyle(.plain)
-      .accessibilityHint("Shows every control for this scene")
-    }
-    .font(DesignFont.sans(DesignFont.detail))
-    .padding(.horizontal, 16)
-    .padding(.vertical, 10)
-    .fixedSize()
-    .studioPanel(radius: 10)
-    .frame(maxWidth: .infinity)
   }
 
   private var sceneInspector: some View {
-    VStack(spacing: 0) {
-      ScrollView {
-        VStack(alignment: .leading, spacing: 22) {
-          HStack {
-            Text("Scene").designEyebrow()
-            Spacer()
-            if !cameraSourceSelected {
-              Button("Reset") {
-                if model.configuration.creative.pattern == .pixelMaterials {
-                  model.resetPixelMaterials()
-                } else {
-                  model.resetCreativeSettings()
-                }
-              }
-              .buttonStyle(.plain).foregroundStyle(DesignPalette.accentMark)
-            }
+    ScrollView {
+      VStack(alignment: .leading, spacing: 20) {
+        HStack {
+          Text("Customize").font(DesignFont.display(24))
+          Spacer()
+          if model.hasDraft(model.configuration.saver) {
+            Button("Discard Draft") { model.discard() }.buttonStyle(.plain).foregroundStyle(
+              DesignPalette.accentMark)
           }
-          VStack(alignment: .leading, spacing: 6) {
-            Text(selectedSaverName).font(DesignFont.sans(18, .semibold)).foregroundStyle(
-              DesignPalette.ink
-            )
-            .accessibilityAddTraits(.isHeader)
-            Text(cameraSourceSelected ? "Camera scene" : "Procedural scene")
-              .font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
+        }
+        if cameraSourceSelected {
+          StudioSection(title: "Treatment") {
+            cameraStylePicker.pickerStyle(.menu)
+            Toggle(
+              "Mirror",
+              isOn: Binding(
+                get: { model.configuration.camera.isMirrored },
+                set: { model.updateCameraMirroring($0) }))
+            Text("Live Preview uses your camera. Pausing affects only this window.").font(.caption)
           }
           paletteSelector
-          DesignHairline()
-          if cameraSourceSelected {
-            expandedCameraSettings
-          } else if model.configuration.creative.pattern == .pixelMaterials {
-            expandedPixelMaterialsSettings
-          } else {
-            expandedProceduralSettings
+          expandedCameraSettings
+        } else if model.configuration.creative.pattern == .pixelMaterials {
+          expandedPixelMaterialsSettings
+          Button("Reset Pixel Materials") { model.resetPixelMaterials() }
+        } else {
+          let pattern = model.configuration.creative.pattern
+          if pattern == .demoScroller || pattern == .autoCycle { expandedPatternSpecificControl }
+          if pattern == .autoCycle {
+            DisclosureGroup("Included patterns") {
+              Text(IdleScreenCreativePattern.patterns.map(\.displayName).joined(separator: ", "))
+                .font(.caption)
+            }
           }
+          paletteSelector
+          expandedProceduralSettings
+          Button("Reset Motion") { model.resetCreativeSettings() }
         }
-        .padding(20)
-      }
-      DesignHairline()
-      VStack(spacing: 8) {
-        Button {
-          beginSavingLook()
-        } label: {
-          Label("Save look…", systemImage: "plus").frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.designSecondary)
-        .disabled(model.configuration.savedLooks.count >= IdleScreenSavedLook.maximumCount)
-        Text("Scene changes apply automatically")
-          .font(DesignFont.sans(DesignFont.eyebrow)).foregroundStyle(DesignPalette.ink2)
-      }
-      .padding(18)
+      }.padding(20)
     }
   }
 
@@ -1118,16 +1192,8 @@ struct StudioView: View {
       if includesUtilities {
         Divider()
 
-        Toggle(
-          "Mirror camera",
-          isOn: Binding(
-            get: { model.configuration.camera.isMirrored },
-            set: { model.updateCameraMirroring($0) }
-          )
-        )
-
         Button("Camera setup…") {
-          navigation.destination = .status
+          navigation.settings(.diagnostics)
         }
       }
     } label: {
@@ -1145,7 +1211,7 @@ struct StudioView: View {
           .lineLimit(1)
           .truncationMode(.tail)
           .frame(
-            maxWidth: includesUtilities ? nil : 150,
+            maxWidth: includesUtilities ? 116 : 150,
             alignment: .trailing
           )
       }
@@ -1236,27 +1302,21 @@ struct StudioView: View {
             }
           }
 
-          StudioField(title: "Mirror camera") {
-            Toggle(
-              "Mirror camera",
-              isOn: Binding(
-                get: { model.configuration.camera.isMirrored },
-                set: { model.updateCameraMirroring($0) }
-              )
-            )
-            .labelsHidden()
-            .accessibilityLabel("Mirror camera")
-            .toggleStyle(.designSwitch)
-          }
-
           Button {
-            navigation.destination = .status
+            navigation.settings(.diagnostics)
           } label: {
             Label("Camera Settings…", systemImage: "gearshape")
           }
           .buttonStyle(.designSecondary)
         }
 
+        StudioSection(title: "When the camera is unavailable") {
+          fallbackPicker
+          Text(
+            "The saver uses this fallback until live frames return. Device changes take effect when applied."
+          )
+          .font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
+        }
         appearanceSection
       }
 
@@ -1349,7 +1409,9 @@ struct StudioView: View {
             )
           }
 
-          expandedPatternSpecificControl
+          if ![.autoCycle, .demoScroller].contains(model.configuration.creative.pattern) {
+            expandedPatternSpecificControl
+          }
 
         }
       }
@@ -1402,25 +1464,15 @@ struct StudioView: View {
             )
           }
 
-          StudioField(title: "Seed") {
-            HStack(spacing: 6) {
-              Text(model.configuration.materials.seed.formatted())
-                .font(DesignFont.sans(DesignFont.caption).monospacedDigit())
-                .foregroundStyle(DesignPalette.ink2)
-                .lineLimit(1)
-                .accessibilityLabel("Seed")
-                .accessibilityValue(model.configuration.materials.seed.formatted())
-              Button("New") {
-                model.updatePixelMaterials { settings in
-                  settings.seed =
-                    settings.seed
-                    &* 6_364_136_223_846_793_005 &+ 1
-                }
-              }
-              .buttonStyle(.designSecondary)
-              .accessibilityHint("Generates a new deterministic seed")
+          Button("Try Another Layout") {
+            model.updatePixelMaterials { settings in
+              settings.seed =
+                settings.seed
+                &* 6_364_136_223_846_793_005 &+ 1
             }
           }
+          .buttonStyle(.designSecondary)
+          .accessibilityHint("Generates a new deterministic seed")
         }
       }
 
@@ -1428,6 +1480,15 @@ struct StudioView: View {
         VStack {
           VStack(alignment: .leading, spacing: 22) {
             VStack(spacing: 12) {
+              StudioField(title: "Seed") {
+
+                Text(model.configuration.materials.seed.formatted())
+                  .font(DesignFont.sans(DesignFont.caption).monospacedDigit())
+                  .foregroundStyle(DesignPalette.ink2)
+                  .lineLimit(1)
+                  .accessibilityLabel("Seed")
+                  .accessibilityValue(model.configuration.materials.seed.formatted())
+              }
               StudioSection(title: "Watershed", minHeight: 0) {
                 materialStepper(
                   "Basin count",
@@ -1967,24 +2028,14 @@ struct StudioView: View {
       : model.configuration.creative.pattern.displayName
   }
 
-  /// The panel and chooser animations, skipped under Reduce Motion.
-  private func animate(_ changes: () -> Void) {
-    withAnimation(reduceMotion ? nil : .snappy(duration: 0.24), changes)
-  }
-
-  private func selectCameraSaver() {
-    model.updateSource(.camera)
-  }
-
-  private func select(_ pattern: IdleScreenCreativePattern) {
-    if model.configuration.source != .generative {
-      model.updateSource(.generative)
-    }
-    model.updateCreativePattern(pattern)
-  }
-
   private func beginSavingLook() {
-    lookNameDraft = "\(selectedSaverName) Look"
+    if cameraSourceSelected {
+      lookNameDraft = "Camera · " + model.configuration.creative.cameraStyle.rawValue.capitalized
+    } else if aquariumSelected {
+      lookNameDraft = "Aquarium · " + tankViewBinding.wrappedValue.rawValue.capitalized
+    } else {
+      lookNameDraft = "\(selectedSaverName) Look"
+    }
     isSaveLookPresented = true
   }
 
@@ -2028,30 +2079,6 @@ struct StudioView: View {
     }
   }
 
-}
-
-private struct SavedLookChooserCard: View {
-  let savedLook: IdleScreenSavedLook
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      SaverTile(
-        art: savedLook.snapshot.source == .camera
-          ? .camera : .pattern(savedLook.snapshot.creative.pattern),
-        cornerRadius: 6
-      )
-      .frame(height: 54)
-      Text(savedLook.name)
-        .font(DesignFont.sans(DesignFont.caption, .medium))
-        .foregroundStyle(DesignPalette.ink)
-        .lineLimit(1)
-    }
-    .padding(6)
-    .frame(width: 140, alignment: .leading)
-    .background(DesignPalette.sel, in: RoundedRectangle(cornerRadius: 8))
-    .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(DesignPalette.hair2, lineWidth: 1) }
-    .contentShape(RoundedRectangle(cornerRadius: 8))
-  }
 }
 
 private enum ExpandedStudioQuality: Double, CaseIterable, Identifiable {
@@ -2413,7 +2440,6 @@ private struct IdleScreenLoupeView: View {
   let canvasSize: CGSize
   let pointerLocation: CGPoint
   let elapsedTime: TimeInterval
-  @Environment(\.displayScale) private var displayScale
 
   var body: some View {
     let radius = lensRadius
@@ -2428,7 +2454,6 @@ private struct IdleScreenLoupeView: View {
         canvasSize: canvasSize,
         sourcePoint: sourcePoint,
         magnification: Self.magnification,
-        displayScale: displayScale,
         elapsedTime: elapsedTime
       )
 
@@ -2489,7 +2514,8 @@ private struct IdleScreenLoupeView: View {
 }
 
 private struct IdleScreenLoupeCanvas: View {
-  private static let glyphRamp = Array(" .:-=+*#%@")
+  private static let face = IdleScreenRenderer.glyphFace()
+  private static let glyphRamp = face.ramp
 
   let configuration: IdleScreenRendererConfiguration
   let mode: IdleScreenRendererMode
@@ -2497,7 +2523,6 @@ private struct IdleScreenLoupeCanvas: View {
   let canvasSize: CGSize
   let sourcePoint: CGPoint
   let magnification: CGFloat
-  let displayScale: CGFloat
   let elapsedTime: TimeInterval
 
   var body: some View {
@@ -2524,17 +2549,7 @@ private struct IdleScreenLoupeCanvas: View {
       with: .color(palette.background.color)
     )
 
-    let normalizedScale = max(0, min(1, configuration.glyphScale))
-    let glyphPixelSize = 8 + normalizedScale * 12
-    let scale = max(0.5, displayScale)
-    let columns = max(
-      1,
-      Int(canvasSize.width * scale / max(4, glyphPixelSize * 0.62))
-    )
-    let rows = max(
-      1,
-      Int(canvasSize.height * scale / max(6, glyphPixelSize))
-    )
+    let (columns, rows) = configuration.glyphGrid(in: canvasSize)
     let cellWidth = canvasSize.width / CGFloat(columns)
     let cellHeight = canvasSize.height / CGFloat(rows)
     let sourceHalfWidth = lensSize.width / (2 * magnification)
@@ -2553,11 +2568,12 @@ private struct IdleScreenLoupeCanvas: View {
     guard firstColumn <= lastColumn, firstRow <= lastRow else { return }
 
     let renderedCellHeight = cellHeight * magnification
-    let fontSize = renderedCellHeight * 0.68
+    let font = Font(
+      CTFontCreateWithFontDescriptor(Self.face.descriptor, renderedCellHeight * 0.68, nil))
     let glyphs = Self.glyphRamp.map { glyph in
       context.resolve(
         Text(String(glyph))
-          .font(.custom("Menlo", size: fontSize))
+          .font(font)
       )
     }
     let contrast = Float(
@@ -2597,10 +2613,16 @@ private struct IdleScreenLoupeCanvas: View {
           } else {
             palette.foreground
           }
-        let intensity = 0.12 + 0.88 * Double(resolved.brightness)
+        // Match the glyph fragment shader's midtone lift and fade near black.
+        let brightness = Double(resolved.brightness)
+        let lum = pow(brightness, 0.7)
+        let t = min(1, brightness / 0.04)
+        let presence = t * t * (3 - 2 * t)
+        let intensity = (0.22 + 0.78 * lum) * presence
+        let opacity = (0.35 + 0.65 * lum) * presence
         glyph.shading = .color(
           foreground.multiplied(by: intensity)
-            .color.opacity(Double(resolved.brightness))
+            .color.opacity(opacity)
         )
         let center = CGPoint(
           x: lensSize.width / 2
@@ -2667,12 +2689,16 @@ private struct IdleScreenLoupeCanvas: View {
     )
     let sampleIndex = cameraRow * cameraFrame.columns + cameraColumn
     let rgbIndex = sampleIndex * 3
+    func channel(_ offset: Int) -> Double {
+      let value = Double(cameraFrame.interleavedRGB[rgbIndex + offset]) / 255
+      return configuration.cameraTreatment == .negative ? 1 - value : value
+    }
     return LoupeCameraSample(
-      brightness: Float(cameraFrame.luminance[sampleIndex]) / 255,
+      brightness: configuration.cameraTreatment.brightness(
+        in: cameraFrame, column: cameraColumn, row: cameraRow,
+        mirrored: configuration.cameraIsMirrored),
       color: LoupeRGB(
-        red: Double(cameraFrame.interleavedRGB[rgbIndex]) / 255,
-        green: Double(cameraFrame.interleavedRGB[rgbIndex + 1]) / 255,
-        blue: Double(cameraFrame.interleavedRGB[rgbIndex + 2]) / 255
+        red: channel(0), green: channel(1), blue: channel(2)
       )
     )
   }
@@ -2779,28 +2805,6 @@ extension IdleScreenConfiguration {
 }
 
 // MARK: - Components
-
-private struct SaverLibraryRow: View {
-  let title: String
-  let art: SaverTileArt
-  let isSelected: Bool
-
-  var body: some View {
-    HStack(spacing: 8) {
-      SaverTile(art: art, cornerRadius: 4).frame(width: 44, height: 30)
-      Text(title).font(DesignFont.sans(DesignFont.caption, isSelected ? .semibold : .regular))
-        .foregroundStyle(DesignPalette.ink)
-        .lineLimit(2)
-      Spacer(minLength: 0)
-    }
-    .padding(6)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(
-      isSelected ? DesignPalette.accentSoft : .clear, in: RoundedRectangle(cornerRadius: 6)
-    )
-    .contentShape(Rectangle())
-  }
-}
 
 struct PalettePair: View {
   var a: Color, b: Color

@@ -16,7 +16,9 @@ protocol IdleScreenStudioAquariumPreviewSurface: AnyObject {
   var onProcessTerminated: (@MainActor () -> Void)? { get set }
   func load(sceneURL: URL) async throws
   func restoreCheckpoint(_ data: Data) async throws
+  func present(_ presentation: IdleScreenAquariumWebSurface.Presentation) async throws
   func applyBudget(framesPerSecond: Double, rasterCeiling: Int) async throws
+  func shrimpStock() async throws -> [IdleScreenAquariumWebSurface.StockAnimal]
   func resume() async throws
   func pause() async throws
   /// Draws one frame and leaves the scene stopped (Reduce Motion).
@@ -66,6 +68,35 @@ final class IdleScreenStudioAquariumPreview {
 
   private(set) var phase = Phase.idle
   private(set) var hostView: NSView?
+  private(set) var shrimp: [IdleScreenAquariumWebSurface.StockAnimal] = []
+  private var request = 0
+
+  /// Only a matching surface can publish stock. Do not recreate the simulation when
+  /// changing lenses, moving between displays or switching a saved look.
+  func update(_ presentation: IdleScreenAquariumWebSurface.Presentation) async {
+    guard phase == .running, let surface else { return }
+    request &+= 1
+    let current = request
+    let token = generation
+    do {
+      try await surface.present(presentation)
+      guard generation == token, request == current else { return }
+      await refreshStock()
+    } catch {
+      guard generation == token, request == current else { return }
+      fail(error)
+    }
+  }
+
+  func refreshStock() async {
+    guard phase == .running, let surface else { return }
+    let token = generation
+    let current = request
+    guard let residents = try? await surface.shrimpStock(),
+      token == generation, current == request, residents != shrimp
+    else { return }
+    shrimp = residents
+  }
 
   @ObservationIgnored private var surface: (any IdleScreenStudioAquariumPreviewSurface)?
   @ObservationIgnored private var generation = 0
@@ -228,6 +259,7 @@ final class IdleScreenStudioAquariumPreview {
     surface?.releaseResources()
     surface = nil
     hostView = nil
+    shrimp = []
   }
 }
 

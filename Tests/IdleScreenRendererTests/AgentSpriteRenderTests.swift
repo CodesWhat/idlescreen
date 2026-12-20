@@ -15,6 +15,100 @@ import UniformTypeIdentifiers
 /// `TEST_RUNNER_IDLESCREEN_SPRITE_CAPTURE_DIR`) also writes PNGs of each shot.
 @Suite("Agent sprite rendering")
 struct AgentSpriteRenderTests {
+  @Test("camera treatments clamp at borders and mirror the relief light")
+  func cameraSample() throws {
+    let pixels: [UInt8] = [0, 0, 0, 255, 64, 64, 64, 255, 255, 255, 255, 255]
+    let frame = try #require(
+      pixels.withUnsafeBytes {
+        IdleScreenRendererCameraFrame.samplingBGRA(
+          producerStreamEpoch: 1, sequence: 1,
+          width: 3, height: 1, bytesPerRow: 12, pixels: $0, columns: 3, rows: 1)
+      })
+    func sample(_ treatment: IdleScreenCameraTreatment, _ x: Int, _ mirrored: Bool = false) -> Float
+    {
+      treatment.brightness(in: frame, column: x, row: 0, mirrored: mirrored)
+    }
+    #expect(sample(.classic, 0) == 0)
+    #expect(sample(.negative, 0) == 1)
+    #expect(sample(.contour, 0) > 0.5 && sample(.contour, 0) < 0.7)
+    #expect(sample(.contour, 1) == 1)
+    #expect(sample(.relief, 1) == 1)
+    #expect(sample(.relief, 1, true) == 0)
+    #expect(sample(.negative, 3) == 0)
+  }
+
+  @MainActor
+  @Test("each treatment changes the synthetic Metal camera output")
+  func cameraTreatments() throws {
+    var shot = Shot(name: "camera", pattern: "warp", palette: "Phosphor", sprites: [], camera: true)
+    let original = try render(shot, withSprites: false)
+    for treatment in [IdleScreenCameraTreatment.contour, .relief, .negative] {
+      shot.treatment = treatment
+      let result = try render(shot, withSprites: false)
+      #expect(diff(original, result).changed > 2000)
+    }
+  }
+
+  @Test("the loupe and Metal grid use logical points and the atlas aspect")
+  func glyphGrid() {
+    var config = IdleScreenRendererConfiguration.default
+    config.glyphScale = 0.5
+    let grid = config.glyphGrid(in: CGSize(width: 800, height: 500))
+    #expect(grid.columns == 89)
+    #expect(grid.rows == 35)
+  }
+
+  @MainActor
+  @Test("mirrored Relief matches a reversed low-contrast frame including both edges")
+  func mirroredRelief() throws {
+    func gradient(_ levels: [UInt8]) throws -> IdleScreenRendererCameraFrame {
+      let pixels = levels.flatMap { [$0, $0, $0, UInt8.max] }
+      return try #require(
+        pixels.withUnsafeBytes {
+          IdleScreenRendererCameraFrame.samplingBGRA(
+            producerStreamEpoch: 1, sequence: 1, width: levels.count, height: 1,
+            bytesPerRow: pixels.count, pixels: $0, columns: levels.count, rows: 1)
+        })
+    }
+    var shot = Shot(
+      name: "relief", pattern: "aquarium", palette: "Camera Color", sprites: [], camera: true)
+    shot.treatment = .relief
+    let levels: [UInt8] = [103, 119, 125, 146]
+    shot.input = try gradient(levels)
+    shot.mirrored = true
+    let mirrored = try render(shot, withSprites: false)
+    shot.mirrored = false
+    let original = try render(shot, withSprites: false)
+    #expect(diff(original, mirrored).changed > 2000)
+    shot.input = try gradient(levels.reversed())
+    let reversed = try render(shot, withSprites: false)
+    #expect(diff(reversed, mirrored).changed == 0)
+  }
+
+  @MainActor
+  @Test("Negative inverts Camera Color channels as well as glyph brightness")
+  func negativeCameraColor() throws {
+    func color(_ pixels: [UInt8]) throws -> IdleScreenRendererCameraFrame {
+      try #require(
+        pixels.withUnsafeBytes {
+          IdleScreenRendererCameraFrame.samplingBGRA(
+            producerStreamEpoch: 1, sequence: 1, width: 1, height: 1,
+            bytesPerRow: 4, pixels: $0, columns: 1, rows: 1)
+        })
+    }
+    // Both colors have integral luma so the sampling step loses no precision.
+    var shot = Shot(
+      name: "color", pattern: "aquarium", palette: "Camera Color", sprites: [], camera: true)
+    shot.input = try color([250, 212, 78, 255])
+    let expected = try render(shot, withSprites: false)
+    shot.input = try color([5, 43, 177, 255])
+    let original = try render(shot, withSprites: false)
+    #expect(diff(original, expected).changed > 2000)
+    shot.treatment = .negative
+    let negative = try render(shot, withSprites: false)
+    #expect(zip(negative, expected).allSatisfy { abs(Int($0) - Int($1)) <= 1 })
+  }
+
   private static let width = 1_600
   private static let height = 1_000
   private static let pinned = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -50,6 +144,9 @@ struct AgentSpriteRenderTests {
     var frames = 1
     var time = 20.0
     var camera = false
+    var input: IdleScreenRendererCameraFrame?
+    var mirrored = true
+    var treatment = IdleScreenCameraTreatment.classic
     var glyphScale = 0.38
     var brightness = 1.0
     var framing = IdleScreenRendererFraming.none
@@ -61,6 +158,8 @@ struct AgentSpriteRenderTests {
   ) -> IdleScreenRendererConfiguration {
     var value = IdleScreenRendererConfiguration.default
     value.patternRawValue = shot.pattern
+    value.cameraTreatment = shot.treatment
+    value.cameraIsMirrored = shot.mirrored
     value.sceneSeed = 7
     value.palette = shot.palette
     value.glyphScale = shot.glyphScale
@@ -132,7 +231,7 @@ struct AgentSpriteRenderTests {
     renderer.forcesCPUGlyphFill = onCPU
     (view.layer as? CAMetalLayer)?.drawableSize = .init(width: Self.width, height: Self.height)
     if shot.camera {
-      renderer.submit(cameraFrame: try Self.syntheticCameraFrame())
+      renderer.submit(cameraFrame: try shot.input ?? Self.syntheticCameraFrame())
     }
 
     var last: (any MTLTexture)?

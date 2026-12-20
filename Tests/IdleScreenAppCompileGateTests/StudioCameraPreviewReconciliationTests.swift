@@ -4,6 +4,18 @@ import Testing
 
 @Suite("Studio camera preview reconciliation")
 struct StudioCameraPreviewReconciliationTests {
+  @Test("pausing releases the camera across display changes, even before a plan arrives")
+  func pausedLease() {
+    for role in activeRoles {
+      #expect(
+        !StudioCameraPreviewReconciliation.usesCamera(
+          source: .camera, previewRole: role, paused: true))
+    }
+    #expect(
+      !StudioCameraPreviewReconciliation.usesCamera(source: .camera, previewRole: nil, paused: true)
+    )
+  }
+
   @Test("a generative source never holds the preview camera lease")
   func generativeSourceReleasesCamera() {
     for role in activeRoles + [.quiet(.black), .quiet(.subdued)] {

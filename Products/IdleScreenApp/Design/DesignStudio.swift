@@ -126,7 +126,7 @@ struct StudioScrollerPhraseField: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
-      Text("Text").font(DesignFont.sans(DesignFont.caption, .medium))
+      Text("Message").font(DesignFont.sans(DesignFont.caption, .medium))
         .foregroundStyle(DesignPalette.ink)
       TextField("Leave empty to show the time", text: $draft)
         .textFieldStyle(.roundedBorder)

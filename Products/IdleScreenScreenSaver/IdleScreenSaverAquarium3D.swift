@@ -13,6 +13,7 @@ protocol IdleScreenSaverAquarium3DSurface: AnyObject {
   var onProcessTerminated: (@MainActor () -> Void)? { get set }
   func load(sceneURL: URL) async throws
   func restoreCheckpoint(_ data: Data) async throws
+  func present(_ presentation: IdleScreenAquariumWebSurface.Presentation) async throws
   func applyPerformance(_ performance: IdleScreenSaverAquarium3DPerformance) async throws
   func resume() async throws
   func pause() async throws
@@ -114,6 +115,7 @@ final class IdleScreenSaverAquarium3DHost {
   private(set) var phase = Phase.idle
   private var surface: (any IdleScreenSaverAquarium3DSurface)?
   private var generation = 0
+  private var desired = IdleScreenAquariumWebSurface.Presentation()
   private let makeSurface: () -> any IdleScreenSaverAquarium3DSurface
   private let sceneURL: () -> URL?
   private let performance: () -> IdleScreenSaverAquarium3DPerformance
@@ -153,9 +155,27 @@ final class IdleScreenSaverAquarium3DHost {
   /// True while the web scene owns the view, so the pixel render is skipped.
   var isPresenting: Bool { phase == .loading || phase == .running }
 
-  /// Starts loading once; later calls are no-ops until `teardown()` resets it.
+  /// Loads once and updates the view in place until `teardown()` resets it.
   /// A failed load stays failed for this start/stop cycle, so the pixel tank keeps drawing.
-  func engage(in host: NSView, checkpointURL: URL) {
+  func engage(
+    in host: NSView, checkpointURL: URL,
+    presentation: IdleScreenAquariumWebSurface.Presentation = .init()
+  ) {
+    if desired != presentation {
+      desired = presentation
+      if phase == .running, let surface {
+        let token = generation
+        Task { [weak self] in
+          guard let self, self.generation == token, self.desired == presentation else { return }
+          do {
+            try await surface.present(presentation)
+          } catch {
+            guard self.generation == token, self.desired == presentation else { return }
+            self.fail(error)
+          }
+        }
+      }
+    }
     guard phase == .idle else { return }
     guard let sceneURL = sceneURL() else {
       phase = .failed
@@ -200,6 +220,14 @@ final class IdleScreenSaverAquarium3DHost {
           try await surface.resume()
         }
         guard self.generation == token else { return }
+        // A display can change roles while the surface loads. Reconcile before revealing it.
+        var applied: IdleScreenAquariumWebSurface.Presentation?
+        while applied != self.desired {
+          let requested = self.desired
+          try await surface.present(requested)
+          applied = requested
+          guard self.generation == token else { return }
+        }
         self.isHoldingStill = still
         web.alphaValue = 1
         self.phase = .running

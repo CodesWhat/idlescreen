@@ -12,6 +12,156 @@ extension WebGLSurfaceSuites {
     .enabled("WebGL is unavailable on this runner") { await WebGLCapability.shouldRun() })
   @MainActor
   struct AquariumRuntimeBundleTests {
+    @Test func habitatChangesRetainStockAndRestoreLayout() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      let result = try await surface.view.evaluateJavaScript(
+        """
+        (() => {
+          const host = window.idleScreenScene;
+          const snapshot = () => {
+            const {layout,animals,objects,placedObjects,settings} = host.editorSnapshot();
+            return JSON.stringify([layout,animals.map(a => a.id).sort(),objects,placedObjects,settings.room]);
+          };
+          const base = {view:'tank',lighting:'original'};
+          if (!host.present(base)) return false;
+          const before = snapshot();
+          const ids = () => host.shrimpStock().map(a=>a.id).sort().join(',');
+          const start = ids();
+          if (!start || host.present({...base,shape:'bad'}) || host.present({...base,jelly:'unknown'}))
+            return false;
+          for (const [i,scene] of ['cove','brutalist','dutch','moss','stone','driftwood'].entries()) {
+            const shape = ['rectangle','square','shallow'][i%3];
+            const state = ['idle','working','needsAttention','error','done','off'][i];
+            if (!host.present({...base,scene,shape,room:'afterDark',size:'fit',crab:state,jelly:state})
+              || ids() !== start) return false;
+          }
+          return host.present(base) && snapshot() === before;
+        })()
+        """)
+      #expect(result as? Bool == true)
+    }
+
+    @Test func lampMounts() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      surface.view.frame = NSRect(x: 0, y: 0, width: 1088, height: 526)
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      let result = try await surface.view.evaluateJavaScript(
+        """
+        (() => {
+          aquariumStudy.setRoomLight(1);
+          aquariumStudy.present({view:'tank',lighting:'daylight'});
+          const source = document.querySelector('canvas');
+          const copy = document.createElement('canvas');
+          copy.width = source.width;
+          copy.height = source.height;
+          const ctx = copy.getContext('2d');
+          ctx.drawImage(source, 0, 0);
+          const camera = aquariumStudy.state.camera;
+          const focal = copy.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+          // Sample the wire below the inner glass clip and above the saddle.
+          return [-1, 1].every(sign => [-0.76, 0.76].every(z => {
+            const scale = focal / (camera.position[2] + 0.16 - z);
+            const x = Math.round(copy.width / 2 + sign * 6.91 * scale);
+            const y = Math.round((camera.position[1] - 8.64) * scale);
+            const wall = ctx.getImageData(x - sign * 10, y, 1, 1).data[1];
+            const wire = ctx.getImageData(x - 2, y - 1, 5, 3).data;
+            return wire.some((channel, i) => i % 4 === 1 && Math.abs(channel - wall) > 10);
+          }));
+        })()
+        """)
+      #expect(result as? Bool == true)
+    }
+
+    @Test func macroShellUsesFlatIntegerPixelsAtBothAges() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      let result = try await tankScript(
+        surface,
+        """
+        (() => {
+          const portrait = AquariumShrimpPortrait();
+          for (const [stage, size] of [['adult',3], ['berried',3], ['juvenile',2]]) {
+            for (const facing of [-1,1]) {
+              const image = portrait.shot(2, 'red', stage, 'macro', 'daylight', true,
+                'approach', facing, .21, 0);
+              const pixels = image.getContext('2d').getImageData(0,0,image.width,image.height);
+              const rgba = new Uint32Array(pixels.data.buffer), colors = new Set();
+              // Inspect an opaque swath inside the shell, excluding the lit water.
+              for (let x=54; x<=96; x++) for (let y=43; y<=50; y++) {
+                const left = 252 + (facing === 1 ? x-84 : 83-x)*size;
+                const top = 204 + (y-68)*size;
+                const first = top*image.width + left;
+                colors.add(rgba[first]);
+                for (let dx=0; dx<size; dx++) for (let dy=0; dy<size; dy++) {
+                  if (rgba[first+dy*image.width+dx] !== rgba[first]) return 'blurred ' + stage;
+                }
+              }
+              if (colors.size < 3 || colors.size > 12) return 'palette ' + colors.size;
+            }
+          }
+          return 'ok';
+        })()
+        """)
+      #expect(result == "ok")
+    }
+
+    @Test func restoredTankSupportsPortraitsWithoutEnteringEditMode() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      let saved = try await surface.exportTank(id: "planted-tank", name: "Planted tank")
+      let snapshot = try await surface.restoreTank(from: saved)
+      let shrimp = try #require(snapshot.animals.first { $0.alive && $0.kind == "shrimp" })
+      let before = try await surface.exportTank(id: "planted-tank", name: "Planted tank")
+      func lightPower() async throws -> Double {
+        let power = try await surface.view.evaluateJavaScript("aquariumStudy.state.lighting.key")
+        return try #require(power as? Double)
+      }
+      let originalPower = try await lightPower()
+      for view in ["follow", "macro", "glyphs", "tank"] {
+        try await surface.present(.init(view: view, lighting: "moonlight", shrimpID: shrimp.id))
+        let shot = try await surface.view.evaluateJavaScript("aquariumStudy.shot.view") as? String
+        #expect(shot == view)
+      }
+      #expect(try await lightPower() < originalPower)
+      let after = try await surface.exportTank(id: "planted-tank", name: "Planted tank")
+      #expect(before == after)
+      try await surface.present(.init(view: "cinematic"))
+      #expect(try await lightPower() == originalPower)
+      let opening = try await surface.view.evaluateJavaScript("aquariumStudy.shot.view") as? String
+      #expect(opening == "tank")
+      try await surface.present(.init(view: "macro", shrimpID: "missing"))
+      let fallback = try await surface.view.evaluateJavaScript("aquariumStudy.shot.view") as? String
+      #expect(fallback == "tank")
+      #expect(surface.state == .paused)
+    }
+
+    @Test func followingShrimpIsAnEditorOnlyViewChange() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      await #expect(throws: Error.self) { try await surface.followShrimp(id: "shrimp-0") }
+      let initial = try await surface.beginEditing()
+      let shrimp = try #require(initial.animals.first { $0.alive && $0.kind == "shrimp" })
+      let fish = try #require(initial.animals.first { $0.kind == "fish" })
+      try await surface.followShrimp(id: shrimp.id)
+      await #expect(throws: Error.self) { try await surface.followShrimp(id: fish.id) }
+      await #expect(throws: Error.self) { try await surface.followShrimp(id: "missing") }
+      #expect(try await surface.editorSnapshot() == initial)
+      try await surface.followShrimp(id: nil)
+      #expect(try await surface.editorSnapshot() == initial)
+      #expect(surface.state == .paused)
+    }
+
     @Test func everyBuiltInLayoutLoadsRoundTripsAndKeepsItsAnimals() async throws {
       let surface = IdleScreenAquariumWebSurface()
       defer { surface.releaseResources() }
@@ -700,6 +850,15 @@ extension WebGLSurfaceSuites {
         sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
       let reopened = try await restored.restoreTank(from: stable)
       #expect(reopened.equipmentObjects == moved)
+      let switched = try await restored.view.evaluateJavaScript(
+        """
+        ['dutch', 'saved'].every(scene =>
+          aquariumStudy.present({view:'tank',lighting:'original',scene,shape:'square'}))
+        """)
+      #expect(switched as? Bool == true)
+      let returned = try await restored.editorSnapshot()
+      #expect(returned.objects.isEmpty)
+      #expect(returned.equipmentObjects == moved)
       var legacy = try #require(JSONSerialization.jsonObject(with: stable) as? [String: Any])
       var tank = try #require(legacy["tank"] as? [String: Any])
       var config = try #require(tank["configuration"] as? [String: Any])

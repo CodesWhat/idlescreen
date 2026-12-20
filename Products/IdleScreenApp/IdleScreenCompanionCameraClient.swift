@@ -740,13 +740,10 @@ final class IdleScreenCompanionCameraClient {
   }
 
   var isUsingProceduralFallback: Bool {
-    if case .available = frameAvailability,
-      isPreviewLeaseAttached,
-      rendererCameraFrame != nil
-    {
-      return false
-    }
-    return true
+    // Use the same confirmed stall as the status pill. A single late poll
+    // still has a usable frame and must not spin up the aquarium.
+    !isPreviewLeaseRequested || !isPreviewLeaseAttached || frameReadiness != .ready
+      || rendererCameraFrame == nil
   }
 
   func mainWindowDidOpen() {
@@ -768,18 +765,14 @@ final class IdleScreenCompanionCameraClient {
     guard mainWindowPresentationIsActive != nextState else { return }
     mainWindowPresentationIsActive = nextState
     if nextState {
-      if cameraPrivacyRoundTripPending {
-        cameraPrivacyRoundTripPending = false
-        replaceCameraAgent(preservingPreviewRequest: true)
-      } else {
-        beginVisibleSessionIfNeeded()
-      }
+      resumeVisibleSession()
     } else {
       // Moving to System Settings must release the live lease, but it is
       // not the same lifecycle boundary as closing the window. Preserve
       // the user's requested preview so returning to Studio can observe
       // the new TCC state and recover without another Camera selection.
       endVisibleSession(preservingPreviewRequest: true)
+      if isCameraDiagnosticsVisible { beginVisibleSessionIfNeeded() }
     }
   }
 
@@ -819,6 +812,24 @@ final class IdleScreenCompanionCameraClient {
     guard isMainWindowOpen, isStudioCameraPreviewSelected else { return }
     isStudioCameraPreviewSelected = false
     endVisibleSessionIfNeeded()
+  }
+
+  private var settingsPresented: Bool?
+
+  func settingsPresentationDidChange(isActive: Bool) {
+    guard settingsPresented != isActive else { return }
+    settingsPresented = isActive
+    guard isCameraDiagnosticsSelected else { return }
+    if isActive { resumeVisibleSession() } else { endVisibleSessionIfNeeded() }
+  }
+
+  private func resumeVisibleSession() {
+    if cameraPrivacyRoundTripPending && isMainWindowOpen {
+      cameraPrivacyRoundTripPending = false
+      replaceCameraAgent(preservingPreviewRequest: true)
+    } else {
+      beginVisibleSessionIfNeeded()
+    }
   }
 
   func cameraDiagnosticsDidAppear() {
@@ -1087,16 +1098,16 @@ final class IdleScreenCompanionCameraClient {
 
   private var isVisible: Bool {
     isBackgroundCameraAgentRebindActive
-      || (isMainWindowPresentationActive
-        && (isPreviewSurfaceSelected || isCameraDiagnosticsSelected))
+      || isPreviewSurfaceSelected || isCameraDiagnosticsVisible
   }
 
   private var isPreviewSurfaceSelected: Bool {
-    isCameraPageSelected || isStudioCameraPreviewSelected
+    isMainWindowPresentationActive && (isCameraPageSelected || isStudioCameraPreviewSelected)
   }
 
   private var isCameraDiagnosticsVisible: Bool {
-    isMainWindowPresentationActive && isCameraDiagnosticsSelected
+    isMainWindowOpen && (settingsPresented ?? mainWindowPresentationIsActive)
+      && isCameraDiagnosticsSelected
   }
 
   private var isCameraPageVisible: Bool {
