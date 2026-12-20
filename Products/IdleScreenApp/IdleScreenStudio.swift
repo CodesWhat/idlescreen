@@ -484,7 +484,7 @@ struct StudioView: View {
     }
     .task(id: aquariumPreviewWanted) {
       if aquariumPreviewWanted {
-        aquariumPreview.start(presentation: tankPresentation)
+        aquariumPreview.start { tankPresentation }
       } else {
         aquariumPreview.stop()
       }

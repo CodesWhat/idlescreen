@@ -117,7 +117,7 @@ struct StudioAquariumPreviewTests {
     surface.onResume = { [weak surface] in
       #expect(surface?.presentations == [initial])
     }
-    preview.start(presentation: initial)
+    preview.start { initial }
     await waitFor(preview, .running)
     #expect(preview.phase == .running)
     #expect(surface.presentations == [initial])
@@ -138,7 +138,7 @@ struct StudioAquariumPreviewTests {
     func at(_ offset: TimeInterval) -> IdleScreenAquariumWebSurface.Presentation {
       aquarium.presentation(isPrimary: true, agents: agents, at: start.addingTimeInterval(offset))
     }
-    preview.start(presentation: at(-1))
+    preview.start { at(-1) }
     await waitFor(preview, .running)
     for offset: TimeInterval in [-1, 0, 1, 59, 60] {
       await preview.update(at(offset))
@@ -146,6 +146,24 @@ struct StudioAquariumPreviewTests {
     #expect(surface.presentations.map(\.jelly) == ["idle", "off", "idle"])
     #expect(surface.presentations.map(\.crab) == ["idle", "off", "idle"])
     #expect(surface.events == ["load", "budget", "resume"])
+  }
+
+  @Test func startupRechecksPresentationAfterLoadingAndBeforeReveal() async {
+    let surface = FakePreviewSurface()
+    surface.holdLoad = true
+    let preview = IdleScreenStudioAquariumPreview(
+      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
+    var selected = IdleScreenAquariumWebSurface.Presentation(view: "macro", jelly: "idle")
+    preview.start { selected }
+    await surface.waitForLoadEntered()
+    selected = .init(view: "follow", jelly: "idle")
+    surface.onResume = { selected = .init(view: "follow", jelly: "off") }
+    surface.finishLoad()
+    await waitFor(preview, .running)
+    #expect(preview.phase == .running)
+    #expect(surface.presentations.map(\.view) == ["follow", "follow"])
+    #expect(surface.presentations.map(\.jelly) == ["idle", "off"])
   }
 
   @Test func changingViewsReusesTheRunningTank() async {

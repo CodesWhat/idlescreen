@@ -159,7 +159,9 @@ final class IdleScreenStudioAquariumPreview {
   var isPresenting: Bool { phase == .loading || phase == .running }
 
   /// Starts loading. A no-op while loading or running, and after a failure until `stop()`.
-  func start(presentation: IdleScreenAquariumWebSurface.Presentation? = nil) {
+  func start(
+    presentation: @escaping @MainActor () -> IdleScreenAquariumWebSurface.Presentation? = { nil }
+  ) {
     guard phase == .idle else { return }
     guard let sceneURL = sceneURL() else {
       phase = .failed
@@ -197,7 +199,7 @@ final class IdleScreenStudioAquariumPreview {
         try await surface.applyBudget(
           framesPerSecond: Self.framesPerSecond, rasterCeiling: Self.rasterCeiling)
         guard self.generation == token else { return }
-        if let presentation {
+        if let presentation = presentation() {
           try await surface.present(presentation)
           guard self.generation == token else { return }
           self.requestedPresentation = presentation
@@ -209,6 +211,16 @@ final class IdleScreenStudioAquariumPreview {
           try await surface.resume()
         }
         guard self.generation == token else { return }
+        // The initial render can span a quiet-hours boundary while the host is hidden.
+        while let latest = presentation(), latest != self.requestedPresentation {
+          try await surface.present(latest)
+          guard self.generation == token else { return }
+          if still {
+            try await surface.holdStill()
+            guard self.generation == token else { return }
+          }
+          self.requestedPresentation = latest
+        }
         self.isHoldingStill = still
         self.phase = .running
         self.stopObservingReduceMotion = self.observeReduceMotion { [weak self] in
