@@ -24,6 +24,16 @@ struct SavedLookTests {
     config.creative.aquarium.secondary = .cinematic
     config.creative.aquarium.shrimpID = "shrimp-3"
     config.creative.aquarium.lighting = .moonlight
+    var layout = IdleScreenHabitat()
+    layout.scene = .cove
+    layout.size = .fit
+    layout.room = .afterDark
+    config.creative.aquarium.habitat = layout
+    #expect(config.creative.aquarium.resolvedHabitat(isPrimary: false) == layout)
+    layout.shape = .shallow
+    config.creative.aquarium.secondaryHabitat = layout
+    #expect(config.creative.aquarium.resolvedHabitat(isPrimary: true).shape == .rectangle)
+    #expect(config.creative.aquarium.resolvedHabitat(isPrimary: false).shape == .shallow)
     let saved = try config.savingCurrentLook(id: UUID(), named: "Night")
     let restored = try JSONDecoder().decode(
       IdleScreenConfiguration.self,

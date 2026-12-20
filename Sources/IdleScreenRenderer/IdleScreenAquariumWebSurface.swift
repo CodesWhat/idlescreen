@@ -410,7 +410,25 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     public let lighting: String
     public let shrimpID: String?
 
-    public init(view: String = "tank", lighting: String = "original", shrimpID: String? = nil) {
+    public let room: String
+    public let shape: String
+    public let size: String
+    public let scene: String
+    public let crab: String
+    public let jelly: String
+
+    public init(
+      view: String = "tank", lighting: String = "original", shrimpID: String? = nil,
+      room: String = "automatic", shape: String = "rectangle", size: String = "room",
+      scene: String = "saved",
+      crab: String = "off", jelly: String = "off"
+    ) {
+      self.room = room
+      self.shape = shape
+      self.size = size
+      self.scene = scene
+      self.crab = crab
+      self.jelly = jelly
       self.view = view
       self.lighting = lighting
       self.shrimpID = shrimpID

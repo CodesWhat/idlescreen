@@ -1,3 +1,4 @@
+import Foundation
 import IdleScreenCore
 import IdleScreenDisplay
 import IdleScreenRenderer
@@ -133,9 +134,28 @@ enum IdleScreenRendererConfigurationBridge {
 }
 
 extension IdleScreenTankPresentation {
-  func presentation(isPrimary: Bool) -> IdleScreenAquariumWebSurface.Presentation {
-    .init(
+  func presentation(
+    isPrimary: Bool, isFocus: Bool = false,
+    agents: IdleScreenAgentIntegrationConfiguration = .default,
+    activity: [IdleScreenAgentOverlayPresentation] = [], at date: Date = Date()
+  ) -> IdleScreenAquariumWebSurface.Presentation {
+    let layout = resolvedHabitat(isPrimary: isPrimary)
+    let components = Calendar.current.dateComponents([.hour, .minute], from: date)
+    let minute = (components.hour ?? 0) * 60 + (components.minute ?? 0)
+    let visible = IdleScreenAgentPresentationPolicy.isVisible(
+      destination: agents.displayDestination, display: .init(isPrimary: isPrimary, isFocus: isFocus)
+    )
+    func resident(_ provider: IdleScreenAgentProvider) -> String {
+      guard visible, agents.isEnabled(for: provider),
+        agents.quietHours?.contains(minuteOfDay: minute) != true
+      else { return "off" }
+      return activity.first { $0.provider == provider && $0.expiresAt > date }?.state.rawValue
+        ?? "idle"
+    }
+    return .init(
       view: resolvedView(isPrimary: isPrimary).rawValue,
-      lighting: lighting.rawValue, shrimpID: shrimpID)
+      lighting: lighting.rawValue, shrimpID: shrimpID,
+      room: layout.room.rawValue, shape: layout.shape.rawValue, size: layout.size.rawValue,
+      scene: layout.scene.rawValue, crab: resident(.claude), jelly: resident(.codex))
   }
 }

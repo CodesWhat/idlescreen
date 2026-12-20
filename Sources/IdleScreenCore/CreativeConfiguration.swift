@@ -364,9 +364,36 @@ public enum IdleScreenTankLighting: String, Codable, CaseIterable, Sendable {
   case original, daylight, warm, moonlight
 }
 
+public struct IdleScreenHabitat: Codable, Equatable, Hashable, Sendable {
+  public enum Room: String, Codable, CaseIterable, Sendable {
+    case automatic, studio, afterDark, concrete
+  }
+  public enum Shape: String, Codable, CaseIterable, Sendable {
+    case rectangle, square, shallow
+  }
+  public enum Size: String, Codable, CaseIterable, Sendable {
+    case room, fit, close
+  }
+  public enum Scene: String, Codable, CaseIterable, Sendable {
+    case saved, cove, brutalist, dutch, moss, stone, driftwood
+  }
+  public var room: Room = .automatic
+  public var shape: Shape = .rectangle
+  public var size: Size = .room
+  public var scene: Scene = .saved
+
+  public init() {}
+}
+
 public struct IdleScreenTankPresentation: Codable, Equatable, Sendable {
   public var view: IdleScreenTankView = .tank
   public var secondary: IdleScreenTankView?
+  public var habitat: IdleScreenHabitat?
+  public var secondaryHabitat: IdleScreenHabitat?
+
+  public func resolvedHabitat(isPrimary: Bool) -> IdleScreenHabitat {
+    (isPrimary ? nil : secondaryHabitat) ?? habitat ?? .init()
+  }
   public var lighting: IdleScreenTankLighting = .original
   public var shrimpID: String?
 

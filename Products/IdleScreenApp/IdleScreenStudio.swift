@@ -893,7 +893,14 @@ struct StudioView: View {
 
   private var tankPresentation: IdleScreenAquariumWebSurface.Presentation {
     model.configuration.creative.aquarium.presentation(
-      isPrimary: selectedPreviewDisplay?.isPrimary ?? true)
+      isPrimary: selectedPreviewDisplay?.isPrimary ?? true,
+      isFocus: previewAssignment?.ownsFocalElement == true
+        || {
+          if case .focus? = previewAssignment?.role { return true }
+          return false
+        }(),
+      agents: activeModel.configuration.agentIntegration,
+      activity: activeModel.agentIntegration.agentPresentations())
   }
 
   private var tankViewBinding: Binding<IdleScreenTankView> {
@@ -993,8 +1000,61 @@ struct StudioView: View {
     }
   }
 
+  private func habitatRow<Value: Equatable>(
+    _ label: String, _ key: WritableKeyPath<IdleScreenHabitat, Value>,
+    _ choices: [(Value, String)]
+  ) -> some View {
+    let primary = selectedPreviewDisplay?.isPrimary ?? true
+    let layout = model.configuration.creative.aquarium.resolvedHabitat(isPrimary: primary)
+    let index = choices.firstIndex { $0.0 == layout[keyPath: key] } ?? 0
+    func move(_ delta: Int) {
+      model.updateAquarium { tank in
+        var next = tank.resolvedHabitat(isPrimary: primary)
+        next[keyPath: key] = choices[(index + delta + choices.count) % choices.count].0
+        if primary { tank.habitat = next } else { tank.secondaryHabitat = next }
+      }
+    }
+    return HStack {
+      Text(label).frame(width: 52, alignment: .leading)
+      Button {
+        move(-1)
+      } label: {
+        Image(systemName: "chevron.left")
+      }
+      .accessibilityLabel("Previous " + label)
+      Text(choices[index].1).lineLimit(1).minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity).accessibilityLabel(label + ", " + choices[index].1)
+      Button {
+        move(1)
+      } label: {
+        Image(systemName: "chevron.right")
+      }
+      .accessibilityLabel("Next " + label)
+    }.accessibilityElement(children: .contain)
+      .accessibilityAdjustableAction { direction in move(direction == .increment ? 1 : -1) }
+  }
+
   private var tankInspector: some View {
-    WorkbenchInspector(eyebrow: "Aquarium", title: "Planted tank") {
+    WorkbenchInspector(eyebrow: "Aquarium", title: "Tank") {
+      StudioSection(title: "Setup") {
+        habitatRow(
+          "Room", \.room,
+          [
+            (.automatic, "Saved room"), (.studio, "Studio"), (.afterDark, "After dark"),
+            (.concrete, "Concrete"),
+          ])
+        habitatRow(
+          "Tank", \.shape, [(.rectangle, "Rectangle"), (.square, "Square"), (.shallow, "Shallow")])
+        habitatRow(
+          "Size", \.size, [(.room, "In the room"), (.fit, "Fit to screen"), (.close, "Close crop")])
+        habitatRow(
+          "Scene", \.scene,
+          [
+            (.saved, "My layout"), (.cove, "Pirate’s Cove"), (.brutalist, "Brutalist"),
+            (.dutch, "Dutch garden"), (.moss, "Moss jungle"), (.stone, "Stone garden"),
+            (.driftwood, "Driftwood"),
+          ])
+      }
       StudioSection(title: "View") {
         tankPicker.pickerStyle(.menu)
         tankCaption.font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
@@ -1003,7 +1063,10 @@ struct StudioView: View {
       if previewDisplays.count > 1 {
         StudioSection(title: "Displays") {
           secondaryPicker
-          Text("All displays share one tank.").font(.caption)
+          Text("Displays share animals. Select a display to change its setup.").font(.caption)
+          if model.configuration.creative.aquarium.secondaryHabitat != nil {
+            Button("Match main setup") { model.updateAquarium { $0.secondaryHabitat = nil } }
+          }
         }
       }
       Button("Manage Tank", systemImage: "fish") { navigation.destination = .aquarium }

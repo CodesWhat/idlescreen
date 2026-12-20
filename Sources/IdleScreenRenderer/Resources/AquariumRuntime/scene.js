@@ -11,6 +11,240 @@ renderer.localClippingEnabled=true;renderer.setPixelRatio(1);renderer.outputColo
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const assets={gravel:'basalt',rock:'slate',shrimp:'red',fish:'chili',decor:'none',wood:'pixel',plants:'classic',cleaners:'contact'};
 const scene=new THREE.Scene(),world=new THREE.Group();scene.add(world);
+const habitat = {room:0, theme:6, shape:0, fit:0, crab:"off", jelly:"off"};
+const visitors=[];
+function pixelArt(species, phase=0, state='idle'){
+ const canvas=document.createElement('canvas');canvas.width=40;canvas.height=32;
+ const g=canvas.getContext('2d'),t=phase*Math.PI/4,s=Math.sin(t),action=state==='working',alert=state==='needsAttention',done=state==='done',bad=state==='error';
+ const rect=(color,x,y,w=1,h=1)=>{g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),w,h)};
+ function line(color,x,y,u,v,w=1){let n=Math.max(Math.abs(u-x),Math.abs(v-y),1);for(let i=0;i<=n;i++)rect(color,x+(u-x)*i/n,y+(v-y)*i/n,w,w)}
+ function oval(c,x,y,w,h){for(let i=-h;i<=h;i++){let a=Math.round(w*Math.sqrt(1-i*i/(h*h)));rect(c,x-a,y+i,1+a*2)}}
+ const ink='#161935',cream='#fff3ce';
+ if(species==='crab'){
+  const shade='#64352c',rust='#953e2e',red='#bd5336',shell='#d97146',edge='#e99963',ivory='#e3bd8c';
+  for(const k of [-1,1]){
+   for(let i=0;i<4;i++){
+    const step=Math.sin(t+i*Math.PI+k),knee=20+k*(16-i*2),y=17+i*2+Math.round(step);
+    const foot=20+k*(18-i*2)+Math.round(1.3*step),tip=27+(i%2)-Math.max(0,Math.round(Math.cos(t+i*Math.PI+k)));
+    line(shade,20+k*5,20,knee,y,2);line(rust,knee,y,foot,tip);
+    line(red,20+k*6,20,knee,y);line(shell,knee,y,foot,tip-2);rect(edge,knee,y,2);
+   }
+  }
+  // Broken ridges across the carapace, with the smaller feeding claw in front.
+  oval(shade,20,19,10,6);oval(rust,20,18,10,5);oval(red,20,17,10,4);
+  oval(shell,19,16,8,3);rect(edge,15,13,8);rect(edge,12,15,4);rect(edge,22,14,4);
+  rect(rust,15,17,2);rect(red,18,15,3);rect(rust,23,16,2);
+  for(const k of [-1,1]){
+   const eye=20+k*5;
+   rect(rust,eye,13,2,3);rect('#342e22',eye,12,2,2);rect(ivory,eye,12);
+   line(rust,eye+k,15,eye+3*k,12);line(edge,eye+k,14,eye+3*k,11);
+   const big=k===1,x=20+k*(big?13:12),lift=alert&&big?7:bad? -3:done?3:0;
+   const y=19-lift+Math.round(k*s*(action?3:1))+(big?0:2);
+   line(shade,20+k*6,22,x,y+1,3);line(red,20+k*6,21,x,y+1,2);
+   oval(rust,x,y,big?5:4,big?4:3);oval(shell,x,y-1,big?4:3,2);
+   line(edge,x-2,y-2,x+2,y-2);
+   const gap=alert||action&&s*k>0?3:1;
+   line(shell,x+k*2,y-1,x+k*3,y-5,2);line(edge,x,y-2,x-k*gap,y-5,2);
+   rect(ivory,x+k*3,y-5,2);rect(ivory,x-k*gap,y-5,2);
+  }
+  rect('#ab5034',17,21,7,2);rect(edge,18,21,4);
+ }else if(species==='jelly'){
+  const pulse=Math.round(s*2),w=13-pulse,low=15+pulse+(bad?2:0);
+  const pearl=alert?'#dfc79b':bad?'#ca948a':done?'#a4d5bf':'#bbd2cd';
+  for(let i=-4;i<=4;i++){
+   const arm=i%2!==0;
+   for(let j=0;j<Math.min(31-low,14-Math.abs(i)*2);j++){
+    const x=20+i*(w-1)/4+Math.sin(t-.45*j+i)*(.4+j*.13);
+    g.globalAlpha=arm?.68:.42;
+    rect(action&&j===phase?pearl:arm?'#aabfc2':'#93acb0',x,low+j,arm&&j%4<2?2:1);
+   }
+  }
+  for(let y=0;y<=9+pulse;y++){
+   const a=Math.round(w*Math.sqrt(1-(y/(9.5+pulse))**2));
+   g.globalAlpha=.56;rect(y<3?'#718d99':'#8cafb5',20-a,low-y,2*a+1);
+   g.globalAlpha=.77;
+   for(const k of [-1,1]){
+    rect(pearl,20+k*a,low-y,1);
+    rect('#aac5c6',20+k*Math.round(a*.65),low-y,1);
+   }
+  }
+  g.globalAlpha=.86;
+  rect(pearl,16,6,9);rect(pearl,13,7,4);rect('#d0dbcc',16,7,3);
+  for(let i=-2;i<=2;i++){
+   const x=20+i*(w-2)/2;
+   rect(pearl,x-2,low,4);rect(pearl,x-1,low+1,2);
+   if(i)rect(action?'#cbe6d5':pearl,x,low-4,2,2);
+  }
+  g.globalAlpha=1;
+ }else{
+  const a=Math.round(2*s);
+  for(let i=0;i<10;i++){let v=Math.round(i*.65);rect('#a32d39',13-i,16-v+a,2,v*2+1);if(i>=5)rect('#ff9251',13-i,16-v+a,2,2);if(i>=7)g.clearRect(13-i,15+a,1,3)}
+  for(let i=0;i<7;i++){rect('#d84c37',17+i,9+i*.48,1,6);rect('#ef8d46',17+i,9+i*.48)}
+  oval('#352139',23,16,13,5);oval('#d44437',23,16,12,4);oval('#f88b46',24,15,11,3);
+  rect('#ffdc8a',21,12,8);rect('#f78a56',33,15,5,3);rect('#fff0c6',27,19,7);rect('#41253b',11,16,17,2);
+  rect('#1c2634',19,15,8,3);rect('#aa3142',14,18,11);rect('#43bdca',18,14,10);rect('#fbd096',29,15,2,3);
+  oval('#ffdf86',33,15,2,2);rect('#15203a',32,14,3,3);rect('#ffffe4',33,14);
+  line('#cb4842',26,18,22,21+Math.round(s));line('#ffc077',27,18,23,21+Math.round(s));
+ }
+ return canvas;
+}
+function visitorsReady(){
+ for(const kind of ['crab','jelly']){
+  const canvas=pixelArt(kind),map=new THREE.CanvasTexture(canvas);
+  map.colorSpace=THREE.SRGBColorSpace;map.minFilter=map.magFilter=THREE.NearestFilter;map.generateMipmaps=false;
+  const o=new THREE.Mesh(new THREE.PlaneGeometry(1.02,.816),new THREE.MeshBasicMaterial({map,alphaTest:.02,transparent:true,depthWrite:false,clippingPlanes:tankClip,side:THREE.DoubleSide}));
+  scene.add(o);visitors.push({kind,o,material:o.material,map,phase:0,key:'',last:clock,art:new Map(),travel:0});
+ }
+}
+function visit(){
+ for(const a of visitors){
+  const {o,kind,map}=a,state=habitat[kind],busy=state==='working',dt=Math.max(0,Math.min(.1,clock-a.last));a.last=clock;
+  o.visible=state!=='off';if(!o.visible)continue;
+  a.phase+=dt*(busy?1.05:state==='needsAttention'?.6:.28);
+  const frame=Math.floor(a.phase*8)%8,key=state+frame;
+  if(key!==a.key){
+   if(!a.art.has(key))a.art.set(key,pixelArt(kind,frame,state));
+   a.key=key;map.image=a.art.get(key);map.needsUpdate=true;
+  }
+  if(kind==='crab'){
+   a.travel+=dt*(busy?.29:.14);
+   const u=Math.max(-1,Math.min(1,1.45*Math.sin(a.travel)));
+   const offset=1.45*u*(1.5-.5*u*u);
+   o.position.set(-2.7+offset,bedLevel+.31+.01*Math.sin(a.phase*6.28),frontBound-.54);
+  }else{
+   const pulse=a.phase*Math.PI*2;
+   o.position.set(2.35+1.28*Math.sin(clock*.24),5.6+.43*Math.sin(.35*clock)+.12*Math.sin(pulse)-.035*Math.sin(2*pulse),frontBound-1.7);
+   o.rotation.z=.09*Math.cos(clock*.24);
+  }
+ }
+}
+let wreck;
+function decorate(){
+ wreck=null;
+ details();
+ function solid(w,h,d,c,x,y,z){
+  const part=box(w,h,d,c,x,bedLevel+y,z);
+  Object.assign(part.userData,{solid:true,hardscape:true,climbable:true});return part;
+ }
+ if(habitat.theme===0){
+  for(const [kind,x,z,yaw,k] of [['wreck',2.7,.08,-.21,.96],['pirate-chest',.30,2.58,.18,.66]]){
+   const prop=AquariumKitschOrnamentsV1.create(THREE,{kind,cmPerUnit});
+   prop.group.rotation.y=yaw;prop.group.scale.setScalar(k);
+   const bounds=new THREE.Box3().setFromObject(prop.group);
+   prop.group.position.set(x-(bounds.max.x+bounds.min.x)*.5,bedLevel-.025-bounds.min.y,z-(bounds.max.z+bounds.min.z)*.5);
+   wreck.add(prop.group);geometries.push(...prop.geometries);maps.push(...prop.maps);prop.materials.forEach(rememberMaterial);
+  }
+ }else if(habitat.theme===1){
+  const stone=material(0xb4b3a5,pixelMap(['#c4c4b9','#b6b5a8','#c7c4b7','#aaa99e'],'gravel',55)),edge=material(0x545e60);
+  for(const [x,h,z,w] of [[-3.7,3.3,-1.1,3.5],[1.35,2.3,.3,3.2],[3.5,4.3,-1.7,2.9]]){
+    for(const side of [-1,1])solid(.48,h,1.3,stone,x+side*(w-.48)/2,h/2,z);
+    solid(w+.34,.49,1.56,stone,x,h+.24,z);solid(w,.12,1.33,edge,x,h-.06,z);
+    for(let i=0;i<4;i++)solid(.2,.25,.9,edge,x-.85+i*.56,h+.59,z-.1);
+  }
+  for(let i=0;i<6;i++)solid(1.6,.2*(i+1),.44,stone,-3.7,.1*(i+1),2.2-.44*i);
+ }
+}
+function details(){
+ const moss=material(0x638951),dark=material(0x2f563a),gold=material(0xffc65e),aged=material(0x638082);
+ function leaf(x,y,z,h,w,lean,c){
+  const o=mesh(new THREE.OctahedronGeometry(1),c,x,y+h*.42,z);
+  o.scale.set(w,h*.58,w*.66);o.rotation.z=lean;o.rotation.y=x*2;
+ }
+ function clump(x,z,height,offset=0){
+  for(let j=0;j<9;j++){
+   const h=height*(.52+.38*Math.sin(j*5+x));
+   leaf(x+(j-4)*.085,bedLevel+offset,z+.14*Math.sin(j),h,.10+(j%3)*.035,(4-j)*.20,j%3?dark:moss);
+  }
+ }
+ if(habitat.theme===0){
+  const first=world.children.length;
+  const iron=material(0x293436),rope=material(0x9c7951),red=material(0x8d3429);
+  const canvas=document.createElement('canvas');canvas.width=32;canvas.height=24;
+  const g=canvas.getContext('2d');
+  for(let i=0;i<32;i++){
+   g.fillStyle=['#c89467','#b3865b','#a87552','#b18860'][Math.floor(i/4)%4];
+   g.fillRect(i,0,1,Math.round(20-3*Math.cos(i*.23)-(i%9===0?6:i%4)));
+  }
+  g.fillStyle='#643935';g.fillRect(10,5,12,7);g.fillRect(12,3,8,2);g.fillRect(13,12,6,3);
+  g.fillStyle='#e5ba81';g.fillRect(12,7,3,3);g.fillRect(17,7,3,3);g.fillRect(15,11,2,2);
+  const skin=new THREE.CanvasTexture(canvas);skin.colorSpace=THREE.SRGBColorSpace;skin.minFilter=skin.magFilter=THREE.NearestFilter;maps.push(skin);
+  const sailMat=material(0xffffff,skin);sailMat.side=THREE.DoubleSide;sailMat.alphaTest=.5;
+  const canvasSail=mesh(new THREE.PlaneGeometry(2.1,1.58),sailMat,3.59,bedLevel+2.1,.16);canvasSail.rotation.y=-.21;
+  for(let j=0;j<8;j++)box(.105,.45-j*.049,.06,red,3.74-j*.1,bedLevel+3.36+.07*Math.cos(j*.7),.04);
+  function cable(x,y,z,a,b,c){
+   const start=new THREE.Vector3(x,y,z),end=new THREE.Vector3(a,b,c),delta=end.clone().sub(start),mid=start.add(end).multiplyScalar(.5);
+   const cord=box(.025,delta.length(),.025,rope,mid.x,mid.y,mid.z);
+   cord.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+  }
+  cable(3.75,bedLevel+3.35,.08,1.01,bedLevel+1.32,.54);
+  cable(3.75,bedLevel+3.35,.08,5.16,bedLevel+1.26,.64);
+  for(let i=0;i<12;i++)box(.105,.058,.084,gold,.02+(i%4)*.16,bedLevel+.87+Math.floor(i/4)*.06,3.17-(i%3)*.10);
+  for(let j=0;j<5;j++){
+   const x=.04+j*.22,z=3.54-Math.sin(j)*.14;
+   mesh(new THREE.CylinderGeometry(.078,.08,.04,8),gold,x,bedLevel+.063,z);
+  }
+  wreck=new THREE.Group();
+  for(const child of world.children.slice(first))wreck.add(child);
+  world.add(wreck);
+  for(let [x,z,h] of [[-5.85,1,3.2],[-5,2.6,1.6],[5.6,1.7,2.8],[4.55,2.2,1.3],[-.9,2.1,1.5],[1.42,2.83,1.15]])clump(x,z,h);
+  for(let i=0;i<7;i++)plant(-5.9+i*.56,-1.84,2.5+Math.sin(i*4)*1.25,i%3===2,221+i);
+  for(let i=0;i<4;i++)plant(4.4+i*.45,-1.84,2.6+Math.sin(i*2),false,625+i);
+ }else if(habitat.theme===1){
+  for(const [x,h,z,w] of [[-3.7,3.3,-1.1,3.5],[1.35,2.3,.3,3.2],[3.5,4.3,-1.7,2.9]]){
+   for(let side of [-1,1])for(let layer=0;layer<4;layer++){
+    const y=bedLevel+.38+layer*(h-.54)/4;
+    box(.49,.035,1.31,aged,x+side*(w-.48)/2,y,z);
+   }
+   clump(x-w/2+.1,z,h*.39,h+.49);
+   clump(x+w/2,z+1.1,1.5);
+  }
+ }else if(habitat.theme===2){
+  for(let i=0;i<17;i++)plant(-5.7+i*.69,-1.5,3.35+1.4*Math.cos(i*.5),i>4&&i<10,817+i);
+  for(let x of [-5.7,-4.7,2.3,3.9,5.5])clump(x,2.4,1.5);
+ }
+}
+
+const forms=[[1,1],[.6,1],[1,.6]];
+function frameTank(){
+ const [sx,sy]=forms[habitat.shape];
+ habitat.sx=sx;habitat.sy=sy;
+}
+function drawHabitat(subject){
+ const {sx,sy}=habitat;
+ if(sx===1&&sy===1)return renderer.render(scene,previewCamera(subject));
+ // Only transform the draw pass. Contacts and checkpoints stay in tank coordinates.
+ const bodies=[...fish,...shrimps,...snails];
+ const roots=[world,basicEquipment?.dryGroup,equipmentConnections?.group].filter(o=>o&&(o.parent===scene||o.parent===roomArt?.group));
+ if(wreck){
+  const ratio=sx<1?.67:.84;
+  wreck.scale.set(ratio/sx,ratio/sy,ratio);
+  wreck.position.set(2.7*(1-ratio/sx),bedLevel*(1-ratio/sy),.15);
+ }
+ const inverse=new THREE.Matrix4().makeScale(1/sx,1/sy,1);
+ const scale=new THREE.Vector3(sx,sy,1);
+ for(const root of roots)root.scale.copy(scale);
+ for(const {o} of bodies){
+  o.updateMatrix();o.matrixAutoUpdate=false;
+  o.matrix.premultiply(inverse).setPosition(o.position);
+ }
+ for(const {o} of visitors)o.position.multiply(scale);
+ for(const l of tankLights){l.position.multiply(scale);l.target.position.multiply(scale)}
+ tankClip[0].constant=tankClip[1].constant=innerHalf*sx;
+ try{
+  scene.updateMatrixWorld();
+  renderer.render(scene,previewCamera(subject));
+ }finally{
+  if(wreck){wreck.scale.setScalar(1);wreck.position.setScalar(0)}
+  for(const root of roots)root.scale.setScalar(1);
+  for(const {o} of bodies)o.matrixAutoUpdate=true;
+  for(const {o} of visitors)o.position.divide(scale);
+  for(const l of tankLights){l.position.divide(scale);l.target.position.divide(scale)}
+  tankClip[0].constant=tankClip[1].constant=innerHalf;
+  world.updateMatrixWorld(true);
+ }
+}
+
+
 const camera=new THREE.PerspectiveCamera(29.5,Math.max(1,innerWidth)/Math.max(1,innerHeight),.1,100);
 const metric=AquariumMetricScale,cmPerUnit=metric.cmPerUnit;
 const tankHalf=metric.tank.halfWidth,innerHalf=tankHalf-metric.tank.glass,frontZ=metric.tank.frontZ,outerBack=metric.tank.backZ;
@@ -286,6 +520,7 @@ function plant(x,z,height,purple=false,seed=1){
 }
 function spriteFrames(kind,color='red',stage='adult',pane='floor'){
  const create=phase=>{
+  if(kind==='fish'&&(color==='red'||color==='chili'))return {canvas:pixelArt('fish',phase),anchorX:23,anchorY:16,frameCount:8};
   if(assets.cleaners==='contact'&&(kind==='otocinclus'||kind==='snail')){
    const art=(kind==='otocinclus'||color==='nerite'||pane!=='floor'?AquariumCleanerPaneArt:AquariumCleanerPosesV2).createSprite(kind==='otocinclus'?'otocinclus':color,phase,'daylight','natural',{pane:pane==='floor'?'front':pane});art.metrics=AquariumCleanerScaleAdapter.metrics(art);return art;
   }
@@ -969,12 +1204,12 @@ function build(){
  const baseWoodNodes=world.children.slice(woodStart),rockStart=world.children.length;
  // Layered slate rather than smooth boulders.
  const rx=visibleWidth*.25;
- if(assets.decor==='none'){if(assets.rock==='slate')rockStack(rx,-.3,1.35);
+ if(habitat.theme>1&&assets.decor==='none'){if(assets.rock==='slate')rockStack(rx,-.3,1.35);
  else if(assets.rock==='river'){contact(rx,-.3,2.1,1.4,.25);const boulder=mesh(new THREE.DodecahedronGeometry(1,0),material(0x81908a),rx,1.05,-.3);boulder.userData.solid=true;boulder.scale.set(1.95,1.12,1.3);boulder.rotation.set(.1,.28,-.13);const foot=mesh(new THREE.DodecahedronGeometry(1,0),material(0x637772),rx-1.3,.43,.55);foot.userData.solid=true;foot.scale.set(.8,.36,.65);}}
  // Stone-only layouts balance the main boulder with a smaller outcrop where the wood would stand.
- if(assets.wood==='none'&&assets.decor==='none'&&assets.rock==='river'){contact(wx,-.2,1.9,1.2,.22);const second=mesh(new THREE.DodecahedronGeometry(1,0),material(0x73857f),wx,.78,-.2);second.name='stone-outcrop-main';second.userData.solid=true;second.scale.set(1.45,.84,1.05);second.rotation.set(-.08,-.35,.11);const third=mesh(new THREE.DodecahedronGeometry(1,0),material(0x5f726d),wx+1.25,.34,.5);third.name='stone-outcrop-small';third.userData.solid=true;third.scale.set(.7,.3,.55);third.rotation.set(.05,.6,.08);}
+ if(habitat.theme>1&&assets.wood==='none'&&assets.decor==='none'&&assets.rock==='river'){contact(wx,-.2,1.9,1.2,.22);const second=mesh(new THREE.DodecahedronGeometry(1,0),material(0x73857f),wx,.78,-.2);second.name='stone-outcrop-main';second.userData.solid=true;second.scale.set(1.45,.84,1.05);second.rotation.set(-.08,-.35,.11);const third=mesh(new THREE.DodecahedronGeometry(1,0),material(0x5f726d),wx+1.25,.34,.5);third.name='stone-outcrop-small';third.userData.solid=true;third.scale.set(.7,.3,.55);third.rotation.set(.05,.6,.08);}
 
- if(assets.decor==='none'&&assets.rock!=='moss')mossPatch(rx-.2,assets.rock==='slate'?2.09:2.06,-.45,1.1);
+ if(habitat.theme>1&&assets.decor==='none'&&assets.rock!=='moss')mossPatch(rx-.2,assets.rock==='slate'?2.09:2.06,-.45,1.1);
  const baseRockNodes=world.children.slice(rockStart);
  plant(rx+.5,-1.8,2.7,true,18);plant(rx+1.8,1.4,1.3,false,22);plant(wx-1.65,1.5,1.45,false,8);plant(wx+1.2,.6,1.05,false,12);
  for(let i=bedContentsStart;i<world.children.length;i++)if(!world.children[i].userData.substratePlant)world.children[i].position.y+=bedLevel-.12;
@@ -1160,6 +1395,7 @@ function build(){
  if(assets.plants==='varied')for(const [i,[species,x,z,growth]]of [['vallisneria',-.12,-1.45,1],['vallisneria',.12,-1.45,.91],['alternanthera',.13,1.65,1],['alternanthera',-.10,1.6,.75]].entries()){
   const a=AquariumPlantVarieties.create(THREE,{species,seed:913+i*27,growth});a.group.position.set(visibleWidth*x,bedLevel,z);world.add(a.group);for(const m of a.materials)rememberMaterial(m);geometries.push(...a.geometries);maps.push(...a.maps);variedPlants.push(a);plants.push({g:a.group,phase:i,sway:false});
  }
+ if(habitat.theme<6)decorate();else wreck=null;
  resolvePlantClearance();
  presetAssemblies=AquariumPresetAssemblies.create(THREE,{world,cmPerUnit,centerZ});
  for(const [i,p]of plants.entries())if(p.g.parent===world)presetAssemblies.add({id:'base-plant-'+i,assetId:['vallisneria','alternanthera'].includes(p.g.userData.species)?p.g.userData.species:(p.g.name.startsWith('rock-mounted-')?'anubias':p.sway===false?'anubias':'classic-stem'),objects:[p.g],anchor:p.g.position.clone()});
@@ -1198,7 +1434,10 @@ function build(){
 function applyCamera(){
  const framing=metric.camera(camera.aspect);eyeHeight=framing.eyeHeight;eyeDepth=framing.eyeDepth;matchedFov=framing.fov;
  camera.fov=matchedFov;camera.position.set(0,eyeHeight,eyeDepth);camera.lookAt(0,eyeHeight,0);camera.updateProjectionMatrix();
- camera.projectionMatrix.elements[9]=2*horizon-1;
+ const m=camera.projectionMatrix.elements;
+ const [sx,sy]=forms[habitat.shape];
+ const zoom=habitat.fit===0?1:habitat.fit===1?Math.min(camera.aspect*framing.verticalSpan/(15*sx),framing.verticalSpan/(9.15*sy)):Math.min(camera.aspect*framing.verticalSpan/(13*sx),framing.verticalSpan/(7.55*sy));
+ m[0]*=zoom;m[5]*=zoom;m[9]=habitat.fit?2*(4.2*sy-eyeHeight)*zoom/framing.verticalSpan:2*horizon-1;
  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();camera.updateMatrixWorld();
  for(const a of [...fish,...shrimps,...snails]){if(a.surfaceMotion?.surface==='glass')orientGlassAnimal(a);else{a.o.quaternion.copy(camera.quaternion);if(!a.life.alive&&a.corpseId)a.o.rotateZ(Math.PI);}}
 }
@@ -1477,7 +1716,7 @@ function applyLighting(){
  const p=palettes[lightPreset];ambient.intensity=.025+.35*roomLevel;fill.intensity=.55*roomLevel;
  for(const light of tankLights){light.color.setHex(p.color);light.intensity=light.userData.unitIntensity*p.power*lightOutput;light.castShadow=light.userData.castsTankShadow&&p.power>0;}
  for(let i=0;i<lampEmitters.length;i++)lampEmitters[i].material.color.setHex(p.emitter).multiplyScalar(p.power?Math.min(1,tankLights[i].userData.powerWeight)*Math.pow(p.power*lightOutput,.3):.2+.8*roomLevel);
- const animals=[...fish,...shrimps,...snails],special=new Set([...animals.map(a=>a.material),...lampEmitters.map(o=>o.material)]);
+ const animals=[...fish,...shrimps,...snails,...visitors],special=new Set([...animals.map(a=>a.material),...lampEmitters.map(o=>o.material)]);
  const unlit=mats.filter(m=>m.isMeshBasicMaterial&&!m.vertexColors&&!special.has(m));
  for(const m of unlit)if(!m.userData.lightingBase)m.userData.lightingBase=m.color.clone();
  const sceneGain=Math.min(1,.002+.43*roomLevel+.60*p.power*lightOutput),roomGain=.002+.998*roomLevel;
@@ -1544,6 +1783,45 @@ let lastPortraitTime = -Infinity,
   chosenView = 'tank',
   chosenID = null;
 const livingShrimp = (a) => a.life.alive && a.o.visible;
+const sceneOptions=['cove','brutalist','dutch','moss','stone','driftwood','saved'];
+const roomOptions=['automatic','studio','afterDark','concrete'];
+const agentStates=['off','idle','working','needsAttention','done','error'];
+let savedSetup=null,savedRoom=null;
+function applyHabitat(request){
+ const theme=sceneOptions.indexOf(request.scene??'saved');
+ const shape=['rectangle','square','shallow'].indexOf(request.shape??'rectangle');
+ const fit=['room','fit','close'].indexOf(request.size??'room');
+ const room=roomOptions.indexOf(request.room??'automatic');
+ const crab=request.crab??'off',jelly=request.jelly??'off';
+ if(Math.min(theme,shape,fit,room)<0||!agentStates.includes(crab)||!agentStates.includes(jelly))return false;
+ const changed=theme!==habitat.theme,refit=shape!==habitat.shape||fit!==habitat.fit;
+ Object.assign(habitat,{theme,shape,fit,crab,jelly});
+ frameTank();
+ if(changed){
+  if(theme===6){
+   Object.assign(assets,savedSetup.assets);
+   ({sceneStyle,layoutId,designerLayout}=savedSetup);
+   savedSetup=null;
+   build();
+  }else{
+   savedSetup??={assets:{...assets},sceneStyle,layoutId,designerLayout};
+   loadLayout(['driftwood-stone','iwagumi','dutch-garden','moss-jungle','iwagumi','driftwood-stone'][theme]);
+  }
+ }
+ if(refit)applyCamera();
+ if(room!==habitat.room){
+  if(room===0){
+   setRoomFinish(savedRoom.finish);setRoomMode(savedRoom.mode);
+   if(savedRoom.mode!=='auto')setRoomLight(savedRoom.level);
+   savedRoom=null;
+  }else{
+   savedRoom??={finish:roomFinish,mode:roomMode,level:roomLevel};
+   setRoomFinish(['','neutral','charcoal','concrete'][room]);setRoomMode(room===2?'off':'on');
+  }
+  habitat.room=room;
+ }
+ return true;
+}
 function present(request) {
   if (
     !request ||
@@ -1553,6 +1831,7 @@ function present(request) {
       (typeof request.shrimpID !== 'string' || !request.shrimpID || request.shrimpID.length > 256))
   )
     return false;
+  if(!applyHabitat(request))return false;
   const previousLight = displayLight();
   if (request.view !== presentation.view) director = { id: null, until: 0, next: clock + 12 };
   presentation = { view: request.view, lighting: request.lighting, shrimpID: request.shrimpID ?? null };
@@ -1652,6 +1931,7 @@ function showPortrait(a, view) {
   portraitCanvas.getContext('2d').drawImage(frame, 0, 0);
 }
 function render() {
+  visit();
   const subject = sceneSubject();
   chosenID = subject?.life.id ?? null;
   chosenView = !subject
@@ -1664,7 +1944,7 @@ function render() {
     showPortrait(subject, chosenView);
   } else {
     if (portraitCanvas) portraitCanvas.hidden = true;
-    renderer.render(scene, previewCamera(subject));
+    drawHabitat(subject);
   }
   renderedFrames++;
   updateJarTarget();
@@ -2043,5 +2323,5 @@ function stockInventory(){
 }
 function landmarks(){camera.updateMatrixWorld();const points={floorBack:[0,bedLevel,backBound],floorFront:[0,bedLevel,frontBound],bottomLeft:[-tankHalf,0,4.04],bottomRight:[tankHalf,0,4.04],frontTopLeft:[-tankHalf,8.4,4.04],frontTopRight:[tankHalf,8.4,4.04],rearTopLeft:[-tankHalf,8.4,outerBack],rearTopRight:[tankHalf,8.4,outerBack],lamp:[0,9.36,-.4],foodJarTop:[-visibleWidth*.29,10.35,-.4],surfaceBack:[0,waterLevel,backBound],surfaceFront:[0,waterLevel,frontBound],filterOutlet:[filterOutlet.x,filterOutlet.y,filterOutlet.z],woodTop:[-visibleWidth*.29-.35,6.4+bedLevel-.12,-.7]};return Object.fromEntries(Object.entries(points).map(([name,p])=>{const v=new THREE.Vector3(...p).project(camera);return[name,{x:Math.round((v.x*.5+.5)*1000)/10,y:Math.round((.5-v.y*.5)*1000)/10}];}));}
 window.aquariumStudy={present,get shot(){return {view:chosenView,id:chosenID};},followShrimp,loadLayout,get detachedFoodCount(){return pellets.filter(p=>p.o.parent!==world).length;},get stoneOutcrops(){return['stone-outcrop-main','stone-outcrop-small'].filter(n=>world.getObjectByName(n));},exportTank,prepareSettings,addStock,reconcileStockPose,prepareStockRemovalHistory,prepareStockRestoration,prepareStockRemoval,restoreTankJSON,applyPresetObjects,applyEquipmentObjects,get equipment(){return equipmentState();},applyPlacedObjects,maintainTank,applyDesigner,get designer(){return designerState();},setGlassPane,setPumpOutput,setSceneStyle,setSurfaceMode,setRoomFinish,setLightSpread,setLightOutput,setEcologyRate,previewLifeEvent,setAsset,setCondition,setConditionMode,setResolution,setFrameRateCap,setRasterCeiling,setView,setFraming,setLight,setRoomLight,setTankLightCount,setRoomMode,setMotion,setMode,feed,info:()=>window.aquariumStudy.state,get state(){return{layoutId:currentLayoutId(),presetRevision,equipment:equipmentState(),water:{...water.readings(),elapsedSeconds:water.snapshot().elapsedSeconds,volumeL:50,volumeBasis:'authored effective water volume estimate; excludes tank glass, substrate and hardscape',massBasis:'mg nitrogen; 4 mg-N per dissolved game waste unit'},presetObjects:presetAssemblies?.snapshot()||[],designer:designerState(),glass:{panes:['front','left','right','back'],attachments:[...fish,...shrimps,...snails].filter(a=>a.surfaceMotion?.surface==='glass').map(a=>({id:a.life.id,pane:a.surfaceMotion.pane,pose:a.frames[0].pose||'legacy'}))},projection:{kind:'perspective',worldSizeChangesWithDepth:false},botanical:{species:botanicalArt?.assets.map(a=>a.species)||[],omitted:botanicalArt?.omitted||[],contacts:botanicalArt?.grazeSites.length||0},physical:{cmPerUnit,tankCm:{width:60,depth:36,height:36,glass:.6,bed:5,water:34.5},scaleStatus:'metric-reference',parts:physicalParts},sceneStyle,current:{output:pumpOutput},breeding:{broods:breeding.broods.length,eggs:breeding.eggs.reduce((n,b)=>n+b.count,0),young:breeding.offspring.length,stats:breeding.stats},navigation:{...(surfaceNavigation?.stats||{nodes:0}),canopySites:navigationSites.filter(s=>s.id?.startsWith('canopy-')).length},rasterHeight,surface:{mode:surfaceMode,impacts:surfaceStudy?.group.children.filter(o=>o.visible).length||0},premium:{implemented:!!premiumEquipment,carpet:!!lushPlants,floaters:lushPlants?.floaters.length||0},room:{finish:roomFinish,implemented:!!roomArt},ecology:{seconds:ecology.seconds,rate:ecologyRate,stats:{...ecology.stats},animals:ecology.animals.map(a=>({id:a.id,kind:a.kind,variant:a.variant??null,species:a.species,state:a.state,alive:a.alive,hunger:a.hunger,health:a.health})),deposits:ecology.deposits.length},condition:{...waterCondition?.state,mode:conditionMode},assets:{...assets},inventory:{tank:1,gravel:1,rock:assets.decor==='none'?1:0,ornament:assets.decor!=='none'?1:0,driftwood:1,fixture:1,thermometer:1,plantSpecies:sceneStyle==='lush'?4:2,filter:1,...stockInventory()},lighting:{depthSpread:lightSpread,output:lightOutput,shadows:renderer.shadowMap.enabled,shadowResolution:512,source:'Downward LED banks',roomLevel,roomMode,banks:tankLightCount,ambient:ambient.intensity,fill:fill.intensity,key:tankLights.reduce((sum,light)=>sum+light.intensity,0),shadowSources:tankLights.filter(light=>light.castShadow).length},direction:'B',view,framing,mode,preset,motion:enabled,clock,collisions:{solids:collisionWorld?.count||0,settled:pellets.filter(p=>p.settled).length,solidLandings:pellets.filter(p=>p.o.userData.landedOn==='solid').length},feeding:{automaticCount:automaticFeedCount,manualCount:manualFeedCount,lastReason:lastFeedReason,nextDue:nextFeedDue,sequence:feedSequence},renderer:'Actual pixel-textured 3D with shared A/B sprite billboards',renderedFrames,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,camera:{kind:'PerspectiveCamera',fov:camera.fov,position:[0,eyeHeight,eyeDepth],target:[0,eyeHeight,0],pitchDegrees:0,horizonPercent:horizon*100,aspect:camera.aspect},world:{width:worldWidth,floorY:bedLevel,floorBackZ:backBound,floorFrontZ:frontBound,waterY:waterLevel,waterBackZ:backBound,waterFrontZ:frontBound},landmarks:landmarks()};}};
-resize();setRoomMode('auto');setView('front');setMode('desktop');setMotion(enabled);parent.postMessage({type:'aquarium-ready',scene:'b',renderer:'Three.js WebGL'},'*');
+visitorsReady();frameTank();resize();setRoomMode('auto');setView('front');setMode('desktop');setMotion(enabled);parent.postMessage({type:'aquarium-ready',scene:'b',renderer:'Three.js WebGL'},'*');
 })();

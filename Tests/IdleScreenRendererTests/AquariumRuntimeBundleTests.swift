@@ -12,6 +12,38 @@ extension WebGLSurfaceSuites {
     .enabled("WebGL is unavailable on this runner") { await WebGLCapability.shouldRun() })
   @MainActor
   struct AquariumRuntimeBundleTests {
+    @Test func habitatChangesRetainStockAndRestoreLayout() async throws {
+      let surface = IdleScreenAquariumWebSurface()
+      defer { surface.releaseResources() }
+      try await surface.loadRetryingTransientWebGLFailure(
+        sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
+      let result = try await surface.view.evaluateJavaScript(
+        """
+        (() => {
+          const host = window.idleScreenScene;
+          const snapshot = () => {
+            const {layout,animals,objects,placedObjects,settings} = host.editorSnapshot();
+            return JSON.stringify([layout,animals.map(a => a.id).sort(),objects,placedObjects,settings.room]);
+          };
+          const base = {view:'tank',lighting:'original'};
+          if (!host.present(base)) return false;
+          const before = snapshot();
+          const ids = () => host.shrimpStock().map(a=>a.id).sort().join(',');
+          const start = ids();
+          if (!start || host.present({...base,shape:'bad'}) || host.present({...base,jelly:'unknown'}))
+            return false;
+          for (const [i,scene] of ['cove','brutalist','dutch','moss','stone','driftwood'].entries()) {
+            const shape = ['rectangle','square','shallow'][i%3];
+            const state = ['idle','working','needsAttention','error','done','off'][i];
+            if (!host.present({...base,scene,shape,room:'afterDark',size:'fit',crab:state,jelly:state})
+              || ids() !== start) return false;
+          }
+          return host.present(base) && snapshot() === before;
+        })()
+        """)
+      #expect(result as? Bool == true)
+    }
+
     @Test func lampMounts() async throws {
       let surface = IdleScreenAquariumWebSurface()
       defer { surface.releaseResources() }
