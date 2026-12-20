@@ -5,6 +5,13 @@ All notable changes to idlescreen are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-20
+
+### Added
+
+- Choose a room, tank shape, framing and scene for the main display or other displays. Switch back to My layout to see the tank you built.
+- When agent overlays are enabled, Claude appears as a crab and Codex as a moon jelly. They move quietly between tasks.
+
 ### Changed
 
 - Choose a screen saver in the gallery. Preview and save drafts before applying them. Find Displays, Agent Overlays and Diagnostics in Settings.
@@ -436,7 +443,8 @@ Initial public release.
 - Private planning, raw evidence, design exports, and legacy recovery material
   are no longer part of the public source tree.
 
-[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/CodesWhat/idlescreen/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/CodesWhat/idlescreen/compare/v0.6.3...v0.7.0
 [0.6.3]: https://github.com/CodesWhat/idlescreen/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/CodesWhat/idlescreen/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/CodesWhat/idlescreen/compare/v0.6.0...v0.6.1
