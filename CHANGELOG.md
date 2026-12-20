@@ -19,6 +19,11 @@ All notable changes to idlescreen are documented here. The project follows
 - Switch aquarium views, follow individual shrimp and manage the shared tank. Fish coast through turns and glass grazers pivot more slowly.
 - Preview the updated agent characters in Settings. New setups hide message text by default.
 
+### Fixed
+
+- After an interrupted save, Studio recovers the matching gallery library before a Settings change can replace its revision.
+- Studio opens the aquarium preview with the selected view and hides agent residents during quiet hours without reopening the preview.
+
 ## [0.6.3] - 2026-12-16
 
 ### Changed

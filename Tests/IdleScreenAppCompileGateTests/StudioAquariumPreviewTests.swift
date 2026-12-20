@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import IdleScreenCore
 import IdleScreenRenderer
 import Testing
 
@@ -105,6 +106,46 @@ struct StudioAquariumPreviewTests {
     #expect(surface.budgets.first?.fps == 30 && surface.budgets.first?.ceiling == 648)
     #expect(surface.events == ["load", "restore", "budget", "resume"])
     #expect(!surface.released)
+  }
+
+  @Test func theFirstFrameUsesTheSelectedViewBeforeResume() async {
+    let surface = FakePreviewSurface()
+    let preview = IdleScreenStudioAquariumPreview(
+      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { Data([1]) },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
+    let initial = IdleScreenAquariumWebSurface.Presentation(view: "macro", shrimpID: "shrimp-1")
+    surface.onResume = { [weak surface] in
+      #expect(surface?.presentations == [initial])
+    }
+    preview.start(presentation: initial)
+    await waitFor(preview, .running)
+    #expect(preview.phase == .running)
+    #expect(surface.presentations == [initial])
+  }
+
+  @Test func quietHoursChangeResidentsWithoutRestartingThePreview() async throws {
+    let surface = FakePreviewSurface()
+    let preview = IdleScreenStudioAquariumPreview(
+      makeSurface: { surface }, sceneURL: { sceneURL }, readCheckpoint: { nil },
+      reduceMotion: { false }, observeReduceMotion: { _ in {} })
+    let agents = IdleScreenAgentIntegrationConfiguration(
+      codexEnabled: true, claudeEnabled: true, quietHours: .init(startMinute: 600, endMinute: 601))
+    let aquarium = IdleScreenConfiguration.default.creative.aquarium
+    let start = try #require(
+      Calendar.current.date(
+        from: DateComponents(
+          year: 2026, month: 12, day: 20, hour: 10)))
+    func at(_ offset: TimeInterval) -> IdleScreenAquariumWebSurface.Presentation {
+      aquarium.presentation(isPrimary: true, agents: agents, at: start.addingTimeInterval(offset))
+    }
+    preview.start(presentation: at(-1))
+    await waitFor(preview, .running)
+    for offset: TimeInterval in [-1, 0, 1, 59, 60] {
+      await preview.update(at(offset))
+    }
+    #expect(surface.presentations.map(\.jelly) == ["idle", "off", "idle"])
+    #expect(surface.presentations.map(\.crab) == ["idle", "off", "idle"])
+    #expect(surface.events == ["load", "budget", "resume"])
   }
 
   @Test func changingViewsReusesTheRunningTank() async {

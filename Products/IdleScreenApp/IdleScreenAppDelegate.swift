@@ -53,6 +53,9 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    if IdleScreenAppModel.shared.configurationLoadFailure == nil {
+      navigation.workspace.recoverPendingCommit(active: IdleScreenAppModel.shared.configuration)
+    }
     DesignFontRegistry.registerAtLaunch()
     navigation.openPreferences = { [weak self] in self?.presentSettings() }
     logger.info("Application did finish launching")
