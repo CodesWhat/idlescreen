@@ -1574,9 +1574,13 @@ function registerEquipment(asset,connections){
 }
 function equipmentEffects(outlet){Object.assign(filterOutlet,outlet);for(const bubble of bubbles){bubble.x=filterOutlet.x;bubble.z=filterOutlet.z;}}
 function applyEquipmentObjects(message){
+ if(mode!=='desktop')return{revision:presetRevision,error:'Open the basic tank editor before editing equipment'};
+ return installEquipmentObjects(message);
+}
+function installEquipmentObjects(message){
  let candidate=null,connections=null,staged=null,previous=null,committed=false;const revision=presetRevision;
  try{
-  if(mode!=='desktop'||!designerActive||sceneStyle!=='basic'||!basicEquipment)throw new Error('Open the basic tank editor before editing equipment');
+  if(!designerActive||sceneStyle!=='basic'||!basicEquipment)throw new Error('Open the basic tank editor before editing equipment');
   if(!Number.isSafeInteger(message?.expectedRevision)||message.expectedRevision!==presetRevision)throw new Error('Preset revision is stale');
   if(!Array.isArray(message.objects)||message.objects.length!==3)throw new Error('All three equipment components are required');
   const poses={},seen=new Set();for(const item of message.objects){const definition=equipmentDefinitions[item?.id];if(!definition||item.assetId!==definition.assetId||seen.has(item.id))throw new Error('Unknown or duplicate equipment identity');if(!item.positionCm||Array.isArray(item.positionCm)||!['x','y','z'].every(key=>typeof item.positionCm[key]==='number'&&Number.isFinite(item.positionCm[key]))||!Number.isFinite(item.rotationY))throw new Error('Equipment edits require complete finite poses');seen.add(item.id);poses[definition.slot]={x:item.positionCm.x,y:item.positionCm.y,z:item.positionCm.z,rotationY:item.rotationY};}
@@ -1814,7 +1818,7 @@ function applyHabitat(request){
     presetAssemblies.apply(base);
     captureBaselineCollisions();
     if(equipment.length){
-     const result=applyEquipmentObjects({expectedRevision:presetRevision,objects:equipment});
+     const result=installEquipmentObjects({expectedRevision:presetRevision,objects:equipment});
      if(result.error)throw new Error(result.error);
     }
     validateRestoredBaseline(defaults);

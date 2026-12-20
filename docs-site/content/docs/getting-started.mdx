@@ -18,6 +18,13 @@ brew install --cask codeswhat/tap/idlescreen
 
 You can also download the DMG from the [latest GitHub release](https://github.com/CodesWhat/idlescreen/releases/latest). Gatekeeper and System Integrity Protection stay enabled either way.
 
+Before upgrading from 0.6.3, quit IdleScreen and back up
+`~/Library/Group Containers/group.com.idlescreen.shared/configuration.json`.
+Once 0.7.0 saves your settings, 0.6.3 can’t read the new format. To roll back,
+quit IdleScreen, reinstall 0.6.3 and restore the backup before opening the app.
+You’ll lose changes made since the backup. Without a backup, reopen 0.7.0
+to use your saved settings.
+
 Upgrade or remove it with:
 
 ```sh

@@ -194,6 +194,12 @@ struct AgentSpriteLatticeTests {
     slice.groundY = 210
     slice.viewport = .init(x: 0, y: 2.0 / 3, width: 1, height: 1.0 / 3)
     #expect(slice.scale == Self.geometry.scale)
+    slice.width = 1400
+    slice.columns = 140
+    slice.sceneColumns = 140
+    let bottom = slice.scale
+    slice.viewport = .init(x: 0, y: 0, width: 1, height: 1.0 / 3)
+    #expect(slice.scale == bottom)
   }
 
   @Test("short previews leave room for the entire status mark and jumping sprite")

@@ -765,12 +765,7 @@ final class IdleScreenCompanionCameraClient {
     guard mainWindowPresentationIsActive != nextState else { return }
     mainWindowPresentationIsActive = nextState
     if nextState {
-      if cameraPrivacyRoundTripPending {
-        cameraPrivacyRoundTripPending = false
-        replaceCameraAgent(preservingPreviewRequest: true)
-      } else {
-        beginVisibleSessionIfNeeded()
-      }
+      resumeVisibleSession()
     } else {
       // Moving to System Settings must release the live lease, but it is
       // not the same lifecycle boundary as closing the window. Preserve
@@ -825,7 +820,16 @@ final class IdleScreenCompanionCameraClient {
     guard settingsPresented != isActive else { return }
     settingsPresented = isActive
     guard isCameraDiagnosticsSelected else { return }
-    if isActive { beginVisibleSessionIfNeeded() } else { endVisibleSessionIfNeeded() }
+    if isActive { resumeVisibleSession() } else { endVisibleSessionIfNeeded() }
+  }
+
+  private func resumeVisibleSession() {
+    if cameraPrivacyRoundTripPending && isMainWindowOpen {
+      cameraPrivacyRoundTripPending = false
+      replaceCameraAgent(preservingPreviewRequest: true)
+    } else {
+      beginVisibleSessionIfNeeded()
+    }
   }
 
   func cameraDiagnosticsDidAppear() {

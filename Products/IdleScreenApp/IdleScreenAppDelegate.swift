@@ -146,6 +146,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
   }
 
   func applicationDidResignActive(_ notification: Notification) {
+    cameraClient.settingsPresentationDidChange(isActive: false)
     cameraClient.mainWindowPresentationDidChange(isActive: false)
   }
 

@@ -1030,6 +1030,9 @@ struct SaverWorkspaceTests {
     #expect(nav.setupSession.autoSkipEvaluated)
     #expect(!nav.setupSession.cameraSkipped)
     nav.workspace.open(.camera, active: .default)
+    var pinned = IdleScreenConfiguration.default
+    pinned.camera.selection = .device(uniqueID: "external")
+    #expect(nav.workspace.requiresCameraApply(pinned))
     nav.workspace.updatePreferredCamera("external")
     #expect(nav.workspace.requiresCameraApply(.default))
     #expect(!nav.workspace.requiresCameraApply(nav.workspace.configuration))

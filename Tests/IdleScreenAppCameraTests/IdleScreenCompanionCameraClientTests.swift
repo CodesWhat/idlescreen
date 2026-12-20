@@ -1299,6 +1299,22 @@ struct IdleScreenCompanionCameraClientTests {
     #expect(client.readinessSnapshot.authorization == .unknown)
   }
 
+  @Test func privacyReturnThroughSettingsReplacesHelperOnceWithoutPreview() {
+    let harness = Harness(registration: .enabled, defersReplacementCompletion: true)
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.settingsPresentationDidChange(isActive: true)
+    client.cameraDiagnosticsDidAppear()
+    client.openCameraPrivacySettings()
+    client.settingsPresentationDidChange(isActive: false)
+    client.mainWindowPresentationDidChange(isActive: false)
+    client.settingsPresentationDidChange(isActive: true)
+    #expect(harness.registerCallCount == 1)
+    #expect(!client.isPreviewLeaseAttached)
+    client.mainWindowPresentationDidChange(isActive: true)
+    #expect(harness.registerCallCount == 1)
+  }
+
   @Test("visible Health diagnostics publish the authenticated live agent snapshot")
   func settingsDiagnosticsWithoutPresentedMainWindow() throws {
     let harness = Harness(registration: .enabled)

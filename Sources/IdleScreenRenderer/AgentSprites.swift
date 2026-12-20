@@ -594,7 +594,10 @@ enum AgentSpriteLayout {
     var scale: Double {
       // Leave headroom for the full hop and marker even in a shallow preview.
       let sceneHeight = height / viewport.height
-      let available = min(sceneHeight / 48, (groundY + viewport.y * sceneHeight) / 30)
+      // Vertical slices can have different local floors. Reserve the same horizon on each.
+      let ground =
+        viewport.height < 1 ? sceneHeight * IdleScreenSceneFramingMask.horizonFraction : groundY
+      let available = min(sceneHeight / 48, ground / 30)
       return min(AgentSpriteLayout.scale(sceneColumns: sceneColumns), available / cellWidth)
     }
     /// Side of one lattice pixel, in points.

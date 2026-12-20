@@ -114,7 +114,8 @@ final class SaverWorkspace: SaverEditing {
 
   func requiresCameraApply(_ active: IdleScreenConfiguration) -> Bool {
     entry == .camera
-      && configuration.camera.preferredDeviceIdentifier != active.camera.preferredDeviceIdentifier
+      && (configuration.camera.selection != active.camera.selection
+        || configuration.camera.preferredDeviceIdentifier != active.camera.preferredDeviceIdentifier)
   }
 
   func close() { entry = nil }
