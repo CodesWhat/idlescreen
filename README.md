@@ -171,9 +171,11 @@ stays in the container and is reused on the next start.
 
 ## Roadmap
 
-The public [project roadmap](https://github.com/CodesWhat/idlescreen/blob/dev/v0.1/docs/ROADMAP.md) tracks shipped work, the current
-release, and remaining compatibility coverage. Detailed local evidence stays in
-the ignored `.planning/` tree and is never published.
+The [roadmap](https://github.com/CodesWhat/idlescreen/blob/dev/v0.1/docs/ROADMAP.md)
+tracks upcoming changes and compatibility work. The
+[project status](https://github.com/CodesWhat/idlescreen/blob/dev/v0.1/docs/PROJECT_STATUS.md)
+records releases and verification results. Both links follow the development
+branch so they include updates made after a release.
 
 ## Built With
 

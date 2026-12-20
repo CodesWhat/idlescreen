@@ -54,6 +54,8 @@ test.describe('content', () => {
     expect(await chips.allTextContents()).toEqual(patterns);
     await expect(page.getByRole('heading', { name: 'Pixel Materials' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Aquarium', level: 3 })).toBeVisible();
+    await expect(page.locator('#patterns')).toContainText('rectangular, square or shallow');
+    await expect(page.locator('#patterns')).toContainText('six scenes');
     for (const layout of ['Driftwood and Stone', 'Dutch Garden', 'Iwagumi', 'Moss Jungle']) {
       await expect(page.locator('#patterns')).toContainText(layout);
     }
