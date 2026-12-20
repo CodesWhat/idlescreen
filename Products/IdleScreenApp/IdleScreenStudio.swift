@@ -69,8 +69,8 @@ final class IdleScreenCompanionNavigation {
   let workspace: SaverWorkspace
   var settingsTab: CompanionSettingsTab = .general
   var showingSetup = false
-  func showSetup() {
-    setupSession.continueSetup()
+  func showSetup(fromCamera: Bool = false) {
+    if fromCamera { setupSession.reopenFromCameraCard() } else { setupSession.continueSetup() }
     settings(.general)
     showingSetup = true
   }
@@ -166,7 +166,6 @@ struct ContentView: View {
           }
         }
         .background(DesignPalette.surface)
-        .accessibilityIdentifier("destination-root-\(navigation.destination.id)")
       }
     }
     .background(DesignPalette.bg)
@@ -319,6 +318,9 @@ struct StudioView: View {
     }
     .onChange(of: navigation.previewDisplayIdentifier) { _, _ in
       reconcileCameraPreviewSurface()
+    }
+    .onChange(of: model.requiresCameraApply(activeModel.configuration)) { _, pending in
+      if pending { navigation.cameraPreviewPaused = true }
     }
     .onChange(of: previewUsesCamera) { _, _ in
       reconcileCameraPreviewSurface()
@@ -520,11 +522,15 @@ struct StudioView: View {
     return plan?.assignments.first(where: { !$0.isMirrorFollower })
   }
 
+  private var sampleRequested: Bool {
+    navigation.cameraPreviewPaused || model.requiresCameraApply(activeModel.configuration)
+  }
+
   private var previewUsesCamera: Bool {
     StudioCameraPreviewReconciliation.usesCamera(
       source: model.configuration.source,
       previewRole: previewAssignment?.role,
-      paused: navigation.cameraPreviewPaused
+      paused: sampleRequested
     )
   }
 
@@ -544,7 +550,7 @@ struct StudioView: View {
   }
 
   private var usesSample: Bool {
-    cameraSourceSelected && navigation.cameraPreviewPaused && !isQuietPreview
+    cameraSourceSelected && sampleRequested && !isQuietPreview
   }
 
   private var previewFrame: IdleScreenRendererCameraFrame? {
@@ -581,7 +587,7 @@ struct StudioView: View {
 
   private var cameraPillStatus: CameraPillStatus {
     if isQuietPreview { return .quiet }
-    if navigation.cameraPreviewPaused { return .paused }
+    if sampleRequested { return .paused }
     if previewRendererMode == .camera {
       return .live
     }
@@ -598,7 +604,7 @@ struct StudioView: View {
 
   private func reconcileCameraPreviewSurface() {
     if !previewUsesCamera {
-      if cameraSourceSelected && navigation.cameraPreviewPaused
+      if cameraSourceSelected && sampleRequested
         && cameraClient.isPreviewLeaseRequested
       {
         cameraClient.stopCameraPreview()
@@ -643,7 +649,7 @@ struct StudioView: View {
   private func performCameraSetupAction(_ action: CameraCardGuidance.Action) {
     switch action {
     case .openSetup:
-      navigation.showSetup()
+      navigation.showSetup(fromCamera: true)
     case .allowAccess, .openCameraPrivacy:
       cameraClient.performSetupCameraAction()
     case .openStatus:
@@ -743,7 +749,11 @@ struct StudioView: View {
           systemImage: navigation.cameraPreviewPaused ? "video" : "pause.fill"
         ) {
           navigation.cameraPreviewPaused.toggle()
-        }.accessibilityIdentifier("camera-preview-toggle").disabled(isQuietPreview)
+        }.accessibilityIdentifier("camera-preview-toggle")
+          .disabled(isQuietPreview || model.requiresCameraApply(activeModel.configuration))
+        if model.requiresCameraApply(activeModel.configuration) {
+          Text("Apply camera changes to preview.").font(.caption)
+        }
       }
       if !aquariumSelected && !isQuietPreview
         && !(aquariumPreviewWanted && aquariumPreview.isPresenting)

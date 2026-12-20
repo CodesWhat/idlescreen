@@ -1024,6 +1024,17 @@ struct ProcessHealthRefreshTests {
 @Suite("Gallery drafts")
 @MainActor
 struct SaverWorkspaceTests {
+  @Test func cameraSetupAndDraftSelection() {
+    let nav = IdleScreenCompanionNavigation()
+    nav.showSetup(fromCamera: true)
+    #expect(nav.setupSession.autoSkipEvaluated)
+    #expect(!nav.setupSession.cameraSkipped)
+    nav.workspace.open(.camera, active: .default)
+    nav.workspace.updatePreferredCamera("external")
+    #expect(nav.workspace.requiresCameraApply(.default))
+    #expect(!nav.workspace.requiresCameraApply(nav.workspace.configuration))
+  }
+
   @Test func everyTileIsReadOnlyUntilUse() throws {
     let fixture = try AgentModelFixture(now: Date())
     defer { fixture.removeScratchDirectory() }
@@ -1043,6 +1054,30 @@ struct SaverWorkspaceTests {
     }
     #expect(model.configuration == initial)
     #expect(!workspace.canUndo)
+  }
+
+  @Test func interruptedCommitRecoversOnlyMatchingVisualAndRevision() throws {
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    var active = IdleScreenConfiguration.default
+    active.source = .camera
+    active.revision = 7
+    let visual = try JSONSerialization.jsonObject(with: JSONEncoder().encode(SaverVisual(active)))
+    let pending: [String: Any] = [
+      "revision": 7, "visual": visual,
+      "library": ["drafts": ["camera": visual], "applied": [:]],
+    ]
+    for revision in [6, 7] {
+      active.revision = UInt64(revision)
+      defaults.set(
+        try JSONSerialization.data(withJSONObject: pending),
+        forKey: "studio.saverLibrary.v1.pending")
+      let workspace = SaverWorkspace(preferences: defaults)
+      workspace.open(.camera, active: active)
+      #expect(workspace.hasDraft(.camera) == (revision == 7))
+      #expect(defaults.data(forKey: "studio.saverLibrary.v1.pending") == nil)
+    }
   }
 
   @Test func durableDraftAndSingleCommitPreserveOtherSettings() throws {

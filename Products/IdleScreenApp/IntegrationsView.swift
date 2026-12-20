@@ -411,7 +411,7 @@ struct IntegrationsView: View {
         sample(
           $0, sampleState, integration.stateVisuals.style(for: sampleState),
           startedAt: previewStartedAt)
-      }
+      }.filter { $0.style != .hidden }
     }
     return [
       sample(

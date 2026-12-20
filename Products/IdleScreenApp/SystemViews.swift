@@ -61,7 +61,7 @@ struct StatusView: View {
     case .registerSaver, .repairSaver: model.registerExtension()
     case .openScreenSaverSettings: model.openScreenSaverSettings()
     case .openSetup:
-      navigation.showSetup()
+      navigation.showSetup(fromCamera: true)
     case .allowCamera: cameraClient.performSetupCameraAction()
     case .openCameraPrivacy: cameraClient.openCameraPrivacySettings()
     case .fixCamera: cameraClient.performRecommendedRepair()

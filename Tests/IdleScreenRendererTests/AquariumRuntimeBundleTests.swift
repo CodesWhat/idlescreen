@@ -850,6 +850,15 @@ extension WebGLSurfaceSuites {
         sceneURL: #require(IdleScreenAquariumRuntime.sceneURL))
       let reopened = try await restored.restoreTank(from: stable)
       #expect(reopened.equipmentObjects == moved)
+      let switched = try await restored.view.evaluateJavaScript(
+        """
+        ['dutch', 'saved'].every(scene =>
+          aquariumStudy.present({view:'tank',lighting:'original',scene,shape:'square'}))
+        """)
+      #expect(switched as? Bool == true)
+      let returned = try await restored.editorSnapshot()
+      #expect(returned.objects.isEmpty)
+      #expect(returned.equipmentObjects == moved)
       var legacy = try #require(JSONSerialization.jsonObject(with: stable) as? [String: Any])
       var tank = try #require(legacy["tank"] as? [String: Any])
       var config = try #require(tank["configuration"] as? [String: Any])

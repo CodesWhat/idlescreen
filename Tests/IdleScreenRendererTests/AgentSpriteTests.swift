@@ -188,6 +188,14 @@ struct AgentSpriteLatticeTests {
       geometry: geometry, cap: cap)
   }
 
+  @Test func panoramaSlicesShareScale() {
+    var slice = Self.geometry
+    slice.height = 210
+    slice.groundY = 210
+    slice.viewport = .init(x: 0, y: 2.0 / 3, width: 1, height: 1.0 / 3)
+    #expect(slice.scale == Self.geometry.scale)
+  }
+
   @Test("short previews leave room for the entire status mark and jumping sprite")
   func previewHeadroom() {
     let preview = AgentSpriteLayout.Geometry(

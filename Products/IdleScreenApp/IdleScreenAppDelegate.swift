@@ -289,6 +289,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
     }
     NSApp.activate()
     preferencesWindow?.makeKeyAndOrderFront(nil)
+    updateMainWindowPresentationState()
   }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -299,6 +300,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
 
   func windowWillClose(_ notification: Notification) {
     if let window = notification.object as? NSWindow, window === preferencesWindow {
+      cameraClient.settingsPresentationDidChange(isActive: false)
       preferencesWindow = nil
       navigation.showingSetup = false
       return
@@ -351,21 +353,21 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
 
   func windowDidChangeOcclusionState(_ notification: Notification) {
     guard let window = notification.object as? NSWindow,
-      window === mainWindow
+      window === mainWindow || window === preferencesWindow
     else { return }
     updateMainWindowPresentationState()
   }
 
   func windowDidMiniaturize(_ notification: Notification) {
     guard let window = notification.object as? NSWindow,
-      window === mainWindow
+      window === mainWindow || window === preferencesWindow
     else { return }
     updateMainWindowPresentationState()
   }
 
   func windowDidDeminiaturize(_ notification: Notification) {
     guard let window = notification.object as? NSWindow,
-      window === mainWindow
+      window === mainWindow || window === preferencesWindow
     else { return }
     updateMainWindowPresentationState()
   }
@@ -446,6 +448,11 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
   }
 
   private func updateMainWindowPresentationState() {
+    cameraClient.settingsPresentationDidChange(
+      isActive: NSApp.isActive && !NSApp.isHidden && preferencesWindow?.isVisible == true
+        && preferencesWindow?.isMiniaturized == false
+        && preferencesWindow?.occlusionState.contains(.visible) == true)
+
     guard let mainWindow else {
       cameraClient.mainWindowPresentationDidChange(isActive: false)
       return

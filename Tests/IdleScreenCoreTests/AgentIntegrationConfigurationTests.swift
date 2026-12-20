@@ -9,7 +9,7 @@ struct AgentIntegrationConfigurationTests {
   func defaults() {
     let integration = IdleScreenConfiguration.default.agentIntegration
 
-    #expect(IdleScreenConfiguration.currentSchemaVersion == 9)
+    #expect(IdleScreenConfiguration.currentSchemaVersion == 10)
     #expect(integration == .default)
     #expect(!integration.codexEnabled)
     #expect(!integration.claudeEnabled)

@@ -777,6 +777,7 @@ final class IdleScreenCompanionCameraClient {
       // the user's requested preview so returning to Studio can observe
       // the new TCC state and recover without another Camera selection.
       endVisibleSession(preservingPreviewRequest: true)
+      if isCameraDiagnosticsVisible { beginVisibleSessionIfNeeded() }
     }
   }
 
@@ -816,6 +817,15 @@ final class IdleScreenCompanionCameraClient {
     guard isMainWindowOpen, isStudioCameraPreviewSelected else { return }
     isStudioCameraPreviewSelected = false
     endVisibleSessionIfNeeded()
+  }
+
+  private var settingsPresented: Bool?
+
+  func settingsPresentationDidChange(isActive: Bool) {
+    guard settingsPresented != isActive else { return }
+    settingsPresented = isActive
+    guard isCameraDiagnosticsSelected else { return }
+    if isActive { beginVisibleSessionIfNeeded() } else { endVisibleSessionIfNeeded() }
   }
 
   func cameraDiagnosticsDidAppear() {
@@ -1084,16 +1094,16 @@ final class IdleScreenCompanionCameraClient {
 
   private var isVisible: Bool {
     isBackgroundCameraAgentRebindActive
-      || (isMainWindowPresentationActive
-        && (isPreviewSurfaceSelected || isCameraDiagnosticsSelected))
+      || isPreviewSurfaceSelected || isCameraDiagnosticsVisible
   }
 
   private var isPreviewSurfaceSelected: Bool {
-    isCameraPageSelected || isStudioCameraPreviewSelected
+    isMainWindowPresentationActive && (isCameraPageSelected || isStudioCameraPreviewSelected)
   }
 
   private var isCameraDiagnosticsVisible: Bool {
-    isMainWindowPresentationActive && isCameraDiagnosticsSelected
+    isMainWindowOpen && (settingsPresented ?? mainWindowPresentationIsActive)
+      && isCameraDiagnosticsSelected
   }
 
   private var isCameraPageVisible: Bool {

@@ -9,7 +9,7 @@ struct PixelMaterialsConfigurationTests {
   func defaults() {
     let configuration = IdleScreenConfiguration.default
 
-    #expect(IdleScreenConfiguration.currentSchemaVersion == 9)
+    #expect(IdleScreenConfiguration.currentSchemaVersion == 10)
     #expect(configuration.materials == .default)
     #expect(configuration.materials.schemaVersion == 1)
     #expect(configuration.materials.material == .water)

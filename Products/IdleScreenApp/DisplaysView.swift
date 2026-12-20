@@ -14,7 +14,7 @@ struct DisplaysView: View {
   }
 
   var body: some View {
-    WorkbenchSplit(showsInspector: renderingDisplays.count > 1) {
+    WorkbenchSplit(showsInspector: true) {
       VStack(spacing: 0) {
         WorkbenchHeader(
           title: "Your displays",
@@ -101,18 +101,16 @@ struct DisplaysView: View {
             }
           }
         }
-        if model.configuration.display.policy == .panorama {
-          StudioSection(title: "Outer edges") {
-            Picker("Outer edges", selection: boundaryBinding) {
-              Text("Wall").tag(DisplayOuterBoundaryBehavior.wall)
-              Text("Drain").tag(DisplayOuterBoundaryBehavior.drain)
-              Text("Off-world").tag(DisplayOuterBoundaryBehavior.offWorld)
-            }
-            .labelsHidden()
-            .accessibilityLabel("Outer edges")
-            Text(boundaryDetail).font(DesignFont.sans(DesignFont.caption)).foregroundStyle(
-              DesignPalette.ink2)
+        StudioSection(title: "Outer edges") {
+          Picker("Outer edges", selection: boundaryBinding) {
+            Text("Wall").tag(DisplayOuterBoundaryBehavior.wall)
+            Text("Drain").tag(DisplayOuterBoundaryBehavior.drain)
+            Text("Off-world").tag(DisplayOuterBoundaryBehavior.offWorld)
           }
+          .labelsHidden()
+          .accessibilityLabel("Outer edges")
+          Text(boundaryDetail).font(DesignFont.sans(DesignFont.caption)).foregroundStyle(
+            DesignPalette.ink2)
         }
         StudioField(title: "Show display numbers") {
           Toggle("Show display numbers", isOn: $showsIdentification)

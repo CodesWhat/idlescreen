@@ -1753,7 +1753,11 @@ const detailCrop = new THREE.Matrix4();
 let followedShrimp = null;
 function previewCamera(actor = sceneSubject()) {
   if (!actor) return camera;
-  const point = animalPoint(actor, 'bodyCenter').project(camera);
+  const point = animalOffset(actor, 'bodyCenter');
+  point.x += actor.o.position.x * habitat.sx;
+  point.y += actor.o.position.y * habitat.sy;
+  point.z += actor.o.position.z;
+  point.project(camera);
   if (![point.x, point.y, point.z].every(Number.isFinite) || Math.abs(point.z) > 1) return camera;
   const zoom = 5;
   const bound = 1 - 1 / zoom;
@@ -1801,10 +1805,26 @@ function applyHabitat(request){
   if(theme===6){
    Object.assign(assets,savedSetup.assets);
    ({sceneStyle,layoutId,designerLayout}=savedSetup);
-   savedSetup=null;
+   const {base,equipment}=savedSetup;
+   const layout=designerLayout;
+   if(layout)designerLayout={...layout,instances:[]};
    build();
+   if(layout && designerActive){
+    const defaults=presetAssemblies.snapshot();
+    presetAssemblies.apply(base);
+    captureBaselineCollisions();
+    if(equipment.length){
+     const result=applyEquipmentObjects({expectedRevision:presetRevision,objects:equipment});
+     if(result.error)throw new Error(result.error);
+    }
+    validateRestoredBaseline(defaults);
+    const placement=applyDesigner({layout});
+    if(placement.error||placement.status.some(s=>!s.valid))throw new Error(placement.error||'Saved specimen placement is invalid');
+   }
+   savedSetup=null;
   }else{
-   savedSetup??={assets:{...assets},sceneStyle,layoutId,designerLayout};
+   savedSetup??={assets:{...assets},sceneStyle,layoutId,designerLayout,
+    base:presetAssemblies.snapshot(),equipment:equipmentObjects()};
    loadLayout(['driftwood-stone','iwagumi','dutch-garden','moss-jungle','iwagumi','driftwood-stone'][theme]);
   }
  }

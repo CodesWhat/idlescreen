@@ -45,6 +45,12 @@ final class SaverWorkspace: SaverEditing {
     var applied: [String: SaverVisual] = [:]
   }
 
+  private struct PendingCommit: Codable {
+    let revision: UInt64
+    let visual: SaverVisual
+    let library: Library
+  }
+
   private struct Change {
     let before: Library
     let entry: IdleScreenSceneLibraryEntry
@@ -52,6 +58,7 @@ final class SaverWorkspace: SaverEditing {
   }
 
   private static let key = "studio.saverLibrary.v1"
+  private static let pendingKey = key + ".pending"
   private let preferences: UserDefaults?
   private var library: Library
   private var history: [Change] = []
@@ -74,6 +81,15 @@ final class SaverWorkspace: SaverEditing {
   }
 
   func open(_ target: IdleScreenSceneLibraryEntry, active: IdleScreenConfiguration) {
+    if let data = preferences?.data(forKey: Self.pendingKey) {
+      if let pending = try? JSONDecoder().decode(PendingCommit.self, from: data),
+        active.revision == pending.revision, SaverVisual(active) == pending.visual
+      {
+        library = pending.library
+        persist()
+      }
+      preferences?.removeObject(forKey: Self.pendingKey)
+    }
     entry = target
     var seed = active
     if target != active.saver {
@@ -94,6 +110,11 @@ final class SaverWorkspace: SaverEditing {
     configuration = (saved ?? baseline).merging(into: active)
     if target != .camera { configuration.camera = active.camera }
     error = nil
+  }
+
+  func requiresCameraApply(_ active: IdleScreenConfiguration) -> Bool {
+    entry == .camera
+      && configuration.camera.preferredDeviceIdentifier != active.camera.preferredDeviceIdentifier
   }
 
   func close() { entry = nil }
@@ -136,34 +157,54 @@ final class SaverWorkspace: SaverEditing {
     finishVisualEdit()
   }
 
+  private func commit(_ visual: SaverVisual, library next: Library, to model: IdleScreenAppModel)
+    -> Bool
+  {
+    if let preferences {
+      let pending = PendingCommit(
+        revision: model.configuration.revision &+ 1, visual: visual, library: next)
+      guard let data = try? JSONEncoder().encode(pending) else { return false }
+      preferences.set(data, forKey: Self.pendingKey)
+    }
+    guard model.applyVisual(visual) else {
+      preferences?.removeObject(forKey: Self.pendingKey)
+      return false
+    }
+    return true
+  }
+
   func apply(to model: IdleScreenAppModel) {
     guard let entry, entry == configuration.saver else { return }
     let current = model.configuration
     guard current.saver != entry || hasDraft(entry) else { return }
     if entry != .camera { configuration.camera = current.camera }
     let next = SaverVisual(configuration)
-    guard model.applyVisual(next) else {
+    var updated = library
+    updated.applied[current.saver.id] = SaverVisual(current)
+    updated.applied[entry.id] = next
+    updated.drafts[entry.id] = nil
+    guard commit(next, library: updated, to: model) else {
       error = "Couldn’t apply this saver. Check Settings → Diagnostics."
       return
     }
     remember(entry, active: SaverVisual(current))
-    library.applied[current.saver.id] = SaverVisual(current)
-    library.applied[entry.id] = next
-    library.drafts[entry.id] = nil
+    library = updated
     baseline = next
     error = nil
     persist()
+    preferences?.removeObject(forKey: Self.pendingKey)
   }
 
   func undo(in model: IdleScreenAppModel) {
     guard let change = history.last else { return }
-    if let previous = change.active, !model.applyVisual(previous) {
+    if let previous = change.active, !commit(previous, library: change.before, to: model) {
       error = "Couldn’t undo this change. Check Settings → Diagnostics."
       return
     }
     history.removeLast()
     library = change.before
-    if entry != nil || change.active == nil { open(change.entry, active: model.configuration) }
     persist()
+    preferences?.removeObject(forKey: Self.pendingKey)
+    if entry != nil || change.active == nil { open(change.entry, active: model.configuration) }
   }
 }

@@ -1300,6 +1300,20 @@ struct IdleScreenCompanionCameraClientTests {
   }
 
   @Test("visible Health diagnostics publish the authenticated live agent snapshot")
+  func settingsDiagnosticsWithoutPresentedMainWindow() throws {
+    let harness = Harness(registration: .enabled)
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.settingsPresentationDidChange(isActive: true)
+    client.cameraDiagnosticsDidAppear()
+    let session = try #require(harness.control.sessions.first)
+    #expect(session.diagnosticRequestCount == 1)
+    #expect(!client.isPreviewLeaseAttached)
+    client.settingsPresentationDidChange(isActive: false)
+    #expect(!client.isPreviewLeaseAttached)
+  }
+
+  @Test
   func healthDiagnosticsPublishLiveAgentSnapshot() async throws {
     let harness = Harness(registration: .enabled)
     let client = harness.makeClient()

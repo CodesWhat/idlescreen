@@ -584,6 +584,7 @@ enum AgentSpriteLayout {
     var groundY: Double
     /// Set when the cells are not the view divided evenly.
     var cellGrid: CellGrid?
+    var viewport: IdleScreenRendererViewport = .full
 
     var cellWidth: Double { cellGrid?.cellWidth ?? width / Double(max(1, columns)) }
     var cellHeight: Double { cellGrid?.cellHeight ?? height / Double(max(1, rows)) }
@@ -592,7 +593,8 @@ enum AgentSpriteLayout {
     var offsetY: Double { cellGrid?.offsetY ?? 0 }
     var scale: Double {
       // Leave headroom for the full hop and marker even in a shallow preview.
-      let available = min(height / 48, groundY / 30)
+      let sceneHeight = height / viewport.height
+      let available = min(sceneHeight / 48, (groundY + viewport.y * sceneHeight) / 30)
       return min(AgentSpriteLayout.scale(sceneColumns: sceneColumns), available / cellWidth)
     }
     /// Side of one lattice pixel, in points.
@@ -791,7 +793,8 @@ enum AgentSpriteLayout {
     let geometry = Geometry(
       columns: columns, rows: rows, sceneColumns: sceneColumns, originColumn: origin,
       width: viewSize.width, height: viewSize.height,
-      groundY: groundRow * viewSize.height / Double(max(1, rows)), cellGrid: cells)
+      groundY: groundRow * viewSize.height / Double(max(1, rows)), cellGrid: cells,
+      viewport: viewport.normalized)
     return layer(
       poses: poses, geometry: geometry, sceneBrightness: Float(sceneBrightness),
       background: background)
