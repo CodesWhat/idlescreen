@@ -47,6 +47,25 @@ test.describe('content', () => {
     await expect(page.locator('#brew-command')).toHaveText('brew install --cask codeswhat/tap/idlescreen');
   });
 
+  test('hero buttons sit on one row with 8px between each label and its arrow on desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    const buttons = page.locator('.actions .button[data-cta-placement="hero"]');
+    await expect(buttons).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+    const layouts = await buttons.evaluateAll(nodes => nodes.map(button => {
+      const label = document.createRange();
+      label.selectNodeContents(button.firstChild);
+      const arrow = button.querySelector('span[aria-hidden="true"]');
+      return {
+        top: button.getBoundingClientRect().top,
+        gap: arrow.getBoundingClientRect().left - label.getBoundingClientRect().right,
+      };
+    }));
+    expect(layouts[0].top).toBe(layouts[1].top);
+    for (const { gap } of layouts) expect(gap).toBeCloseTo(8, 0);
+  });
+
   test('lists the 20 procedural patterns by name, Pixel Materials and the aquarium', async ({ page }) => {
     await page.goto('/');
     const chips = page.locator('.chips li');
