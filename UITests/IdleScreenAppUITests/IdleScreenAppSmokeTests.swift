@@ -1,22 +1,7 @@
 import XCTest
 
-/// Launches the companion app with an isolated defaults suite and setup marked
-/// complete, then walks the five top-level sections. CI-only: these tests take
-/// over the screen, so run them by hand only on a machine you are not using.
 @MainActor
 final class IdleScreenAppSmokeTests: XCTestCase {
-  private static let sections = ["Scene", "Aquarium", "Displays", "Agents", "Settings"]
-
-  /// An element that only exists inside each section's own root view, so a wrong
-  /// child behind the right wrapper identifier fails.
-  private static let contentIdentifiers = [
-    "Scene": "scene-library-picker",
-    "Aquarium": "aquarium-title",
-    "Displays": "displays-refresh",
-    "Agents": "agents-privacy-note",
-    "Settings": "settings-refresh",
-  ]
-
   private var app: XCUIApplication!
   private var storeDirectory: URL!
 
@@ -41,63 +26,54 @@ final class IdleScreenAppSmokeTests: XCTestCase {
     }
   }
 
-  private func root(_ section: String) -> XCUIElement {
-    app.descendants(matching: .any)["destination-root-\(section)"]
-  }
-
-  private func sectionControl(_ section: String) -> XCUIElement {
-    let scoped = app.radioGroups["App section"].radioButtons[section]
-    return scoped.exists ? scoped : app.radioButtons[section]
-  }
-
-  private func select(_ section: String) {
-    let control = sectionControl(section)
-    XCTAssertTrue(control.waitForExistence(timeout: 10), "\(section) control is missing")
-    control.click()
-    assertContent(of: section)
-  }
-
-  private func assertContent(of section: String) {
-    XCTAssertTrue(root(section).waitForExistence(timeout: 10), "\(section) root never appeared")
-    let identifier = Self.contentIdentifiers[section] ?? ""
-    XCTAssertTrue(
-      app.descendants(matching: .any)[identifier].waitForExistence(timeout: 10),
-      "\(section) content (\(identifier)) never appeared")
+  @discardableResult
+  private func element(_ identifier: String) -> XCUIElement {
+    let item = app.descendants(matching: .any)[identifier].firstMatch
+    XCTAssertTrue(item.waitForExistence(timeout: 15), "Missing \(identifier)")
+    return item
   }
 
   func testMainWindowAppears() {
     XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 30))
-    XCTAssertTrue(app.staticTexts["IdleScreen"].firstMatch.waitForExistence(timeout: 10))
+    element("gallery-settings")
   }
 
-  func testSceneIsTheInitialSection() {
-    XCTAssertTrue(root("Scene").waitForExistence(timeout: 30))
-    assertContent(of: "Scene")
-  }
-
-  func testEverySectionControlExists() {
-    XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 30))
-    for section in Self.sections {
-      XCTAssertTrue(
-        sectionControl(section).waitForExistence(timeout: 10), "\(section) control is missing")
+  func testGalleryOpensFirst() {
+    for id in ["aquarium", "camera", "pixelMaterials"] {
+      element("scene-library-\(id)")
     }
   }
 
-  func testAquariumAndDisplaysSectionsShowTheirRoot() {
-    XCTAssertTrue(root("Scene").waitForExistence(timeout: 30))
-    select("Aquarium")
-    select("Displays")
+  func testCameraOpensOnSample() {
+    element("scene-library-camera").click()
+    element("camera-preview-toggle")
+    element("camera-treatment")
+    XCTAssertTrue(app.buttons["Live Preview"].exists)
   }
 
-  func testAgentsAndSettingsSectionsShowTheirRoot() {
-    XCTAssertTrue(root("Scene").waitForExistence(timeout: 30))
-    select("Agents")
-    select("Settings")
+  func testAquariumOpensTankManager() {
+    element("scene-library-aquarium").click()
+    element("manage-tank").click()
+    element("aquarium-title")
   }
 
-  func testReturningToSceneShowsItsRoot() {
-    XCTAssertTrue(root("Scene").waitForExistence(timeout: 30))
-    select("Settings")
-    select("Scene")
+  func testSettingsPages() {
+    element("gallery-settings").click()
+    for (section, content) in [
+      ("Displays", "displays-refresh"), ("Agent Overlays", "agents-privacy-note"),
+      ("Diagnostics", "settings-refresh"),
+    ] {
+      let button = app.radioButtons[section].firstMatch
+      XCTAssertTrue(button.waitForExistence(timeout: 10))
+      button.click()
+      element(content)
+    }
+  }
+
+  func testBackRestoresGallery() {
+    element("scene-library-camera").click()
+    element("camera-preview-toggle")
+    app.buttons["All Screen Savers"].firstMatch.click()
+    element("scene-library-camera")
   }
 }

@@ -71,7 +71,9 @@ struct DesignLanguageRenderTests {
     for page in Page.allCases {
       for dark in [false, true] {
         // Same tall canvas for both, so the only difference is what Details adds.
-        let size = NSSize(width: Self.width, height: page.collapsedHeight + 900)
+        let size = NSSize(
+          width: Self.width,
+          height: page == .status ? page.collapsedHeight : page.collapsedHeight + 900)
         let collapsed = try harness.render(
           page: page, dark: dark, detailsExpanded: false, size: size)
         let expanded = try harness.render(page: page, dark: dark, detailsExpanded: true, size: size)
@@ -353,6 +355,39 @@ struct DesignLanguageRenderTests {
     return count == 0 ? 0 : total / count
   }
 
+  @Test("Camera and gallery fit the minimum window", arguments: [false, true])
+  func cameraLayout(inspector: Bool) throws {
+    let harness = try RenderHarness()
+    defer { harness.removeScratchDirectory() }
+    harness.navigation.isSetupDeferred = true
+    harness.navigation.destination = .studio
+    harness.navigation.isSceneInspectorVisible = inspector
+    harness.navigation.cameraPreviewPaused = true
+    harness.model.configuration.source = .camera
+    if inspector { harness.navigation.workspace.open(.camera, active: harness.model.configuration) }
+    let controller = NSHostingController(
+      rootView: ContentView()
+        .environment(harness.model).environment(harness.cameraClient)
+        .environment(harness.navigation).environment(harness.coordinator)
+    )
+    let size = NSSize(width: 900, height: 600)
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: size), styleMask: [], backing: .buffered,
+      defer: false)
+    let host = controller.view
+    window.contentView = host
+    host.setFrameSize(size)
+    host.layoutSubtreeIfNeeded()
+    let fitted = controller.sizeThatFits(in: size)
+    #expect(fitted.width <= size.width)
+    #expect(fitted.height <= size.height)
+    let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+    host.cacheDisplay(in: host.bounds, to: bitmap)
+    #expect(Self.hasVisibleContent(bitmap))
+    #expect(!harness.cameraClient.isPreviewLeaseRequested)
+    try Self.save(bitmap, name: inspector ? "camera-more" : "camera")
+  }
+
   @Test(
     "all workbench pages fit the default and minimum windows in both appearances",
     arguments: Destination.allCases)
@@ -504,8 +539,13 @@ struct DesignLanguageRenderTests {
       model.updateCreativePattern(
         scene.contains("pixel-materials") ? .pixelMaterials : .perlin)
       navigation.isSceneInspectorVisible = scene != "compact"
-      let content = StudioView(
-        pixelAdvancedInitiallyExpanded: scene.hasSuffix("advanced"))
+      navigation.workspace.open(model.configuration.saver, active: model.configuration)
+      let content =
+        scene == "compact"
+        ? AnyView(SaverGallery())
+        : AnyView(
+          StudioView(
+            pixelAdvancedInitiallyExpanded: scene.hasSuffix("advanced")))
       let view = NSHostingView(
         rootView: AnyView(
           content

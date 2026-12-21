@@ -6,6 +6,9 @@
   scene.setConditionMode("ecosystem");
   scene.setMotion(false);
   let disposed = false;
+  // Restoring a checkpoint also reconstructs designer objects. Only beginEditing
+  // claims the surface for editing, including when the checkpoint is absent.
+  let editing = false;
   let stockRevision=0;
   const stockAnimals=state=>state.ecology.animals.map(({id,kind,species,variant,alive})=>({id,kind,species,variant,alive}));
   addEventListener('aquarium-stock-change',event=>{
@@ -38,6 +41,19 @@
   });
   window.idleScreenScene = Object.freeze({
     editorSnapshot,
+    shrimpStock() {
+      if (disposed) return [];
+      return stockAnimals(scene.state).filter(a => a.kind === 'shrimp' && a.alive);
+    },
+    present(request) {
+      if (disposed || editing) return false;
+      if (scene.state.mode !== "saver") scene.setMode("saver");
+      return scene.present(request);
+    },
+    followShrimp(id) {
+      if (disposed || !editing || scene.state.mode !== "desktop" || !scene.designer.active) return false;
+      return scene.followShrimp(id);
+    },
     prepareSettings(request) { try { return scene.prepareSettings(request.settings,{id:request.id,name:request.name}); } catch(error) { return {error:error.message}; } },
     exportTank(identity) { return scene.exportTank(identity); },
     addStock(request) { try { scene.addStock(request); return editorSnapshot(); } catch(error) { return {revision:scene.state.presetRevision,error:error.message}; } },
@@ -51,6 +67,7 @@
       catch (error) { return { revision: scene.state.presetRevision, error: error.message }; }
     },
     beginEditing() {
+      editing = true;
       scene.setMode("desktop");
       if (!scene.designer.active || scene.designer.selectionScope !== "all") {
         const result = scene.applyDesigner({

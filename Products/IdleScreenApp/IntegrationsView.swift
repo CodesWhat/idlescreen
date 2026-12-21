@@ -8,6 +8,7 @@ struct IntegrationsView: View {
   @Environment(IdleScreenCompanionNavigation.self) private var navigation
   @State private var expandedSnippet: IdleScreenAgentProvider?
   @State private var previewStartedAt = Date()
+  @State private var sampleState: IdleScreenAgentSignalState?
   private let detailsInitiallyExpanded: Bool
 
   init(detailsInitiallyExpanded: Bool = false) {
@@ -15,35 +16,44 @@ struct IntegrationsView: View {
   }
 
   var body: some View {
-    WorkbenchSplit(showsInspector: navigation.isInspectorVisible) {
+    WorkbenchSplit {
       VStack(spacing: 0) {
-        WorkbenchHeader(
-          title: "Agents", summary: "Your agents appear as small characters in the scene."
-        ) { EmptyView() }
+        WorkbenchHeader(title: "Agent Overlays") {
+          previewPicker
+        }
         ScrollView {
           VStack(alignment: .leading, spacing: 22) {
             if let status = model.agentIntegration.status {
               DesignNotice(kind: Self.statusKind(status), text: status)
             }
             preview
-            providerSection(.codex)
-            providerSection(.claude)
-            Text(
-              "Prompt, transcript, tool, command, assistant, credential, and error content is never imported."
-            )
-            .font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
-            .accessibilityIdentifier("agents-privacy-note")
+            VStack(alignment: .leading, spacing: 12) {
+              DesignEyebrow("Connections")
+              DesignColumns(minColumnWidth: 268, spacing: 14) {
+                providerSection(.codex)
+                providerSection(.claude)
+              }
+              Label(
+                "Agent signals exclude prompts, commands and transcripts.",
+                systemImage: "lock"
+              )
+              .font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
+              .accessibilityIdentifier("agents-privacy-note")
+            }
             details
           }
-          .padding(24)
+          .frame(maxWidth: 1100)
+          .padding(.horizontal, 24).padding(.vertical, 18)
+          .frame(maxWidth: .infinity)
         }
+        .background(DesignPalette.bg)
       }
     } inspector: {
       WorkbenchInspector(
-        eyebrow: "Agents", title: "Presentation", summary: "Control how status appears."
+        eyebrow: "Agents", title: "Presentation"
       ) {
-        presentationControls
         stateStyles
+        presentationControls
       }
     }
     .onAppear {
@@ -60,24 +70,69 @@ struct IntegrationsView: View {
     return .ok
   }
 
+  private var previewPicker: some View {
+    Picker("Preview agent state", selection: $sampleState) {
+      Text("Auto").tag(nil as IdleScreenAgentSignalState?)
+      Text("Working").tag(IdleScreenAgentSignalState.working)
+      Text("Attention").tag(IdleScreenAgentSignalState.needsAttention)
+      Text("Done").tag(IdleScreenAgentSignalState.done)
+      Text("Error").tag(IdleScreenAgentSignalState.error)
+    }
+    .labelsHidden()
+    .pickerStyle(.segmented)
+    .fixedSize()
+    .accessibilityLabel("Preview agent state")
+    .help("Preview both characters without sending a signal. Auto follows live activity.")
+    .onChange(of: sampleState) { previewStartedAt = Date() }
+  }
+
   private var preview: some View {
-    DesignSection(
-      eyebrow: "Saver preview",
-      footer:
-        "Agents run along the bottom of the scene. A sample plays until a real signal arrives."
-    ) {
-      TimelineView(.periodic(from: .now, by: 1)) { timeline in
+    TimelineView(.periodic(from: .now, by: 1)) { timeline in
+      let live = model.agentIntegration.agentPresentations(at: timeline.date)
+      let showingLive = sampleState == nil && !live.isEmpty
+      VStack(alignment: .leading, spacing: 8) {
+        HStack {
+          DesignEyebrow("Saver preview")
+          Spacer()
+          if showingLive {
+            DesignStatus(kind: .ok, text: "Live")
+          } else {
+            Text(sampleState == nil ? "Sample · Waiting for activity" : "Sample · No signal sent")
+              .font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
+          }
+        }
         IdleScreenMetalPreview(
-          configuration: previewConfiguration(at: timeline.date),
+          configuration: previewConfiguration(showingLive ? live : samplePresentations),
           mode: .generative,
           cameraFrame: nil
         )
+        .environment(\.colorScheme, .dark)
+        .frame(height: 188)
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .accessibilityLabel("Saver preview with agent status sprites")
       }
-      .environment(\.colorScheme, .dark)
-      .frame(height: 200)
-      .clipShape(RoundedRectangle(cornerRadius: 8))
-      .accessibilityLabel("Saver preview with agent status sprites")
     }
+  }
+
+  private func badge(_ kind: IdleScreenAgentSpriteKind) -> some View {
+    let rows = kind.badgePixels
+    return Canvas { context, size in
+      let origin = (size.width - CGFloat(rows[0].count) * 2) / 2
+      for (y, row) in rows.enumerated() {
+        for (x, pixel) in row.enumerated() {
+          guard let pixel else { continue }
+          let rect = CGRect(x: origin + CGFloat(x * 2), y: CGFloat(8 + y * 2), width: 2, height: 2)
+          context.fill(
+            Path(rect),
+            with: .color(
+              Color(
+                red: Double(pixel.x), green: Double(pixel.y), blue: Double(pixel.z))))
+        }
+      }
+    }
+    .frame(width: 62, height: 52)
+    .background(DesignPalette.previewGround, in: RoundedRectangle(cornerRadius: 9))
+    .accessibilityHidden(true)
   }
 
   private func providerSection(_ provider: IdleScreenAgentProvider) -> some View {
@@ -86,56 +141,45 @@ struct IntegrationsView: View {
     let installed =
       provider == .codex
       ? model.agentIntegration.codexHooksInstalled : model.agentIntegration.claudeHooksInstalled
-    return DesignSection(eyebrow: name) {
-      DesignRow(
-        title: "Show \(name) status",
-        detail: "Display \(name) activity on the saver."
-      ) {
-        Toggle("Show \(name) status", isOn: providerEnabledBinding(provider))
-          .labelsHidden()
-          .accessibilityLabel("Show \(name) status")
-          .toggleStyle(.designSwitch)
-      }
-      DesignRow(title: "Hooks", detail: hooksDetail(provider, installed: installed)) {
-        DesignStatus(
-          kind: installed ? .ok : .neutral,
-          text: installed ? "Installed" : "Not installed"
-        )
-        if installed {
-          Button("Uninstall hooks") {
-            model.agentIntegration.uninstallAgentHooks(for: provider)
-          }
-          .buttonStyle(.designDestructive)
-          .accessibilityLabel("Uninstall hooks")
-          .accessibilityHint("Removes IdleScreen's \(name) hooks")
-        } else {
-          Button("Install hooks") {
-            model.agentIntegration.installAgentHooks(for: provider)
-          }
-          .buttonStyle(.designPrimary)
-          .accessibilityLabel("Install hooks")
-          .accessibilityHint("Adds IdleScreen's \(name) hooks")
-          .disabled(!enabled || !model.hasSharedContainer)
+    return DesignCard {
+      HStack(spacing: 12) {
+        badge(provider == .codex ? .codex : .claude)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(name).font(DesignFont.sans(16, .semibold)).accessibilityAddTraits(.isHeader)
+          Text(installed ? "Hooks installed" : "No hooks installed")
+            .font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
         }
+        Spacer(minLength: 0)
+        Toggle("Show \(name) status", isOn: providerEnabledBinding(provider))
+          .labelsHidden().accessibilityLabel("Show \(name) status")
+          .help("Show \(name) activity on the saver").toggleStyle(.designSwitch)
       }
-      DesignRow(
-        title: "Send a test",
-        detail: "Send a sample \(name) status to check the setup."
-      ) {
+      .padding(14)
+      HStack(spacing: 8) {
+        if installed {
+          Button("Uninstall hooks") { model.agentIntegration.uninstallAgentHooks(for: provider) }
+            .buttonStyle(.designDestructive)
+            .accessibilityHint("Removes IdleScreen's \(name) hooks")
+        } else if model.hasSharedContainer {
+          Button("Install hooks") { model.agentIntegration.installAgentHooks(for: provider) }
+            .buttonStyle(.designPrimary)
+            .accessibilityHint("Adds IdleScreen's \(name) hooks")
+            .disabled(!enabled)
+            .help(enabled ? "Connect \(name)" : "Turn on \(name) status first")
+        } else {
+          Text("Hooks need a signed build")
+            .font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        Spacer(minLength: 0)
         Button("Send test") { model.agentIntegration.testAgentSignal(for: provider) }
           .buttonStyle(.designSecondary)
-          .accessibilityLabel("Send test")
           .accessibilityHint("Sends a sample \(name) status")
           .disabled(!enabled)
+          .help(enabled ? "Send a sample \(name) status" : "Turn on \(name) status first")
       }
+      .padding(14)
     }
-  }
-
-  private func hooksDetail(_ provider: IdleScreenAgentProvider, installed: Bool) -> String {
-    let name = provider.displayName
-    if installed { return "\(name) reports status to IdleScreen." }
-    if !model.hasSharedContainer { return "Hook install isn't available in this build." }
-    return "Install hooks so \(name) can report status."
   }
 
   private var presentationControls: some View {
@@ -167,14 +211,6 @@ struct IntegrationsView: View {
             DesignChoice("Focus display", IdleScreenAgentDisplayDestination.focus),
           ]
         )
-      }
-      DesignRow(
-        title: "Position",
-        detail:
-          "Agents run along the bottom edge of the scene."
-      ) {
-        Text("Bottom")
-          .foregroundStyle(DesignPalette.ink2)
       }
       DesignRow(
         title: "Show provider name",
@@ -227,10 +263,7 @@ struct IntegrationsView: View {
   }
 
   private var stateStyles: some View {
-    DesignSection(
-      eyebrow: "State styles",
-      footer: "Choose how the saver shows each agent state."
-    ) {
+    DesignSection(eyebrow: "State styles") {
       stateStyleRow("Working", keyPath: \.working)
       stateStyleRow("Needs attention", keyPath: \.needsAttention)
       stateStyleRow("Done", keyPath: \.done)
@@ -340,13 +373,12 @@ struct IntegrationsView: View {
     }
   }
 
-  /// The shared renderer draws the same sprites the saver does. Real signals
-  /// win; otherwise a Claude run and a Codex request stand in as a sample.
-  private func previewConfiguration(at date: Date) -> IdleScreenRendererConfiguration {
-    let live = model.agentIntegration.agentPresentations(at: date)
+  private func previewConfiguration(_ presentations: [IdleScreenAgentOverlayPresentation])
+    -> IdleScreenRendererConfiguration
+  {
     var configuration = model.configuration.rendererConfiguration(
       for: nil,
-      agentPresentations: live.isEmpty ? samplePresentations : live,
+      agentPresentations: presentations,
       reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     )
     configuration.glyphScale = 0
@@ -373,6 +405,13 @@ struct IntegrationsView: View {
         expiresAt: startedAt.addingTimeInterval(3_600),
         startedAt: startedAt
       )
+    }
+    if let sampleState {
+      return [IdleScreenAgentProvider.claude, .codex].map {
+        sample(
+          $0, sampleState, integration.stateVisuals.style(for: sampleState),
+          startedAt: previewStartedAt)
+      }.filter { $0.style != .hidden }
     }
     return [
       sample(
@@ -469,7 +508,9 @@ struct IntegrationsView: View {
     _ label: String,
     keyPath: WritableKeyPath<IdleScreenAgentStateVisuals, IdleScreenAgentVisualStyle>
   ) -> some View {
-    DesignRow(title: label) {
+    HStack {
+      Text(label).font(DesignFont.sans(DesignFont.detail, .medium))
+      Spacer(minLength: 4)
       DesignPopup(
         title: "\(label) style",
         selection: Binding(
@@ -483,6 +524,7 @@ struct IntegrationsView: View {
         }
       )
     }
+    .padding(.vertical, 5)
   }
 
   private func date(for minute: Int) -> Date {

@@ -11,6 +11,240 @@ renderer.localClippingEnabled=true;renderer.setPixelRatio(1);renderer.outputColo
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const assets={gravel:'basalt',rock:'slate',shrimp:'red',fish:'chili',decor:'none',wood:'pixel',plants:'classic',cleaners:'contact'};
 const scene=new THREE.Scene(),world=new THREE.Group();scene.add(world);
+const habitat = {room:0, theme:6, shape:0, fit:0, crab:"off", jelly:"off"};
+const visitors=[];
+function pixelArt(species, phase=0, state='idle'){
+ const canvas=document.createElement('canvas');canvas.width=40;canvas.height=32;
+ const g=canvas.getContext('2d'),t=phase*Math.PI/4,s=Math.sin(t),action=state==='working',alert=state==='needsAttention',done=state==='done',bad=state==='error';
+ const rect=(color,x,y,w=1,h=1)=>{g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),w,h)};
+ function line(color,x,y,u,v,w=1){let n=Math.max(Math.abs(u-x),Math.abs(v-y),1);for(let i=0;i<=n;i++)rect(color,x+(u-x)*i/n,y+(v-y)*i/n,w,w)}
+ function oval(c,x,y,w,h){for(let i=-h;i<=h;i++){let a=Math.round(w*Math.sqrt(1-i*i/(h*h)));rect(c,x-a,y+i,1+a*2)}}
+ const ink='#161935',cream='#fff3ce';
+ if(species==='crab'){
+  const shade='#64352c',rust='#953e2e',red='#bd5336',shell='#d97146',edge='#e99963',ivory='#e3bd8c';
+  for(const k of [-1,1]){
+   for(let i=0;i<4;i++){
+    const step=Math.sin(t+i*Math.PI+k),knee=20+k*(16-i*2),y=17+i*2+Math.round(step);
+    const foot=20+k*(18-i*2)+Math.round(1.3*step),tip=27+(i%2)-Math.max(0,Math.round(Math.cos(t+i*Math.PI+k)));
+    line(shade,20+k*5,20,knee,y,2);line(rust,knee,y,foot,tip);
+    line(red,20+k*6,20,knee,y);line(shell,knee,y,foot,tip-2);rect(edge,knee,y,2);
+   }
+  }
+  // Broken ridges across the carapace, with the smaller feeding claw in front.
+  oval(shade,20,19,10,6);oval(rust,20,18,10,5);oval(red,20,17,10,4);
+  oval(shell,19,16,8,3);rect(edge,15,13,8);rect(edge,12,15,4);rect(edge,22,14,4);
+  rect(rust,15,17,2);rect(red,18,15,3);rect(rust,23,16,2);
+  for(const k of [-1,1]){
+   const eye=20+k*5;
+   rect(rust,eye,13,2,3);rect('#342e22',eye,12,2,2);rect(ivory,eye,12);
+   line(rust,eye+k,15,eye+3*k,12);line(edge,eye+k,14,eye+3*k,11);
+   const big=k===1,x=20+k*(big?13:12),lift=alert&&big?7:bad? -3:done?3:0;
+   const y=19-lift+Math.round(k*s*(action?3:1))+(big?0:2);
+   line(shade,20+k*6,22,x,y+1,3);line(red,20+k*6,21,x,y+1,2);
+   oval(rust,x,y,big?5:4,big?4:3);oval(shell,x,y-1,big?4:3,2);
+   line(edge,x-2,y-2,x+2,y-2);
+   const gap=alert||action&&s*k>0?3:1;
+   line(shell,x+k*2,y-1,x+k*3,y-5,2);line(edge,x,y-2,x-k*gap,y-5,2);
+   rect(ivory,x+k*3,y-5,2);rect(ivory,x-k*gap,y-5,2);
+  }
+  rect('#ab5034',17,21,7,2);rect(edge,18,21,4);
+ }else if(species==='jelly'){
+  const pulse=Math.round(s*2),w=13-pulse,low=15+pulse+(bad?2:0);
+  const pearl=alert?'#dfc79b':bad?'#ca948a':done?'#a4d5bf':'#bbd2cd';
+  for(let i=-4;i<=4;i++){
+   const arm=i%2!==0;
+   for(let j=0;j<Math.min(31-low,14-Math.abs(i)*2);j++){
+    const x=20+i*(w-1)/4+Math.sin(t-.45*j+i)*(.4+j*.13);
+    g.globalAlpha=arm?.68:.42;
+    rect(action&&j===phase?pearl:arm?'#aabfc2':'#93acb0',x,low+j,arm&&j%4<2?2:1);
+   }
+  }
+  for(let y=0;y<=9+pulse;y++){
+   const a=Math.round(w*Math.sqrt(1-(y/(9.5+pulse))**2));
+   g.globalAlpha=.56;rect(y<3?'#718d99':'#8cafb5',20-a,low-y,2*a+1);
+   g.globalAlpha=.77;
+   for(const k of [-1,1]){
+    rect(pearl,20+k*a,low-y,1);
+    rect('#aac5c6',20+k*Math.round(a*.65),low-y,1);
+   }
+  }
+  g.globalAlpha=.86;
+  rect(pearl,16,6,9);rect(pearl,13,7,4);rect('#d0dbcc',16,7,3);
+  for(let i=-2;i<=2;i++){
+   const x=20+i*(w-2)/2;
+   rect(pearl,x-2,low,4);rect(pearl,x-1,low+1,2);
+   if(i)rect(action?'#cbe6d5':pearl,x,low-4,2,2);
+  }
+  g.globalAlpha=1;
+ }else{
+  const a=Math.round(2*s);
+  for(let i=0;i<10;i++){let v=Math.round(i*.65);rect('#a32d39',13-i,16-v+a,2,v*2+1);if(i>=5)rect('#ff9251',13-i,16-v+a,2,2);if(i>=7)g.clearRect(13-i,15+a,1,3)}
+  for(let i=0;i<7;i++){rect('#d84c37',17+i,9+i*.48,1,6);rect('#ef8d46',17+i,9+i*.48)}
+  oval('#352139',23,16,13,5);oval('#d44437',23,16,12,4);oval('#f88b46',24,15,11,3);
+  rect('#ffdc8a',21,12,8);rect('#f78a56',33,15,5,3);rect('#fff0c6',27,19,7);rect('#41253b',11,16,17,2);
+  rect('#1c2634',19,15,8,3);rect('#aa3142',14,18,11);rect('#43bdca',18,14,10);rect('#fbd096',29,15,2,3);
+  oval('#ffdf86',33,15,2,2);rect('#15203a',32,14,3,3);rect('#ffffe4',33,14);
+  line('#cb4842',26,18,22,21+Math.round(s));line('#ffc077',27,18,23,21+Math.round(s));
+ }
+ return canvas;
+}
+function visitorsReady(){
+ for(const kind of ['crab','jelly']){
+  const canvas=pixelArt(kind),map=new THREE.CanvasTexture(canvas);
+  map.colorSpace=THREE.SRGBColorSpace;map.minFilter=map.magFilter=THREE.NearestFilter;map.generateMipmaps=false;
+  const o=new THREE.Mesh(new THREE.PlaneGeometry(1.02,.816),new THREE.MeshBasicMaterial({map,alphaTest:.02,transparent:true,depthWrite:false,clippingPlanes:tankClip,side:THREE.DoubleSide}));
+  scene.add(o);visitors.push({kind,o,material:o.material,map,phase:0,key:'',last:clock,art:new Map(),travel:0});
+ }
+}
+function visit(){
+ for(const a of visitors){
+  const {o,kind,map}=a,state=habitat[kind],busy=state==='working',dt=Math.max(0,Math.min(.1,clock-a.last));a.last=clock;
+  o.visible=state!=='off';if(!o.visible)continue;
+  a.phase+=dt*(busy?1.05:state==='needsAttention'?.6:.28);
+  const frame=Math.floor(a.phase*8)%8,key=state+frame;
+  if(key!==a.key){
+   if(!a.art.has(key))a.art.set(key,pixelArt(kind,frame,state));
+   a.key=key;map.image=a.art.get(key);map.needsUpdate=true;
+  }
+  if(kind==='crab'){
+   a.travel+=dt*(busy?.29:.14);
+   const u=Math.max(-1,Math.min(1,1.45*Math.sin(a.travel)));
+   const offset=1.45*u*(1.5-.5*u*u);
+   o.position.set(-2.7+offset,bedLevel+.31+.01*Math.sin(a.phase*6.28),frontBound-.54);
+  }else{
+   const pulse=a.phase*Math.PI*2;
+   o.position.set(2.35+1.28*Math.sin(clock*.24),5.6+.43*Math.sin(.35*clock)+.12*Math.sin(pulse)-.035*Math.sin(2*pulse),frontBound-1.7);
+   o.rotation.z=.09*Math.cos(clock*.24);
+  }
+ }
+}
+let wreck;
+function decorate(){
+ wreck=null;
+ details();
+ function solid(w,h,d,c,x,y,z){
+  const part=box(w,h,d,c,x,bedLevel+y,z);
+  Object.assign(part.userData,{solid:true,hardscape:true,climbable:true});return part;
+ }
+ if(habitat.theme===0){
+  for(const [kind,x,z,yaw,k] of [['wreck',2.7,.08,-.21,.96],['pirate-chest',.30,2.58,.18,.66]]){
+   const prop=AquariumKitschOrnamentsV1.create(THREE,{kind,cmPerUnit});
+   prop.group.rotation.y=yaw;prop.group.scale.setScalar(k);
+   const bounds=new THREE.Box3().setFromObject(prop.group);
+   prop.group.position.set(x-(bounds.max.x+bounds.min.x)*.5,bedLevel-.025-bounds.min.y,z-(bounds.max.z+bounds.min.z)*.5);
+   wreck.add(prop.group);geometries.push(...prop.geometries);maps.push(...prop.maps);prop.materials.forEach(rememberMaterial);
+  }
+ }else if(habitat.theme===1){
+  const stone=material(0xb4b3a5,pixelMap(['#c4c4b9','#b6b5a8','#c7c4b7','#aaa99e'],'gravel',55)),edge=material(0x545e60);
+  for(const [x,h,z,w] of [[-3.7,3.3,-1.1,3.5],[1.35,2.3,.3,3.2],[3.5,4.3,-1.7,2.9]]){
+    for(const side of [-1,1])solid(.48,h,1.3,stone,x+side*(w-.48)/2,h/2,z);
+    solid(w+.34,.49,1.56,stone,x,h+.24,z);solid(w,.12,1.33,edge,x,h-.06,z);
+    for(let i=0;i<4;i++)solid(.2,.25,.9,edge,x-.85+i*.56,h+.59,z-.1);
+  }
+  for(let i=0;i<6;i++)solid(1.6,.2*(i+1),.44,stone,-3.7,.1*(i+1),2.2-.44*i);
+ }
+}
+function details(){
+ const moss=material(0x638951),dark=material(0x2f563a),gold=material(0xffc65e),aged=material(0x638082);
+ function leaf(x,y,z,h,w,lean,c){
+  const o=mesh(new THREE.OctahedronGeometry(1),c,x,y+h*.42,z);
+  o.scale.set(w,h*.58,w*.66);o.rotation.z=lean;o.rotation.y=x*2;
+ }
+ function clump(x,z,height,offset=0){
+  for(let j=0;j<9;j++){
+   const h=height*(.52+.38*Math.sin(j*5+x));
+   leaf(x+(j-4)*.085,bedLevel+offset,z+.14*Math.sin(j),h,.10+(j%3)*.035,(4-j)*.20,j%3?dark:moss);
+  }
+ }
+ if(habitat.theme===0){
+  const first=world.children.length;
+  const iron=material(0x293436),rope=material(0x9c7951),red=material(0x8d3429);
+  const canvas=document.createElement('canvas');canvas.width=32;canvas.height=24;
+  const g=canvas.getContext('2d');
+  for(let i=0;i<32;i++){
+   g.fillStyle=['#c89467','#b3865b','#a87552','#b18860'][Math.floor(i/4)%4];
+   g.fillRect(i,0,1,Math.round(20-3*Math.cos(i*.23)-(i%9===0?6:i%4)));
+  }
+  g.fillStyle='#643935';g.fillRect(10,5,12,7);g.fillRect(12,3,8,2);g.fillRect(13,12,6,3);
+  g.fillStyle='#e5ba81';g.fillRect(12,7,3,3);g.fillRect(17,7,3,3);g.fillRect(15,11,2,2);
+  const skin=new THREE.CanvasTexture(canvas);skin.colorSpace=THREE.SRGBColorSpace;skin.minFilter=skin.magFilter=THREE.NearestFilter;maps.push(skin);
+  const sailMat=material(0xffffff,skin);sailMat.side=THREE.DoubleSide;sailMat.alphaTest=.5;
+  const canvasSail=mesh(new THREE.PlaneGeometry(2.1,1.58),sailMat,3.59,bedLevel+2.1,.16);canvasSail.rotation.y=-.21;
+  for(let j=0;j<8;j++)box(.105,.45-j*.049,.06,red,3.74-j*.1,bedLevel+3.36+.07*Math.cos(j*.7),.04);
+  function cable(x,y,z,a,b,c){
+   const start=new THREE.Vector3(x,y,z),end=new THREE.Vector3(a,b,c),delta=end.clone().sub(start),mid=start.add(end).multiplyScalar(.5);
+   const cord=box(.025,delta.length(),.025,rope,mid.x,mid.y,mid.z);
+   cord.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+  }
+  cable(3.75,bedLevel+3.35,.08,1.01,bedLevel+1.32,.54);
+  cable(3.75,bedLevel+3.35,.08,5.16,bedLevel+1.26,.64);
+  for(let i=0;i<12;i++)box(.105,.058,.084,gold,.02+(i%4)*.16,bedLevel+.87+Math.floor(i/4)*.06,3.17-(i%3)*.10);
+  for(let j=0;j<5;j++){
+   const x=.04+j*.22,z=3.54-Math.sin(j)*.14;
+   mesh(new THREE.CylinderGeometry(.078,.08,.04,8),gold,x,bedLevel+.063,z);
+  }
+  wreck=new THREE.Group();
+  for(const child of world.children.slice(first))wreck.add(child);
+  world.add(wreck);
+  for(let [x,z,h] of [[-5.85,1,3.2],[-5,2.6,1.6],[5.6,1.7,2.8],[4.55,2.2,1.3],[-.9,2.1,1.5],[1.42,2.83,1.15]])clump(x,z,h);
+  for(let i=0;i<7;i++)plant(-5.9+i*.56,-1.84,2.5+Math.sin(i*4)*1.25,i%3===2,221+i);
+  for(let i=0;i<4;i++)plant(4.4+i*.45,-1.84,2.6+Math.sin(i*2),false,625+i);
+ }else if(habitat.theme===1){
+  for(const [x,h,z,w] of [[-3.7,3.3,-1.1,3.5],[1.35,2.3,.3,3.2],[3.5,4.3,-1.7,2.9]]){
+   for(let side of [-1,1])for(let layer=0;layer<4;layer++){
+    const y=bedLevel+.38+layer*(h-.54)/4;
+    box(.49,.035,1.31,aged,x+side*(w-.48)/2,y,z);
+   }
+   clump(x-w/2+.1,z,h*.39,h+.49);
+   clump(x+w/2,z+1.1,1.5);
+  }
+ }else if(habitat.theme===2){
+  for(let i=0;i<17;i++)plant(-5.7+i*.69,-1.5,3.35+1.4*Math.cos(i*.5),i>4&&i<10,817+i);
+  for(let x of [-5.7,-4.7,2.3,3.9,5.5])clump(x,2.4,1.5);
+ }
+}
+
+const forms=[[1,1],[.6,1],[1,.6]];
+function frameTank(){
+ const [sx,sy]=forms[habitat.shape];
+ habitat.sx=sx;habitat.sy=sy;
+}
+function drawHabitat(subject){
+ const {sx,sy}=habitat;
+ if(sx===1&&sy===1)return renderer.render(scene,previewCamera(subject));
+ // Only transform the draw pass. Contacts and checkpoints stay in tank coordinates.
+ const bodies=[...fish,...shrimps,...snails];
+ const roots=[world,basicEquipment?.dryGroup,equipmentConnections?.group].filter(o=>o&&(o.parent===scene||o.parent===roomArt?.group));
+ if(wreck){
+  const ratio=sx<1?.67:.84;
+  wreck.scale.set(ratio/sx,ratio/sy,ratio);
+  wreck.position.set(2.7*(1-ratio/sx),bedLevel*(1-ratio/sy),.15);
+ }
+ const inverse=new THREE.Matrix4().makeScale(1/sx,1/sy,1);
+ const scale=new THREE.Vector3(sx,sy,1);
+ for(const root of roots)root.scale.copy(scale);
+ for(const {o} of bodies){
+  o.updateMatrix();o.matrixAutoUpdate=false;
+  o.matrix.premultiply(inverse).setPosition(o.position);
+ }
+ for(const {o} of visitors)o.position.multiply(scale);
+ for(const l of tankLights){l.position.multiply(scale);l.target.position.multiply(scale)}
+ tankClip[0].constant=tankClip[1].constant=innerHalf*sx;
+ try{
+  scene.updateMatrixWorld();
+  renderer.render(scene,previewCamera(subject));
+ }finally{
+  if(wreck){wreck.scale.setScalar(1);wreck.position.setScalar(0)}
+  for(const root of roots)root.scale.setScalar(1);
+  for(const {o} of bodies)o.matrixAutoUpdate=true;
+  for(const {o} of visitors)o.position.divide(scale);
+  for(const l of tankLights){l.position.divide(scale);l.target.position.divide(scale)}
+  tankClip[0].constant=tankClip[1].constant=innerHalf;
+  world.updateMatrixWorld(true);
+ }
+}
+
+
 const camera=new THREE.PerspectiveCamera(29.5,Math.max(1,innerWidth)/Math.max(1,innerHeight),.1,100);
 const metric=AquariumMetricScale,cmPerUnit=metric.cmPerUnit;
 const tankHalf=metric.tank.halfWidth,innerHalf=tankHalf-metric.tank.glass,frontZ=metric.tank.frontZ,outerBack=metric.tank.backZ;
@@ -30,6 +264,10 @@ const tankLights=Array.from({length:5},(_,index)=>{const light=new THREE.SpotLig
 const lightDepthMaps=Object.fromEntries(['focused','natural','broad'].map(name=>[name,AquariumLightFootprint.createTexture(THREE,name)]));
 let roomArt=null,roomFinish='neutral',lightSpread='natural',lightOutput=1;
 let roomLevel=1,tankLightCount=3,lampSpan=0,roomMode='auto',lastRoomCheck=-Infinity;
+let presentation = { view: 'tank', lighting: 'original', shrimpID: null };
+function displayLight() {
+  return presentation.lighting === 'original' ? preset : presentation.lighting;
+}
 let view='front',framing='whole',mode='desktop',preset='daylight',enabled=false,clock=0,last=0,handle=0,visibleWidth=tankHalf*2,worldWidth=tankHalf*2,lastDraw=0,frameMs=1000/60;
 let layoutId='driftwood-stone',presetAssemblies=null,presetRevision=0,restoringTank=false,basicEquipment=null,equipmentConnections=null,equipmentConnectionOptions=null;
 let botanicalArt=null,physicalParts=[],manzanitaArt=null,variedPlants=[];
@@ -282,6 +520,7 @@ function plant(x,z,height,purple=false,seed=1){
 }
 function spriteFrames(kind,color='red',stage='adult',pane='floor'){
  const create=phase=>{
+  if(kind==='fish'&&(color==='red'||color==='chili'))return {canvas:pixelArt('fish',phase),anchorX:23,anchorY:16,frameCount:8};
   if(assets.cleaners==='contact'&&(kind==='otocinclus'||kind==='snail')){
    const art=(kind==='otocinclus'||color==='nerite'||pane!=='floor'?AquariumCleanerPaneArt:AquariumCleanerPosesV2).createSprite(kind==='otocinclus'?'otocinclus':color,phase,'daylight','natural',{pane:pane==='floor'?'front':pane});art.metrics=AquariumCleanerScaleAdapter.metrics(art);return art;
   }
@@ -332,10 +571,25 @@ function orientGlassAnimal(a,elapsed=0){
  const frame=AquariumSurfaceMotion.projectGlass(THREE,a.surfaceMotion.position,glassBoundsFor(a),a.surfaceMotion.pane);
  const h=a.surfaceMotion.glassHeading;
  if(a.glassDirectionAngle===undefined)a.glassDirectionAngle=Math.PI/2;
- if(h&&Math.hypot(h.along,h.up)>1e-8&&elapsed>0){const desired=Math.atan2(h.up,h.along),delta=Math.atan2(Math.sin(desired-a.glassDirectionAngle),Math.cos(desired-a.glassDirectionAngle));a.glassDirectionAngle+=THREE.MathUtils.clamp(delta,-elapsed*1.6,elapsed*1.6);}
+ if(h&&Math.hypot(h.along,h.up)>1e-8&&elapsed>0){
+  const desired=Math.atan2(h.up,h.along);
+  if(a.life.species==='otocinclus'){
+   // Surface motion already limits this pivot, including the first scoot.
+   a.glassDirectionAngle=desired;
+  }else{
+   const angle=desired-a.glassDirectionAngle;
+   const delta=Math.atan2(Math.sin(angle),Math.cos(angle));
+   a.glassDirectionAngle+=THREE.MathUtils.clamp(delta,-elapsed*.85,elapsed*.85);
+  }
+ }
  const out=frame.normal.clone().negate(),up=new THREE.Vector3(0,1,0),right=up.clone().cross(out),basis=new THREE.Matrix4().makeBasis(right,up,out);
  const axis=a.frames[0].bodyReferenceAxis?.axis||(a.life.species==='otocinclus'?'y':'x');
- a.o.quaternion.setFromRotationMatrix(basis);a.o.rotateZ(a.glassDirectionAngle-(axis==='y'?Math.PI/2:0));a.o.scale.setScalar(a.scale);
+ // A feeding oto pivots around the anchored sucker. Its mouth never leaves the pane.
+ const rasp = a.life.species === 'otocinclus' ? (a.surfaceMotion.feeding || 0)
+   * (.018 * Math.sin(clock * 3.1 + a.phase) + .007 * Math.sin(clock * 5.2)) : 0;
+ a.o.quaternion.setFromRotationMatrix(basis);
+ a.o.rotateZ(a.glassDirectionAngle + rasp - (axis === 'y' ? Math.PI / 2 : 0));
+ a.o.scale.setScalar(a.scale);
 }
 function setGlassPose(a,pane){
  if(a.o.userData.glassPane===pane&&a.glassArt===assets.cleaners)return;
@@ -386,7 +640,7 @@ function animal(kind,x,y,z,_legacyScale=1,phase=0,facing=1,species='assassin',op
  if(kind!=='fish'||grazer){entry.surfaceMotion=AquariumSurfaceMotion.create(THREE,new THREE.Vector3(x,y,z),8401+Math.round(phase*101),grazer?'otocinclus':kind,grazer||species==='nerite'?'glass':'floor');entry.surfaceMotion.facing=facing;entry.surfaceMotion.radius=entry.metric.movementCollisionRadius;}
  if(grazer)entry.heading=0;
  if(entry.surfaceMotion?.surface==='glass'){const pane=options.glassPane||(grazer?['front','left','back'][Math.round(phase)%3]:'right'),frame=AquariumSurfaceMotion.projectGlass(THREE,entry.surfaceMotion.position,glassBoundsFor(entry),pane);entry.surfaceMotion.pane=pane;entry.surfaceMotion.position.copy(frame.position);entry.surfaceMotion.glassPerimeter=frame.perimeter;setGlassPose(entry,pane);orientGlassAnimal(entry);}
- if(kind==='fish'&&!grazer){entry.motion=AquariumFishMotion.createAgent(THREE,animalPoint(entry,'bodyCenter'),8401+Math.round(phase*101),clock);entry.motion.facing=facing;entry.adultSpeed=entry.motion.speed;entry.motion.radius=entry.metric.collision.enclosingRadius;entry.motion.speed=entry.adultSpeed*Math.max(.3,entry.metric.growth.relativeLength);}
+ if(kind==='fish'&&!grazer){entry.motion=AquariumFishMotion.createAgent(THREE,animalPoint(entry,'bodyCenter'),8401+Math.round(phase*101),clock);entry.motion.school=fishChoice;entry.motion.facing=facing;entry.adultSpeed=entry.motion.speed;entry.motion.radius=entry.metric.collision.enclosingRadius;entry.motion.speed=entry.adultSpeed*Math.max(.3,entry.metric.growth.relativeLength);}
  if(kind==='shrimp'){entry.contact=contact(x,z,1,1,.19);shrimps.push(entry);}else if(kind==='snail'){if(species!=='nerite')entry.contact=contact(x,z,1,1,.15);snails.push(entry);}else fish.push(entry);
  placeAnimal(entry);const mouth=animalPoint(entry,'mouth');life.position={x:mouth.x,y:mouth.y,z:mouth.z};return entry;
 }
@@ -400,7 +654,7 @@ function makeBackdrop(){
  for(const sign of [-1,1]){const side=geometry.clone();side.scale(innerDepth/(tankHalf*2),1,1);const wall=mesh(side,waterMaterial,sign*innerHalf,waterLevel/2,centerZ);wall.rotation.y=Math.PI/2;wall.name=sign<0?'water-left-depth':'water-right-depth';sideWater.push(wall);}
 }
 function updateWaterTransmission(){if(backdrop)backdrop.material.opacity=.24+.28*conditionLevel;}
-function backdropColors(topHex,bottomHex){
+function backdropColors(topHex,bottomHex,light){
  if(!backdrop)return;
  const topColor=new THREE.Color(topHex),bottomColor=new THREE.Color(bottomHex),color=new THREE.Color(),neutral=new THREE.Color();
  for(const endpoint of [topColor,bottomColor]){const luminance=endpoint.r*.2126+endpoint.g*.7152+endpoint.b*.0722;neutral.setRGB(luminance,luminance,luminance);endpoint.lerp(neutral,.62).multiplyScalar(.88);}
@@ -411,7 +665,7 @@ function backdropColors(topHex,bottomHex){
   const fraction=height*height*(3-2*height);color.copy(bottomColor).lerp(topColor,fraction).multiplyScalar(lightFalloff*(1+depth*.035));colors.setXYZ(i,color.r,color.g,color.b);
  }
  colors.needsUpdate=true;}
- if(waterSurface)waterSurface.material.color.setHex(preset==='warm'?0xc4bc9e:preset==='moonlight'?0x8195b2:0xb4c3b8);
+ if(waterSurface)waterSurface.material.color.setHex(light==='warm'?0xc4bc9e:light==='moonlight'?0x8195b2:0xb4c3b8);
 }
 function makeWaveBreakCluster(x,y,z){
  const group=new THREE.Group();group.name='concrete-wave-breaks';group.userData.solid=true;world.add(group);
@@ -950,12 +1204,12 @@ function build(){
  const baseWoodNodes=world.children.slice(woodStart),rockStart=world.children.length;
  // Layered slate rather than smooth boulders.
  const rx=visibleWidth*.25;
- if(assets.decor==='none'){if(assets.rock==='slate')rockStack(rx,-.3,1.35);
+ if(habitat.theme>1&&assets.decor==='none'){if(assets.rock==='slate')rockStack(rx,-.3,1.35);
  else if(assets.rock==='river'){contact(rx,-.3,2.1,1.4,.25);const boulder=mesh(new THREE.DodecahedronGeometry(1,0),material(0x81908a),rx,1.05,-.3);boulder.userData.solid=true;boulder.scale.set(1.95,1.12,1.3);boulder.rotation.set(.1,.28,-.13);const foot=mesh(new THREE.DodecahedronGeometry(1,0),material(0x637772),rx-1.3,.43,.55);foot.userData.solid=true;foot.scale.set(.8,.36,.65);}}
  // Stone-only layouts balance the main boulder with a smaller outcrop where the wood would stand.
- if(assets.wood==='none'&&assets.decor==='none'&&assets.rock==='river'){contact(wx,-.2,1.9,1.2,.22);const second=mesh(new THREE.DodecahedronGeometry(1,0),material(0x73857f),wx,.78,-.2);second.name='stone-outcrop-main';second.userData.solid=true;second.scale.set(1.45,.84,1.05);second.rotation.set(-.08,-.35,.11);const third=mesh(new THREE.DodecahedronGeometry(1,0),material(0x5f726d),wx+1.25,.34,.5);third.name='stone-outcrop-small';third.userData.solid=true;third.scale.set(.7,.3,.55);third.rotation.set(.05,.6,.08);}
+ if(habitat.theme>1&&assets.wood==='none'&&assets.decor==='none'&&assets.rock==='river'){contact(wx,-.2,1.9,1.2,.22);const second=mesh(new THREE.DodecahedronGeometry(1,0),material(0x73857f),wx,.78,-.2);second.name='stone-outcrop-main';second.userData.solid=true;second.scale.set(1.45,.84,1.05);second.rotation.set(-.08,-.35,.11);const third=mesh(new THREE.DodecahedronGeometry(1,0),material(0x5f726d),wx+1.25,.34,.5);third.name='stone-outcrop-small';third.userData.solid=true;third.scale.set(.7,.3,.55);third.rotation.set(.05,.6,.08);}
 
- if(assets.decor==='none'&&assets.rock!=='moss')mossPatch(rx-.2,assets.rock==='slate'?2.09:2.06,-.45,1.1);
+ if(habitat.theme>1&&assets.decor==='none'&&assets.rock!=='moss')mossPatch(rx-.2,assets.rock==='slate'?2.09:2.06,-.45,1.1);
  const baseRockNodes=world.children.slice(rockStart);
  plant(rx+.5,-1.8,2.7,true,18);plant(rx+1.8,1.4,1.3,false,22);plant(wx-1.65,1.5,1.45,false,8);plant(wx+1.2,.6,1.05,false,12);
  for(let i=bedContentsStart;i<world.children.length;i++)if(!world.children[i].userData.substratePlant)world.children[i].position.y+=bedLevel-.12;
@@ -994,6 +1248,10 @@ function build(){
  const lampY=9.36,lampWidth=metric.toWorld(60),lampDepth=metric.toWorld(14),lampHeight=metric.toWorld(1.8);
  const lamp=new THREE.Group();lamp.name='aquarium-light-fixture';lamp.position.set(0,lampY,centerZ);world.add(lamp);
  const lampShell=material(sceneStyle==='lush'?0x161d20:0x263238),lampCap=material(0x172329),lampFin=material(sceneStyle==='lush'?0x687677:0x3b494e),lampTop=basic(0x46575d),lampBoard=basic(0x17272b);
+ // The saddle sits on the glass, outside the clip planes for submerged objects.
+ const lampMetal=rememberMaterial(M.metal.clone());
+ lampMetal.clippingPlanes=[];
+ lampCap.clippingPlanes=[];
  lampTop.name='lamp-top-room-response';lampTop.userData.roomOnly=true;lampBoard.userData.roomOnly=true;lampSpan=lampWidth*.36;
  const lampHalf=lampWidth*.5,lampCore=lampWidth-.48;
  box(lampCore,.28,2.14,lampShell,0,.015,0,lamp);
@@ -1011,7 +1269,7 @@ function build(){
   const capGeometry=new THREE.ExtrudeGeometry(capProfile,{depth:.26,steps:1,bevelEnabled:false});capGeometry.rotateY(Math.PI/2);
   mesh(capGeometry,lampCap,sign<0?-lampHalf:lampHalf-.26,0,0,lamp);
   box(.018,.31,2.16,M.rubber,sign*(lampHalf-.259),0,0,lamp);
-  cylinder([sign*(lampHalf-.13),-.025,1.075],[sign*(lampHalf-.13),-.025,1.102],.034,.034,M.metal,lamp,8);
+  cylinder([sign*(lampHalf-.13),-.025,1.075],[sign*(lampHalf-.13),-.025,1.102],.034,.034,lampMetal,lamp,8);
  }
  if(sceneStyle==='lush'){
   const lenses=[[-.62,0xd6e5da],[-.20,0x52739d],[.20,0x9ba98b],[.62,0xba7373]].map(([row,color])=>[row,basic(color)]);
@@ -1025,10 +1283,10 @@ function build(){
   const railX=sign*(lampWidth*.5-.25),footX=sign*(tankHalf-.055);
   for(const z of [-.76,.76]){
    box(.44,.09,.16,lampCap,railX-sign*.17,-.145,z,lamp);
-   cylinder([railX-sign*.35,-.145,z],[railX,-.145,z],.032,.032,M.metal,lamp,6);
-   cylinder([railX,-.145,z],[footX,8.50-lampY,z],.032,.032,M.metal,lamp,6);
+   cylinder([railX-sign*.35,-.145,z],[railX,-.145,z],.032,.032,lampMetal,lamp,6);
+   cylinder([railX,-.145,z],[footX,8.50-lampY,z],.032,.032,lampMetal,lamp,6);
   }
-  cylinder([footX,8.50-lampY,-.76],[footX,8.50-lampY,.76],.035,.035,M.metal,lamp,6);
+  cylinder([footX,8.50-lampY,-.76],[footX,8.50-lampY,.76],.035,.035,lampMetal,lamp,6);
   box(.20,.11,1.86,lampCap,footX,8.445-lampY,0,lamp);
  }
  // A bank is one lens cluster and one downward source. Additional banks spread the same peak illumination.
@@ -1137,6 +1395,7 @@ function build(){
  if(assets.plants==='varied')for(const [i,[species,x,z,growth]]of [['vallisneria',-.12,-1.45,1],['vallisneria',.12,-1.45,.91],['alternanthera',.13,1.65,1],['alternanthera',-.10,1.6,.75]].entries()){
   const a=AquariumPlantVarieties.create(THREE,{species,seed:913+i*27,growth});a.group.position.set(visibleWidth*x,bedLevel,z);world.add(a.group);for(const m of a.materials)rememberMaterial(m);geometries.push(...a.geometries);maps.push(...a.maps);variedPlants.push(a);plants.push({g:a.group,phase:i,sway:false});
  }
+ if(habitat.theme<6)decorate();else wreck=null;
  resolvePlantClearance();
  presetAssemblies=AquariumPresetAssemblies.create(THREE,{world,cmPerUnit,centerZ});
  for(const [i,p]of plants.entries())if(p.g.parent===world)presetAssemblies.add({id:'base-plant-'+i,assetId:['vallisneria','alternanthera'].includes(p.g.userData.species)?p.g.userData.species:(p.g.name.startsWith('rock-mounted-')?'anubias':p.sway===false?'anubias':'classic-stem'),objects:[p.g],anchor:p.g.position.clone()});
@@ -1175,7 +1434,10 @@ function build(){
 function applyCamera(){
  const framing=metric.camera(camera.aspect);eyeHeight=framing.eyeHeight;eyeDepth=framing.eyeDepth;matchedFov=framing.fov;
  camera.fov=matchedFov;camera.position.set(0,eyeHeight,eyeDepth);camera.lookAt(0,eyeHeight,0);camera.updateProjectionMatrix();
- camera.projectionMatrix.elements[9]=2*horizon-1;
+ const m=camera.projectionMatrix.elements;
+ const [sx,sy]=forms[habitat.shape];
+ const zoom=habitat.fit===0?1:habitat.fit===1?Math.min(camera.aspect*framing.verticalSpan/(15*sx),framing.verticalSpan/(9.15*sy)):Math.min(camera.aspect*framing.verticalSpan/(13*sx),framing.verticalSpan/(7.55*sy));
+ m[0]*=zoom;m[5]*=zoom;m[9]=habitat.fit?2*(4.2*sy-eyeHeight)*zoom/framing.verticalSpan:2*horizon-1;
  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();camera.updateMatrixWorld();
  for(const a of [...fish,...shrimps,...snails]){if(a.surfaceMotion?.surface==='glass')orientGlassAnimal(a);else{a.o.quaternion.copy(camera.quaternion);if(!a.life.alive&&a.corpseId)a.o.rotateZ(Math.PI);}}
 }
@@ -1312,9 +1574,13 @@ function registerEquipment(asset,connections){
 }
 function equipmentEffects(outlet){Object.assign(filterOutlet,outlet);for(const bubble of bubbles){bubble.x=filterOutlet.x;bubble.z=filterOutlet.z;}}
 function applyEquipmentObjects(message){
+ if(mode!=='desktop')return{revision:presetRevision,error:'Open the basic tank editor before editing equipment'};
+ return installEquipmentObjects(message);
+}
+function installEquipmentObjects(message){
  let candidate=null,connections=null,staged=null,previous=null,committed=false;const revision=presetRevision;
  try{
-  if(mode!=='desktop'||!designerActive||sceneStyle!=='basic'||!basicEquipment)throw new Error('Open the basic tank editor before editing equipment');
+  if(!designerActive||sceneStyle!=='basic'||!basicEquipment)throw new Error('Open the basic tank editor before editing equipment');
   if(!Number.isSafeInteger(message?.expectedRevision)||message.expectedRevision!==presetRevision)throw new Error('Preset revision is stale');
   if(!Array.isArray(message.objects)||message.objects.length!==3)throw new Error('All three equipment components are required');
   const poses={},seen=new Set();for(const item of message.objects){const definition=equipmentDefinitions[item?.id];if(!definition||item.assetId!==definition.assetId||seen.has(item.id))throw new Error('Unknown or duplicate equipment identity');if(!item.positionCm||Array.isArray(item.positionCm)||!['x','y','z'].every(key=>typeof item.positionCm[key]==='number'&&Number.isFinite(item.positionCm[key]))||!Number.isFinite(item.rotationY))throw new Error('Equipment edits require complete finite poses');seen.add(item.id);poses[definition.slot]={x:item.positionCm.x,y:item.positionCm.y,z:item.positionCm.z,rotationY:item.rotationY};}
@@ -1390,7 +1656,7 @@ function applyDesigner(message){
 }
 function pickDesigner(event){
  if(!designerRuntime||event.button!==undefined&&event.button!==0)return;
- const rect=renderer.domElement.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);
+ const rect=renderer.domElement.getBoundingClientRect();pointer.set((event.clientX-rect.left)/rect.width*2-1,-(event.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,previewCamera());
  if(designerTool==='select'){
   const hits=raycaster.intersectObject(designerRuntime.group,true);
   if(designerSelectionScope==='all')hits.push(...raycaster.intersectObjects([...presetAssemblies.meshes(),...collisionWorld.meshes],false));
@@ -1448,18 +1714,19 @@ function configureTankLights(){
  for(const light of tankLights)light.userData.unitIntensity=light.visible?3.3*light.userData.powerWeight/Math.max(.001,peak):0;
 }
 function applyLighting(){
- if(chromeFinish)chromeFinish.update(roomLevel,preset==='off'?0:preset==='moonlight'?.12:lightOutput);
+ const lightPreset=displayLight();
+ if(chromeFinish)chromeFinish.update(roomLevel,lightPreset==='off'?0:lightPreset==='moonlight'?.12:lightOutput);
  const palettes={daylight:{color:0xedf2da,emitter:0xe5eed1,tint:0xffffff,power:1},warm:{color:0xffd5a2,emitter:0xffd9ac,tint:0xffe4c2,power:.93},moonlight:{color:0xadbee6,emitter:0xadbfe5,tint:0xa9bdd5,power:.38},off:{color:0xedf2da,emitter:0x17272b,tint:0xffffff,power:0}};
- const p=palettes[preset];ambient.intensity=.025+.35*roomLevel;fill.intensity=.55*roomLevel;
+ const p=palettes[lightPreset];ambient.intensity=.025+.35*roomLevel;fill.intensity=.55*roomLevel;
  for(const light of tankLights){light.color.setHex(p.color);light.intensity=light.userData.unitIntensity*p.power*lightOutput;light.castShadow=light.userData.castsTankShadow&&p.power>0;}
  for(let i=0;i<lampEmitters.length;i++)lampEmitters[i].material.color.setHex(p.emitter).multiplyScalar(p.power?Math.min(1,tankLights[i].userData.powerWeight)*Math.pow(p.power*lightOutput,.3):.2+.8*roomLevel);
- const animals=[...fish,...shrimps,...snails],special=new Set([...animals.map(a=>a.material),...lampEmitters.map(o=>o.material)]);
+ const animals=[...fish,...shrimps,...snails,...visitors],special=new Set([...animals.map(a=>a.material),...lampEmitters.map(o=>o.material)]);
  const unlit=mats.filter(m=>m.isMeshBasicMaterial&&!m.vertexColors&&!special.has(m));
  for(const m of unlit)if(!m.userData.lightingBase)m.userData.lightingBase=m.color.clone();
  const sceneGain=Math.min(1,.002+.43*roomLevel+.60*p.power*lightOutput),roomGain=.002+.998*roomLevel;
  for(const m of unlit)m.color.copy(m.userData.lightingBase).multiplyScalar(m.userData.roomOnly?roomGain:sceneGain);
  const backgroundGain=.002+.5*roomLevel+.5*p.power;
- backdropColors(new THREE.Color(0x103a47).multiplyScalar(backgroundGain),new THREE.Color(0x0d2734).multiplyScalar(backgroundGain));
+ backdropColors(new THREE.Color(0x103a47).multiplyScalar(backgroundGain),new THREE.Color(0x0d2734).multiplyScalar(backgroundGain),lightPreset);
  if(waterSurface)waterSurface.material.color.multiplyScalar(sceneGain);
  for(const o of lightPools)o.visible=false;
  for(const a of animals){const tint=new THREE.Color(p.tint).lerp(new THREE.Color(0xffffff),roomLevel*.55);tint.multiplyScalar(sceneGain*(a.kind==='fish'?.90:.96));a.material.color.copy(tint);}
@@ -1483,7 +1750,230 @@ function updateJarTarget(){
  for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){const p=new THREE.Vector3(x,y,z).project(camera);left=Math.min(left,p.x);right=Math.max(right,p.x);top=Math.max(top,p.y);bottom=Math.min(bottom,p.y);}
  button.style.left=((left+1)*.5*innerWidth)+'px';button.style.top=((1-top)*.5*innerHeight)+'px';button.style.width=((right-left)*.5*innerWidth)+'px';button.style.height=((top-bottom)*.5*innerHeight)+'px';
 }
-function render(){renderer.render(scene,camera);renderedFrames++;updateJarTarget();}
+// A crop of the existing projection keeps sprite scale, simulation and the
+// saved camera independent. Picking uses the same projection as the preview.
+const detailCamera = new THREE.PerspectiveCamera();
+const detailCrop = new THREE.Matrix4();
+let followedShrimp = null;
+function previewCamera(actor = sceneSubject()) {
+  if (!actor) return camera;
+  const point = animalOffset(actor, 'bodyCenter');
+  point.x += actor.o.position.x * habitat.sx;
+  point.y += actor.o.position.y * habitat.sy;
+  point.z += actor.o.position.z;
+  point.project(camera);
+  if (![point.x, point.y, point.z].every(Number.isFinite) || Math.abs(point.z) > 1) return camera;
+  const zoom = 5;
+  const bound = 1 - 1 / zoom;
+  const x = THREE.MathUtils.clamp(point.x, -bound, bound);
+  const y = THREE.MathUtils.clamp(point.y, -bound, bound);
+  detailCrop.makeScale(zoom, zoom, 1).setPosition(-zoom * x, -zoom * y, 0);
+  detailCamera.copy(camera, false);
+  detailCamera.projectionMatrix.premultiply(detailCrop);
+  detailCamera.projectionMatrixInverse.copy(detailCamera.projectionMatrix).invert();
+  detailCamera.updateMatrixWorld();
+  return detailCamera;
+}
+function followShrimp(id) {
+  if (mode !== 'desktop' || (id !== null && !shrimps.some(a =>
+    a.life.id === id && a.life.alive && a.o.visible))) return false;
+  followedShrimp = id;
+  render();
+  return true;
+}
+// The saver and Studio use the same scene clock. These choices never advance
+// ecology, edit the checkpoint, feed an animal or force a life event.
+let director = { id: null, until: 0, next: 0 };
+let portrait = null,
+  portraitCanvas = null,
+  previousPortrait = null;
+let lastPortraitTime = -Infinity,
+  chosenView = 'tank',
+  chosenID = null;
+const livingShrimp = (a) => a.life.alive && a.o.visible;
+const sceneOptions=['cove','brutalist','dutch','moss','stone','driftwood','saved'];
+const roomOptions=['automatic','studio','afterDark','concrete'];
+const agentStates=['off','idle','working','needsAttention','done','error'];
+let savedSetup=null,savedRoom=null;
+function applyHabitat(request){
+ const theme=sceneOptions.indexOf(request.scene??'saved');
+ const shape=['rectangle','square','shallow'].indexOf(request.shape??'rectangle');
+ const fit=['room','fit','close'].indexOf(request.size??'room');
+ const room=roomOptions.indexOf(request.room??'automatic');
+ const crab=request.crab??'off',jelly=request.jelly??'off';
+ if(Math.min(theme,shape,fit,room)<0||!agentStates.includes(crab)||!agentStates.includes(jelly))return false;
+ const changed=theme!==habitat.theme,refit=shape!==habitat.shape||fit!==habitat.fit;
+ Object.assign(habitat,{theme,shape,fit,crab,jelly});
+ frameTank();
+ if(changed){
+  if(theme===6){
+   Object.assign(assets,savedSetup.assets);
+   ({sceneStyle,layoutId,designerLayout}=savedSetup);
+   const {base,equipment}=savedSetup;
+   const layout=designerLayout;
+   if(layout)designerLayout={...layout,instances:[]};
+   build();
+   if(layout && designerActive){
+    const defaults=presetAssemblies.snapshot();
+    presetAssemblies.apply(base);
+    captureBaselineCollisions();
+    if(equipment.length){
+     const result=installEquipmentObjects({expectedRevision:presetRevision,objects:equipment});
+     if(result.error)throw new Error(result.error);
+    }
+    validateRestoredBaseline(defaults);
+    const placement=applyDesigner({layout});
+    if(placement.error||placement.status.some(s=>!s.valid))throw new Error(placement.error||'Saved specimen placement is invalid');
+   }
+   savedSetup=null;
+  }else{
+   savedSetup??={assets:{...assets},sceneStyle,layoutId,designerLayout,
+    base:presetAssemblies.snapshot(),equipment:equipmentObjects()};
+   loadLayout(['driftwood-stone','iwagumi','dutch-garden','moss-jungle','iwagumi','driftwood-stone'][theme]);
+  }
+ }
+ if(refit)applyCamera();
+ if(room!==habitat.room){
+  if(room===0){
+   setRoomFinish(savedRoom.finish);setRoomMode(savedRoom.mode);
+   if(savedRoom.mode!=='auto')setRoomLight(savedRoom.level);
+   savedRoom=null;
+  }else{
+   savedRoom??={finish:roomFinish,mode:roomMode,level:roomLevel};
+   setRoomFinish(['','neutral','charcoal','concrete'][room]);setRoomMode(room===2?'off':'on');
+  }
+  habitat.room=room;
+ }
+ return true;
+}
+function present(request) {
+  if (
+    !request ||
+    !['tank', 'follow', 'macro', 'glyphs', 'cinematic'].includes(request.view) ||
+    !['original', 'daylight', 'warm', 'moonlight'].includes(request.lighting) ||
+    (request.shrimpID != null &&
+      (typeof request.shrimpID !== 'string' || !request.shrimpID || request.shrimpID.length > 256))
+  )
+    return false;
+  if(!applyHabitat(request))return false;
+  const previousLight = displayLight();
+  if (request.view !== presentation.view) director = { id: null, until: 0, next: clock + 12 };
+  presentation = { view: request.view, lighting: request.lighting, shrimpID: request.shrimpID ?? null };
+  lastPortraitTime = -Infinity;
+  if (displayLight() !== previousLight) applyLighting();
+  render();
+  return true;
+}
+const lineOfSight = new THREE.Raycaster();
+function hasClearView(actor) {
+  const center = animalPoint(actor, 'bodyCenter');
+  const direction = center.clone().sub(camera.position);
+  lineOfSight.far = Math.max(0, direction.length() - 0.03);
+  lineOfSight.set(camera.position, direction.normalize());
+  return !lineOfSight.intersectObjects(collisionWorld?.meshes || [], false).length;
+}
+function cinematicShot() {
+  if (director.id && clock < director.until) {
+    const subject = shrimps.find((a) => a.life.id === director.id && livingShrimp(a));
+    if (subject && clock >= director.check) {
+      director.check = clock + 1;
+      if (!hasClearView(subject)) director.id = null;
+    }
+    return director.id ? subject : null;
+  }
+  if (clock < director.next) return null;
+  director.next = clock + 2;
+  // Recent shell release has priority over broods, feeding and ordinary grazing.
+  const rank = (a) =>
+    clock - a.moltStarted < 12
+      ? 4
+      : a.stage === 'berried'
+        ? 3
+        : a.life.state === 'eat'
+          ? 2
+          : a.life.state === 'graze'
+            ? 1
+            : 0;
+  const candidates = shrimps.filter(livingShrimp).sort((a, b) => rank(b) - rank(a));
+  const selected = candidates.find((a) => rank(a) > 0 && a.life.id !== director.id && hasClearView(a));
+  if (!selected) {
+    director.id = null;
+    return null;
+  }
+  director = { id: selected.life.id, until: clock + 14, next: clock + 42, check: clock + 1 };
+  return selected;
+}
+function sceneSubject() {
+  if (followedShrimp !== null && mode === 'desktop') {
+    const found = shrimps.find((a) => a.life.id === followedShrimp && livingShrimp(a));
+    if (found) return found;
+    followedShrimp = null;
+  }
+  if (presentation.view === 'tank') return null;
+  if (presentation.view === 'cinematic') return cinematicShot();
+  return (
+    shrimps.find(
+      (a) => livingShrimp(a) && (presentation.shrimpID === null || a.life.id === presentation.shrimpID),
+    ) || null
+  );
+}
+function showPortrait(a, view) {
+  if (!portrait) portrait = AquariumShrimpPortrait();
+  if (!portraitCanvas) {
+    portraitCanvas = document.createElement('canvas');
+    portraitCanvas.style.cssText =
+      'position:absolute;inset:0;background:#031014;object-fit:contain;pointer-events:none';
+    document.body.appendChild(portraitCanvas);
+  }
+  portraitCanvas.hidden = false;
+  // Limit the extra drawing work independently of the host's cap.
+  if (
+    previousPortrait === a.life.id &&
+    clock >= lastPortraitTime &&
+    clock - lastPortraitTime < (view === 'glyphs' ? 0.1 : 0.066)
+  )
+    return;
+  previousPortrait = a.life.id;
+  lastPortraitTime = clock;
+  const frame = portrait.shot(
+    clock + a.phase,
+    a.color,
+    a.stage,
+    view,
+    displayLight(),
+    a.surfaceMotion.walking,
+    a.life.state,
+    a.surfaceMotion.facing,
+    a.surfaceMotion.stride || 0,
+    a.surfaceMotion.feeding || 0,
+    clock - a.moltStarted,
+  );
+  if (portraitCanvas.width !== frame.width || portraitCanvas.height !== frame.height) {
+    portraitCanvas.width = frame.width;
+    portraitCanvas.height = frame.height;
+  }
+  portraitCanvas.getContext('2d').drawImage(frame, 0, 0);
+}
+function render() {
+  visit();
+  const subject = sceneSubject();
+  chosenID = subject?.life.id ?? null;
+  chosenView = !subject
+    ? 'tank'
+    : followedShrimp !== null || presentation.view === 'cinematic'
+      ? 'follow'
+      : presentation.view;
+  if (chosenView === 'macro' || chosenView === 'glyphs') {
+    scene.updateMatrixWorld();
+    showPortrait(subject, chosenView);
+  } else {
+    if (portraitCanvas) portraitCanvas.hidden = true;
+    drawHabitat(subject);
+  }
+  renderedFrames++;
+  updateJarTarget();
+}
+
 function animate(stamp){
  handle=0;if(document.hidden||!enabled){last=0;return;}if(!last)last=stamp;
  if(roomMode==='auto'&&stamp-lastRoomCheck>=30000){lastRoomCheck=stamp;updateRoomFromClock();}
@@ -1495,35 +1985,53 @@ function animate(stamp){
   updateEcology(elapsed);
   const activeFish=fish.filter(f=>f.life.alive&&!f.surfaceMotion);for(const f of activeFish)f.motion.hungry=f.life.hunger>.15&&!breeding.stateFor(f.life.id)?.target;
   AquariumFishMotion.step(THREE,activeFish.map(f=>f.motion),elapsed,clock,{halfWidth:tankHalf,bedLevel,waterLevel,backZ:backBound,frontZ:frontBound,glassInset:.004},collisionWorld,pellets.filter(p=>p.o.visible&&!p.settled&&p.food.amount>.001).map(p=>p.o.position),{illumination:THREE.MathUtils.clamp((preset==='off'?0:preset==='moonlight'?.08:.70*lightOutput)+roomLevel*.15,0,1),shelters:[{x:-visibleWidth*.26,y:bedLevel+1.5,z:.7},{x:visibleWidth*.22,y:bedLevel+1.5,z:1.2}]});
-  for(const f of activeFish){f.o.userData.lightReaction=f.motion.lightState;f.o.scale.set(f.scale*f.motion.facing,f.scale,f.scale);f.o.quaternion.copy(camera.quaternion);placeAnimal(f);f.material.map=f.frames[Math.floor(clock*5+f.phase)%f.frames.length].tex;}
+  for (const f of activeFish) {
+    const m = f.motion;
+    f.o.userData.lightReaction = m.lightState;
+    f.o.scale.set(f.scale * m.facing, f.scale, f.scale);
+    f.o.quaternion.copy(camera.quaternion);
+    f.o.rotateZ(m.pitch * m.facing);
+    f.o.rotateY(m.yaw * m.facing);
+    placeAnimal(f);
+    f.material.map = f.frames[Math.floor(m.fin) % f.frames.length].tex;
+  }
   if(conditionMode==='auto'){conditionLevel=Math.min(1,conditionStart+(clock-conditionEpoch)/600);waterCondition.setLevel(conditionLevel);updateWaterTransmission();}
   if(conditionMode==='ecosystem'){conditionLevel=Math.min(1,water.readings().condition+ecology.patches.reduce((sum,p)=>sum+p.amount,0)/Math.max(1,ecology.patches.length)*.35);waterCondition.setLevel(conditionLevel);updateWaterTransmission();}
   waterCondition.update(clock);
   botanicalArt?.update(clock,flowField);carpetArt?.update(clock,flowField);for(const a of variedPlants)a.update(clock,flowField);updateDesigner();
   const surfaceAgents=[...shrimps,...snails,...fish.filter(f=>f.surfaceMotion)].filter(s=>s.life.alive);
   for(const s of surfaceAgents){
-   const before=s.surfaceMotion.position.clone();
+   const before=s.surfaceMotion.position.clone(), oldFacing=s.surfaceMotion.facing;
    const falling=s.surfaceMotion.falling===true;
    if(falling){const a=s.surfaceMotion,to=a.position.clone();to.y=Math.max(bedLevel+.12,to.y-elapsed*.65);const hit=animalSurfaceContact(s,a.position,to);a.position.copy(hit.position);a.walking=false;a.contactId=null;if(hit.collided||a.position.y<=bedLevel+.120001){a.falling=false;a.contactKind='floor';}}
    else if(s.kind==='shrimp'&&surfaceNavigation&&s.surfaceMotion.surface!=='glass'){
     const a=s.surfaceMotion;a.walking=false;a.time+=elapsed;let goal=s.life.target?.position;
     if(!goal&&navigationSites.length){if(!s.perchUntil||clock>s.perchUntil){s.perchUntil=clock+12+s.phase;s.perchGoal=navigationSites[Math.floor((s.phase*97+Math.floor(clock/12)*31)%navigationSites.length)].position;}goal=s.perchGoal;}
-    if(goal&&(clock+s.phase*.37)%11<7)surfaceNavigation.step(a,elapsed,goal,s.life.state);
+    const pace = AquariumSurfaceMotion.pace(a, elapsed, s.life.state);
+    if (goal && pace) surfaceNavigation.step(a, elapsed * pace, goal, s.life.state);
     const site=leafContacts.get(a.contactId);if(site&&!a.walking)a.position.set(site.position[0],site.position[1]+.12,site.position[2]);
    }else AquariumSurfaceMotion.step(THREE,s.surfaceMotion,elapsed,s.life.target?.position,s.surfaceMotion.surface==='glass'?glassBoundsFor(s):glassBounds,{moveSphere:(from,to)=>animalSurfaceContact(s,from,to)},surfaceSupport,surfaceAgents.map(a=>a.surfaceMotion),s.life.state);
    if(!falling&&s.kind==='shrimp'&&surfaceNavigation&&animalSurfaceContact(s,before,s.surfaceMotion.position).collided){s.surfaceMotion.position.copy(before);s.surfaceMotion.walking=false;}
    const traveled=s.surfaceMotion.position.clone().sub(before);
+   AquariumSurfaceMotion.settle(s.surfaceMotion,before,oldFacing,elapsed,s.metric.lengthWorld,s.life.state);
    s.o.scale.set(s.scale*s.surfaceMotion.facing,s.scale,s.scale);s.o.quaternion.copy(camera.quaternion);
    if(s.surfaceMotion.surface==='glass'){setGlassPose(s,s.surfaceMotion.pane);orientGlassAnimal(s,elapsed);}else if(s.life.species==='otocinclus'){
     if(traveled.lengthSq()>1e-10){const desired=Math.atan2(traveled.y,traveled.x)-Math.PI/2;const change=Math.atan2(Math.sin(desired-s.heading),Math.cos(desired-s.heading));s.heading+=THREE.MathUtils.clamp(change,-elapsed*1.6,elapsed*1.6);}
     s.o.scale.setScalar(s.scale);s.o.rotateZ(s.heading);
+   }
+   if (s.kind === 'snail' && s.surfaceMotion.surface !== 'glass') {
+     // The shell follows the foot, which remains the contact point.
+     const wave = Math.sin(s.surfaceMotion.stride * 47 + s.phase);
+     s.o.rotateZ(.032 * wave * s.surfaceMotion.facing);
    }
    placeAnimal(s);
    if(s.kind==='shrimp'){
     const pose=AquariumMoltVisual.pose(clock-s.moltStarted);s.material.opacity=pose.tint;
     if(pose.active){const center=animalOffset(s,'bodyCenter'),from=s.o.position.clone().add(center),gain=s.metric.lengthWorld/.8,to=from.clone().add(new THREE.Vector3(pose.x*s.surfaceMotion.facing*gain,pose.y*gain,0));s.o.position.copy(collisionWorld.moveSphere(from,to,s.metric.movementCollisionRadius).position).sub(center);s.o.rotateZ(pose.rotation*s.surfaceMotion.facing);}
    }
-   s.o.userData.walking=s.surfaceMotion.walking;const cadence=s.frames[0].secondsPerFrame;const frame=cadence?Math.floor(clock/cadence+s.phase)%s.frames.length:s.surfaceMotion.walking?Math.floor(clock*(s.kind==='shrimp'?6:.4)+s.phase)%s.frames.length:0;s.material.map=s.frames[frame].tex;
+   s.o.userData.walking = s.surfaceMotion.walking;
+   const frame = Math.floor(s.surfaceMotion.frame) % s.frames.length;
+   s.material.map = s.frames[frame].tex;
   }
   }
   for(const b of bubbles){
@@ -1838,6 +2346,6 @@ function stockInventory(){
  return{...counts,fishSpecies:groups.fish.size,shrimpSpecies:groups.shrimp.size,snailSpecies:groups.snail.size};
 }
 function landmarks(){camera.updateMatrixWorld();const points={floorBack:[0,bedLevel,backBound],floorFront:[0,bedLevel,frontBound],bottomLeft:[-tankHalf,0,4.04],bottomRight:[tankHalf,0,4.04],frontTopLeft:[-tankHalf,8.4,4.04],frontTopRight:[tankHalf,8.4,4.04],rearTopLeft:[-tankHalf,8.4,outerBack],rearTopRight:[tankHalf,8.4,outerBack],lamp:[0,9.36,-.4],foodJarTop:[-visibleWidth*.29,10.35,-.4],surfaceBack:[0,waterLevel,backBound],surfaceFront:[0,waterLevel,frontBound],filterOutlet:[filterOutlet.x,filterOutlet.y,filterOutlet.z],woodTop:[-visibleWidth*.29-.35,6.4+bedLevel-.12,-.7]};return Object.fromEntries(Object.entries(points).map(([name,p])=>{const v=new THREE.Vector3(...p).project(camera);return[name,{x:Math.round((v.x*.5+.5)*1000)/10,y:Math.round((.5-v.y*.5)*1000)/10}];}));}
-window.aquariumStudy={loadLayout,get detachedFoodCount(){return pellets.filter(p=>p.o.parent!==world).length;},get stoneOutcrops(){return['stone-outcrop-main','stone-outcrop-small'].filter(n=>world.getObjectByName(n));},exportTank,prepareSettings,addStock,reconcileStockPose,prepareStockRemovalHistory,prepareStockRestoration,prepareStockRemoval,restoreTankJSON,applyPresetObjects,applyEquipmentObjects,get equipment(){return equipmentState();},applyPlacedObjects,maintainTank,applyDesigner,get designer(){return designerState();},setGlassPane,setPumpOutput,setSceneStyle,setSurfaceMode,setRoomFinish,setLightSpread,setLightOutput,setEcologyRate,previewLifeEvent,setAsset,setCondition,setConditionMode,setResolution,setFrameRateCap,setRasterCeiling,setView,setFraming,setLight,setRoomLight,setTankLightCount,setRoomMode,setMotion,setMode,feed,info:()=>window.aquariumStudy.state,get state(){return{layoutId:currentLayoutId(),presetRevision,equipment:equipmentState(),water:{...water.readings(),elapsedSeconds:water.snapshot().elapsedSeconds,volumeL:50,volumeBasis:'authored effective water volume estimate; excludes tank glass, substrate and hardscape',massBasis:'mg nitrogen; 4 mg-N per dissolved game waste unit'},presetObjects:presetAssemblies?.snapshot()||[],designer:designerState(),glass:{panes:['front','left','right','back'],attachments:[...fish,...shrimps,...snails].filter(a=>a.surfaceMotion?.surface==='glass').map(a=>({id:a.life.id,pane:a.surfaceMotion.pane,pose:a.frames[0].pose||'legacy'}))},projection:{kind:'perspective',worldSizeChangesWithDepth:false},botanical:{species:botanicalArt?.assets.map(a=>a.species)||[],omitted:botanicalArt?.omitted||[],contacts:botanicalArt?.grazeSites.length||0},physical:{cmPerUnit,tankCm:{width:60,depth:36,height:36,glass:.6,bed:5,water:34.5},scaleStatus:'metric-reference',parts:physicalParts},sceneStyle,current:{output:pumpOutput},breeding:{broods:breeding.broods.length,eggs:breeding.eggs.reduce((n,b)=>n+b.count,0),young:breeding.offspring.length,stats:breeding.stats},navigation:{...(surfaceNavigation?.stats||{nodes:0}),canopySites:navigationSites.filter(s=>s.id?.startsWith('canopy-')).length},rasterHeight,surface:{mode:surfaceMode,impacts:surfaceStudy?.group.children.filter(o=>o.visible).length||0},premium:{implemented:!!premiumEquipment,carpet:!!lushPlants,floaters:lushPlants?.floaters.length||0},room:{finish:roomFinish,implemented:!!roomArt},ecology:{seconds:ecology.seconds,rate:ecologyRate,stats:{...ecology.stats},animals:ecology.animals.map(a=>({id:a.id,kind:a.kind,variant:a.variant??null,species:a.species,state:a.state,alive:a.alive,hunger:a.hunger,health:a.health})),deposits:ecology.deposits.length},condition:{...waterCondition?.state,mode:conditionMode},assets:{...assets},inventory:{tank:1,gravel:1,rock:assets.decor==='none'?1:0,ornament:assets.decor!=='none'?1:0,driftwood:1,fixture:1,thermometer:1,plantSpecies:sceneStyle==='lush'?4:2,filter:1,...stockInventory()},lighting:{depthSpread:lightSpread,output:lightOutput,shadows:renderer.shadowMap.enabled,shadowResolution:512,source:'Downward LED banks',roomLevel,roomMode,banks:tankLightCount,ambient:ambient.intensity,fill:fill.intensity,key:tankLights.reduce((sum,light)=>sum+light.intensity,0),shadowSources:tankLights.filter(light=>light.castShadow).length},direction:'B',view,framing,mode,preset,motion:enabled,clock,collisions:{solids:collisionWorld?.count||0,settled:pellets.filter(p=>p.settled).length,solidLandings:pellets.filter(p=>p.o.userData.landedOn==='solid').length},feeding:{automaticCount:automaticFeedCount,manualCount:manualFeedCount,lastReason:lastFeedReason,nextDue:nextFeedDue,sequence:feedSequence},renderer:'Actual pixel-textured 3D with shared A/B sprite billboards',renderedFrames,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,camera:{kind:'PerspectiveCamera',fov:camera.fov,position:[0,eyeHeight,eyeDepth],target:[0,eyeHeight,0],pitchDegrees:0,horizonPercent:horizon*100,aspect:camera.aspect},world:{width:worldWidth,floorY:bedLevel,floorBackZ:backBound,floorFrontZ:frontBound,waterY:waterLevel,waterBackZ:backBound,waterFrontZ:frontBound},landmarks:landmarks()};}};
-resize();setRoomMode('auto');setView('front');setMode('desktop');setMotion(enabled);parent.postMessage({type:'aquarium-ready',scene:'b',renderer:'Three.js WebGL'},'*');
+window.aquariumStudy={present,get shot(){return {view:chosenView,id:chosenID};},followShrimp,loadLayout,get detachedFoodCount(){return pellets.filter(p=>p.o.parent!==world).length;},get stoneOutcrops(){return['stone-outcrop-main','stone-outcrop-small'].filter(n=>world.getObjectByName(n));},exportTank,prepareSettings,addStock,reconcileStockPose,prepareStockRemovalHistory,prepareStockRestoration,prepareStockRemoval,restoreTankJSON,applyPresetObjects,applyEquipmentObjects,get equipment(){return equipmentState();},applyPlacedObjects,maintainTank,applyDesigner,get designer(){return designerState();},setGlassPane,setPumpOutput,setSceneStyle,setSurfaceMode,setRoomFinish,setLightSpread,setLightOutput,setEcologyRate,previewLifeEvent,setAsset,setCondition,setConditionMode,setResolution,setFrameRateCap,setRasterCeiling,setView,setFraming,setLight,setRoomLight,setTankLightCount,setRoomMode,setMotion,setMode,feed,info:()=>window.aquariumStudy.state,get state(){return{layoutId:currentLayoutId(),presetRevision,equipment:equipmentState(),water:{...water.readings(),elapsedSeconds:water.snapshot().elapsedSeconds,volumeL:50,volumeBasis:'authored effective water volume estimate; excludes tank glass, substrate and hardscape',massBasis:'mg nitrogen; 4 mg-N per dissolved game waste unit'},presetObjects:presetAssemblies?.snapshot()||[],designer:designerState(),glass:{panes:['front','left','right','back'],attachments:[...fish,...shrimps,...snails].filter(a=>a.surfaceMotion?.surface==='glass').map(a=>({id:a.life.id,pane:a.surfaceMotion.pane,pose:a.frames[0].pose||'legacy'}))},projection:{kind:'perspective',worldSizeChangesWithDepth:false},botanical:{species:botanicalArt?.assets.map(a=>a.species)||[],omitted:botanicalArt?.omitted||[],contacts:botanicalArt?.grazeSites.length||0},physical:{cmPerUnit,tankCm:{width:60,depth:36,height:36,glass:.6,bed:5,water:34.5},scaleStatus:'metric-reference',parts:physicalParts},sceneStyle,current:{output:pumpOutput},breeding:{broods:breeding.broods.length,eggs:breeding.eggs.reduce((n,b)=>n+b.count,0),young:breeding.offspring.length,stats:breeding.stats},navigation:{...(surfaceNavigation?.stats||{nodes:0}),canopySites:navigationSites.filter(s=>s.id?.startsWith('canopy-')).length},rasterHeight,surface:{mode:surfaceMode,impacts:surfaceStudy?.group.children.filter(o=>o.visible).length||0},premium:{implemented:!!premiumEquipment,carpet:!!lushPlants,floaters:lushPlants?.floaters.length||0},room:{finish:roomFinish,implemented:!!roomArt},ecology:{seconds:ecology.seconds,rate:ecologyRate,stats:{...ecology.stats},animals:ecology.animals.map(a=>({id:a.id,kind:a.kind,variant:a.variant??null,species:a.species,state:a.state,alive:a.alive,hunger:a.hunger,health:a.health})),deposits:ecology.deposits.length},condition:{...waterCondition?.state,mode:conditionMode},assets:{...assets},inventory:{tank:1,gravel:1,rock:assets.decor==='none'?1:0,ornament:assets.decor!=='none'?1:0,driftwood:1,fixture:1,thermometer:1,plantSpecies:sceneStyle==='lush'?4:2,filter:1,...stockInventory()},lighting:{depthSpread:lightSpread,output:lightOutput,shadows:renderer.shadowMap.enabled,shadowResolution:512,source:'Downward LED banks',roomLevel,roomMode,banks:tankLightCount,ambient:ambient.intensity,fill:fill.intensity,key:tankLights.reduce((sum,light)=>sum+light.intensity,0),shadowSources:tankLights.filter(light=>light.castShadow).length},direction:'B',view,framing,mode,preset,motion:enabled,clock,collisions:{solids:collisionWorld?.count||0,settled:pellets.filter(p=>p.settled).length,solidLandings:pellets.filter(p=>p.o.userData.landedOn==='solid').length},feeding:{automaticCount:automaticFeedCount,manualCount:manualFeedCount,lastReason:lastFeedReason,nextDue:nextFeedDue,sequence:feedSequence},renderer:'Actual pixel-textured 3D with shared A/B sprite billboards',renderedFrames,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,camera:{kind:'PerspectiveCamera',fov:camera.fov,position:[0,eyeHeight,eyeDepth],target:[0,eyeHeight,0],pitchDegrees:0,horizonPercent:horizon*100,aspect:camera.aspect},world:{width:worldWidth,floorY:bedLevel,floorBackZ:backBound,floorFrontZ:frontBound,waterY:waterLevel,waterBackZ:backBound,waterFrontZ:frontBound},landmarks:landmarks()};}};
+visitorsReady();frameTank();resize();setRoomMode('auto');setView('front');setMode('desktop');setMotion(enabled);parent.postMessage({type:'aquarium-ready',scene:'b',renderer:'Three.js WebGL'},'*');
 })();

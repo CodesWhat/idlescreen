@@ -22,6 +22,7 @@ private struct IdleScreenCameraAgentRebindResult: Codable {
 final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private let logger = Logger(subsystem: "com.idlescreen.app", category: "WindowLifecycle")
   private var mainWindow: NSWindow?
+  private var preferencesWindow: NSWindow?
   private var mainWindowIsEnteringFullScreen = false
   private let navigation = IdleScreenCompanionNavigation(
     preferences: IdleScreenAppDelegate.navigationPreferences(
@@ -53,6 +54,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     DesignFontRegistry.registerAtLaunch()
+    navigation.openPreferences = { [weak self] in self?.presentSettings() }
     logger.info("Application did finish launching")
     // Construction performs one read-only SMAppService status observation.
     // It does not connect XPC, bootstrap preview, register, prompt, or open UI.
@@ -82,6 +84,9 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
         IdleScreenAppModel.shared.updateContrast(contrast)
       }
       return
+    }
+    if IdleScreenAppModel.shared.configurationLoadFailure == nil {
+      navigation.workspace.recoverPendingCommit(active: IdleScreenAppModel.shared.configuration)
     }
     showMainWindow()
   }
@@ -144,6 +149,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
   }
 
   func applicationDidResignActive(_ notification: Notification) {
+    cameraClient.settingsPresentationDidChange(isActive: false)
     cameraClient.mainWindowPresentationDidChange(isActive: false)
   }
 
@@ -255,20 +261,54 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
 
   func showStudio() {
     navigation.destination = .studio
+    navigation.workspace.close()
     showMainWindow()
   }
 
   func showDiagnostics() {
-    navigation.showCameraDiagnostics()
-    showMainWindow()
+    showSettings(.diagnostics)
+  }
+
+  func showSettings(_ tab: CompanionSettingsTab = .general) {
+    navigation.settings(tab)
+  }
+
+  private func presentSettings() {
+    if mainWindow?.isVisible != true { showMainWindow() }
+    if preferencesWindow == nil {
+      let content = CompanionSettings()
+        .environment(IdleScreenAppModel.shared)
+        .environment(cameraClient)
+        .environment(navigation)
+        .environment(displayCoordinator)
+      let window = NSWindow(contentViewController: NSHostingController(rootView: content))
+      window.title = "IdleScreen Settings"
+      window.identifier = NSUserInterfaceItemIdentifier("settings")
+      window.isReleasedWhenClosed = false
+      window.setContentSize(NSSize(width: 980, height: 660))
+      window.contentMinSize = NSSize(width: 900, height: 600)
+      window.center()
+      window.delegate = self
+      preferencesWindow = window
+    }
+    NSApp.activate()
+    preferencesWindow?.makeKeyAndOrderFront(nil)
+    updateMainWindowPresentationState()
   }
 
   func windowShouldClose(_ sender: NSWindow) -> Bool {
+    if sender === preferencesWindow { return true }
     cameraClient.mainWindowWillClose()
     return true
   }
 
   func windowWillClose(_ notification: Notification) {
+    if let window = notification.object as? NSWindow, window === preferencesWindow {
+      cameraClient.settingsPresentationDidChange(isActive: false)
+      preferencesWindow = nil
+      navigation.showingSetup = false
+      return
+    }
     // Keep this second, idempotent edge: AppKit can bypass
     // `windowShouldClose` during process-driven teardown.
     cameraClient.mainWindowWillClose()
@@ -276,6 +316,11 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
     guard let window = notification.object as? NSWindow,
       window === mainWindow
     else { return }
+    navigation.cameraPreviewPaused = true
+    navigation.destination = .studio
+    navigation.workspace.close()
+    preferencesWindow?.close()
+    preferencesWindow = nil
     // AppKit does not deliver windowDidExitFullScreen to a window that closes
     // out of full screen, and the window is reused, so leaving the latch set
     // disables every later resize and screen-change normalization.
@@ -312,21 +357,21 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
 
   func windowDidChangeOcclusionState(_ notification: Notification) {
     guard let window = notification.object as? NSWindow,
-      window === mainWindow
+      window === mainWindow || window === preferencesWindow
     else { return }
     updateMainWindowPresentationState()
   }
 
   func windowDidMiniaturize(_ notification: Notification) {
     guard let window = notification.object as? NSWindow,
-      window === mainWindow
+      window === mainWindow || window === preferencesWindow
     else { return }
     updateMainWindowPresentationState()
   }
 
   func windowDidDeminiaturize(_ notification: Notification) {
     guard let window = notification.object as? NSWindow,
-      window === mainWindow
+      window === mainWindow || window === preferencesWindow
     else { return }
     updateMainWindowPresentationState()
   }
@@ -407,6 +452,11 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
   }
 
   private func updateMainWindowPresentationState() {
+    cameraClient.settingsPresentationDidChange(
+      isActive: NSApp.isActive && !NSApp.isHidden && preferencesWindow?.isVisible == true
+        && preferencesWindow?.isMiniaturized == false
+        && preferencesWindow?.occlusionState.contains(.visible) == true)
+
     guard let mainWindow else {
       cameraClient.mainWindowPresentationDidChange(isActive: false)
       return

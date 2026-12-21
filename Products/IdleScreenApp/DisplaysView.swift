@@ -14,10 +14,11 @@ struct DisplaysView: View {
   }
 
   var body: some View {
-    WorkbenchSplit(showsInspector: navigation.isInspectorVisible) {
+    WorkbenchSplit(showsInspector: true) {
       VStack(spacing: 0) {
         WorkbenchHeader(
-          title: "Your displays", summary: "Choose how the scene moves across your screens."
+          title: "Your displays",
+          summary: "All displays share one screen saver. Select a display for previews."
         ) {
           Button {
             coordinator.refreshTopology()
@@ -116,13 +117,6 @@ struct DisplaysView: View {
             .labelsHidden().accessibilityLabel("Show display numbers")
             .toggleStyle(.designSwitch)
         }
-        Button {
-          navigation.destination = .studio
-        } label: {
-          Label("Edit scene on this display", systemImage: "arrow.right")
-        }
-        .buttonStyle(.designSecondary)
-        .disabled(navigation.previewDisplayIdentifier == nil)
       }
     }
     .onAppear {

@@ -244,6 +244,7 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
     configuration.websiteDataStore = .nonPersistent()
     view = WKWebView(frame: .zero, configuration: configuration)
     super.init()
+    view.underPageBackgroundColor = .black
     view.navigationDelegate = self
     let handler = EditorMessageHandler()
     handler.owner = self
@@ -401,6 +402,56 @@ public final class IdleScreenAquariumWebSurface: NSObject, WKNavigationDelegate 
 
   public func beginEditing() async throws -> EditorSnapshot {
     try await editorQuery("window.idleScreenScene.beginEditing()")
+  }
+
+  /// Presentation is intentionally separate from biology and the tank checkpoint.
+  public struct Presentation: Codable, Hashable, Sendable {
+    public let view: String
+    public let lighting: String
+    public let shrimpID: String?
+
+    public let room: String
+    public let shape: String
+    public let size: String
+    public let scene: String
+    public let crab: String
+    public let jelly: String
+
+    public init(
+      view: String = "tank", lighting: String = "original", shrimpID: String? = nil,
+      room: String = "automatic", shape: String = "rectangle", size: String = "room",
+      scene: String = "saved",
+      crab: String = "off", jelly: String = "off"
+    ) {
+      self.room = room
+      self.shape = shape
+      self.size = size
+      self.scene = scene
+      self.crab = crab
+      self.jelly = jelly
+      self.view = view
+      self.lighting = lighting
+      self.shrimpID = shrimpID
+    }
+  }
+
+  public func present(_ presentation: Presentation) async throws {
+    let argument = try JSONEncoder().encode(presentation).jsonText()
+    let result = try await jsonQuery("window.idleScreenScene.present(\(argument))")
+    guard result == "true" else { throw EditorError.rejected("Unsupported aquarium view.") }
+  }
+
+  /// Preview only. A nil ID returns to the complete tank without changing the model.
+  public func followShrimp(id: String?) async throws {
+    let argument = try JSONEncoder().encode(id).jsonText()
+    let reply = try await jsonQuery("window.idleScreenScene.followShrimp(\(argument))")
+    guard reply == "true" else { throw EditorError.rejected("Shrimp unavailable in this view.") }
+  }
+
+  /// Fetch the small live roster independently of the designer and its asset catalog.
+  public func shrimpStock() async throws -> [StockAnimal] {
+    let json = try await jsonQuery("window.idleScreenScene.shrimpStock()")
+    return try JSONDecoder().decode([StockAnimal].self, from: Data(json.utf8))
   }
 
   public func editorSnapshot() async throws -> EditorSnapshot {

@@ -41,6 +41,10 @@ struct ConfigurationContractTests {
       )
     )
 
+    var previous = expected
+    previous.schemaVersion = 9
+    try store.write(previous)
+    #expect(try store.read()?.schemaVersion == 10)
     try store.write(expected)
 
     #expect(try store.read() == expected)

@@ -62,6 +62,7 @@
     "tank-envelope.js",
     "runtime-checkpoint.js",
     "kitsch-ornaments-v1.js",
+    "shrimp-portrait.js",
     "scene.js",
     "native-host.js"
   ],
@@ -345,6 +346,11 @@
       "path": "runtime-checkpoint.js",
       "sourceSha256": "2295f7abbf0cad107861828bdfb4d8cf6b17844d4b94c88776b9f574e06e6f33",
       "origin": "Original CodesWhat tank persistence"
+    },
+    {
+      "path": "shrimp-portrait.js",
+      "sourceSha256": "462927fd90c3608cc6c1907b912b47d9a7efd25e528338dd8ed9c3572683260a",
+      "origin": "CodesWhat"
     },
     {
       "path": "kitsch-ornaments-v1.js",

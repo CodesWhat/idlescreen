@@ -38,8 +38,8 @@ companion Studio. The companion controls the look, the embedded extension
 renders it, and a separately signed camera agent owns the complete camera
 lifecycle.
 
-Current release: [v0.6.3](https://github.com/CodesWhat/idlescreen/releases/tag/v0.6.3)
-(build 72, December 16, 2026). Apple silicon only, macOS 26 (Tahoe); macOS 27 is untested.
+[Download the latest release](https://github.com/CodesWhat/idlescreen/releases/latest)
+for Apple silicon Macs running macOS 26 (Tahoe). macOS 27 is untested.
 
 ## Contents
 
@@ -77,7 +77,7 @@ that copy and installs the new one.
 
 ## Not verified on a device
 
-Not verified on a device for 0.6.3:
+Not verified on a device for 0.7.0:
 
 - Sleep and wake.
 - Reboot and login.
@@ -97,11 +97,16 @@ you, please open an issue. Report security or privacy concerns through the
 
 ## Recent Updates
 
-The companion keeps the preview large, with compact scene controls and a visible scene
-library. More opens the full inspector. Scene, Aquarium, Displays, Agents and
-Settings share top navigation; Command-1 through Command-5 switches between them.
+Choose a saver in the gallery to preview it, then use the button beside Looks
+to apply it. Back keeps your draft. Displays, Agent Overlays and Diagnostics
+live in Settings.
 
-The aquarium is now a 3D planted tank on a table. The Aquarium page has four
+Choose a rectangular, square or shallow tank and try six aquarium scenes.
+Manage Tank opens the editor for the shared layout and animals. Choose My
+layout to see your own arrangement. If you enable agent overlays, a crab
+represents Claude and a moon jelly represents Codex.
+
+The aquarium is now a 3D planted tank on a table. The tank editor has four
 built-in layouts and lets you add and remove animals, and the screen saver
 restores your tank. The flat pixel tank is only the System Settings preview, the
 quiet displays and the fallback when the 3D tank can't start. The screen saver
@@ -110,12 +115,7 @@ WebKit's GPU process won't start without it. Nothing connects out: the
 aquarium page loads from the app bundle and its Content-Security-Policy blocks
 every connection.
 
-Version 0.6.3 is mostly test and build hardening. A few buffer copies now
-return early on a nil address instead of crashing, and the app's
-executable-path lookup returns nil for a non-UTF-8 path. Force unwraps and
-every SwiftLint finding are gone, and CI changes: the UI smoke tests gate
-`build-and-test`, the pre-push lint checks the pushed commits, and mutation
-testing and scheduled fuzzing are removed. See the [changelog](CHANGELOG.md) for the complete release notes.
+See the [changelog](CHANGELOG.md) for the complete release notes.
 
 ## Screenshot
 
@@ -171,9 +171,11 @@ stays in the container and is reused on the next start.
 
 ## Roadmap
 
-The public [project roadmap](docs/ROADMAP.md) tracks shipped work, the current
-release, and remaining compatibility coverage. Detailed local evidence stays in
-the ignored `.planning/` tree and is never published.
+The [roadmap](https://github.com/CodesWhat/idlescreen/blob/dev/v0.1/docs/ROADMAP.md)
+tracks upcoming changes and compatibility work. The
+[project status](https://github.com/CodesWhat/idlescreen/blob/dev/v0.1/docs/PROJECT_STATUS.md)
+records releases and verification results. Both links follow the development
+branch so they include updates made after a release.
 
 ## Built With
 

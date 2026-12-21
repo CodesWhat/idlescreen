@@ -16,7 +16,9 @@ protocol IdleScreenStudioAquariumPreviewSurface: AnyObject {
   var onProcessTerminated: (@MainActor () -> Void)? { get set }
   func load(sceneURL: URL) async throws
   func restoreCheckpoint(_ data: Data) async throws
+  func present(_ presentation: IdleScreenAquariumWebSurface.Presentation) async throws
   func applyBudget(framesPerSecond: Double, rasterCeiling: Int) async throws
+  func shrimpStock() async throws -> [IdleScreenAquariumWebSurface.StockAnimal]
   func resume() async throws
   func pause() async throws
   /// Draws one frame and leaves the scene stopped (Reduce Motion).
@@ -66,6 +68,38 @@ final class IdleScreenStudioAquariumPreview {
 
   private(set) var phase = Phase.idle
   private(set) var hostView: NSView?
+  private(set) var shrimp: [IdleScreenAquariumWebSurface.StockAnimal] = []
+  private var request = 0
+  @ObservationIgnored private var requestedPresentation: IdleScreenAquariumWebSurface.Presentation?
+
+  /// Only a matching surface can publish stock. Do not recreate the simulation when
+  /// changing lenses, moving between displays or switching a saved look.
+  func update(_ presentation: IdleScreenAquariumWebSurface.Presentation) async {
+    guard phase == .running, let surface else { return }
+    guard requestedPresentation != presentation else { return }
+    requestedPresentation = presentation
+    request &+= 1
+    let current = request
+    let token = generation
+    do {
+      try await surface.present(presentation)
+      guard generation == token, request == current else { return }
+      await refreshStock()
+    } catch {
+      guard generation == token, request == current else { return }
+      fail(error)
+    }
+  }
+
+  func refreshStock() async {
+    guard phase == .running, let surface else { return }
+    let token = generation
+    let current = request
+    guard let residents = try? await surface.shrimpStock(),
+      token == generation, current == request, residents != shrimp
+    else { return }
+    shrimp = residents
+  }
 
   @ObservationIgnored private var surface: (any IdleScreenStudioAquariumPreviewSurface)?
   @ObservationIgnored private var generation = 0
@@ -125,7 +159,9 @@ final class IdleScreenStudioAquariumPreview {
   var isPresenting: Bool { phase == .loading || phase == .running }
 
   /// Starts loading. A no-op while loading or running, and after a failure until `stop()`.
-  func start() {
+  func start(
+    presentation: @escaping @MainActor () -> IdleScreenAquariumWebSurface.Presentation? = { nil }
+  ) {
     guard phase == .idle else { return }
     guard let sceneURL = sceneURL() else {
       phase = .failed
@@ -163,6 +199,11 @@ final class IdleScreenStudioAquariumPreview {
         try await surface.applyBudget(
           framesPerSecond: Self.framesPerSecond, rasterCeiling: Self.rasterCeiling)
         guard self.generation == token else { return }
+        if let presentation = presentation() {
+          try await surface.present(presentation)
+          guard self.generation == token else { return }
+          self.requestedPresentation = presentation
+        }
         let still = self.reduceMotion()
         if still {
           try await surface.holdStill()
@@ -170,6 +211,16 @@ final class IdleScreenStudioAquariumPreview {
           try await surface.resume()
         }
         guard self.generation == token else { return }
+        // The initial render can span a quiet-hours boundary while the host is hidden.
+        while let latest = presentation(), latest != self.requestedPresentation {
+          try await surface.present(latest)
+          guard self.generation == token else { return }
+          if still {
+            try await surface.holdStill()
+            guard self.generation == token else { return }
+          }
+          self.requestedPresentation = latest
+        }
         self.isHoldingStill = still
         self.phase = .running
         self.stopObservingReduceMotion = self.observeReduceMotion { [weak self] in
@@ -177,6 +228,7 @@ final class IdleScreenStudioAquariumPreview {
         }
         // The setting may have changed while startup was awaiting, before the observer existed.
         self.applyReduceMotion(generation: token)
+        await self.refreshStock()
       } catch {
         guard let self, self.generation == token else { return }
         self.fail(error)
@@ -227,7 +279,9 @@ final class IdleScreenStudioAquariumPreview {
     surface?.onProcessTerminated = nil
     surface?.releaseResources()
     surface = nil
+    requestedPresentation = nil
     hostView = nil
+    shrimp = []
   }
 }
 

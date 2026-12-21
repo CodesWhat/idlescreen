@@ -19,6 +19,13 @@
   const restored=study.applyPresetObjects({expectedRevision:revision,objects:original});check(!restored.error,restored.error);
   const without=original.filter(o=>o.id!==rock.id);const removed=study.applyPresetObjects({expectedRevision:study.state.presetRevision,objects:without});check(!removed.error,removed.error);check(!study.state.presetObjects.some(o=>o.id===rock.id),'Removed base object stays removed');
   check(study.state.collisions.solids<before.collisions.solids,'Removing rock removes its actual collision surfaces');
+  study.setMode('saver');
+  const equipment=study.equipment.objects;
+  check(equipment.length===3&&!!study.applyEquipmentObjects({expectedRevision:study.state.presetRevision,objects:equipment}).error,'Playback must reject equipment edits');
+  for(const scene of ['dutch','stone','saved'])check(study.present({view:'tank',lighting:'original',scene}),'Scene must load');
+  check(!study.state.presetObjects.some(o=>o.id===rock.id),'Returning to My layout must preserve removed rocks');
+  check(JSON.stringify(study.equipment.objects)===JSON.stringify(equipment),'Playback must retain equipment');
+  study.setMode('desktop');
   const undo=study.applyPresetObjects({expectedRevision:study.state.presetRevision,objects:original});check(!undo.error,undo.error);check(study.state.collisions.solids===before.collisions.solids,'Restoring rock restores collision surfaces');
   return {checks:10};
  };

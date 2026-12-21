@@ -537,7 +537,12 @@ final class IdleScreenSaverView: ScreenSaverView {
       }
       return false
     }
-    aquarium3D.engage(in: self, checkpointURL: aquariumCheckpointURL())
+    aquarium3D.engage(
+      in: self, checkpointURL: aquariumCheckpointURL(),
+      presentation: configuration.creative.aquarium.presentation(
+        isPrimary: currentAgentDisplay?.isPrimary ?? true, isFocus: agentDisplayContext.isFocus,
+        agents: configuration.agentIntegration, activity: agentSpritePresentations, at: agentClock()
+      ))
     guard aquarium3D.isPresenting else {
       rendererView.isHidden = false
       return false

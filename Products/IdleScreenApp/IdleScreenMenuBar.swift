@@ -5,22 +5,28 @@ struct IdleScreenMenuBar: View {
   @Environment(IdleScreenAppModel.self) private var model
 
   var body: some View {
-    Button("Start IdleScreen") {
+    Text(model.configuration.saver.title)
+    Button("Start Now") {
       model.startScreenSaver()
     }
     .keyboardShortcut("s")
-    .disabled(model.isRegistering || model.isStartingScreenSaver || !model.isExtensionEmbedded)
+    .disabled(
+      !isReady || model.isRegistering || model.isStartingScreenSaver || !model.isExtensionEmbedded
+    )
     .onAppear {
       model.refresh()
     }
 
     Divider()
 
-    Button("Open IdleScreen…") {
+    Button("Choose Screen Saver…") {
       (NSApp.delegate as? IdleScreenAppDelegate)?.showStudio()
     }
 
-    Button("Screen Saver Settings…") {
+    Button("IdleScreen Settings…") {
+      (NSApp.delegate as? IdleScreenAppDelegate)?.showSettings()
+    }
+    Button("macOS Screen Saver Settings…") {
       model.openScreenSaverSettings()
     }
 
@@ -32,9 +38,7 @@ struct IdleScreenMenuBar: View {
 
     if model.isRefreshing {
       Label("Checking IdleScreen…", systemImage: "arrow.clockwise")
-    } else if isReady {
-      Label("IdleScreen Is Ready", systemImage: "checkmark.circle.fill")
-    } else {
+    } else if !model.registrationAssessment.isCurrentBuild {
       Button(registrationActionTitle) {
         model.registerExtension()
       }
