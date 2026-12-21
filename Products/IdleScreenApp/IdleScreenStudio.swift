@@ -468,9 +468,12 @@ struct StudioView: View {
       aquariumPreviewWanted = wanted
     }
     .onReceive(aquariumRecheck) { _ in
-      // Agent looks expire by time and nothing else invalidates this view, so re-check.
+      // Agent looks expire and quiet hours change even without a settings edit.
       let wanted = wantsAquarium3DPreview
       if wanted != aquariumPreviewWanted { aquariumPreviewWanted = wanted }
+      if wanted, aquariumPreview.phase == .running {
+        Task { await aquariumPreview.update(tankPresentation) }
+      }
     }
     .onReceive(
       NSWorkspace.shared.notificationCenter.publisher(
@@ -481,7 +484,7 @@ struct StudioView: View {
     }
     .task(id: aquariumPreviewWanted) {
       if aquariumPreviewWanted {
-        aquariumPreview.start()
+        aquariumPreview.start { tankPresentation }
       } else {
         aquariumPreview.stop()
       }

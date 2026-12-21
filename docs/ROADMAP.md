@@ -16,6 +16,9 @@ useful after it ships.
 - Set a room, shape, framing and scene per display group. Show Claude and Codex as tank residents.
 - Follow a shrimp, switch tank views and manage the shared aquarium.
 
+The [latest published build](https://github.com/CodesWhat/idlescreen/releases/latest)
+and its [verification record](PROJECT_STATUS.md#current-release-exit) may lag the development branch.
+
 Before release, check keyboard focus, the minimum window size and the signed
 saver on a Mac. Keep the live camera and display checks opt-in.
 

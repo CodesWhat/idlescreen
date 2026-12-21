@@ -80,7 +80,7 @@ final class SaverWorkspace: SaverEditing {
     library.drafts[target.id]?.look.saver == target
   }
 
-  func open(_ target: IdleScreenSceneLibraryEntry, active: IdleScreenConfiguration) {
+  func recoverPendingCommit(active: IdleScreenConfiguration) {
     if let data = preferences?.data(forKey: Self.pendingKey) {
       if let pending = try? JSONDecoder().decode(PendingCommit.self, from: data),
         active.revision == pending.revision, SaverVisual(active) == pending.visual
@@ -90,6 +90,10 @@ final class SaverWorkspace: SaverEditing {
       }
       preferences?.removeObject(forKey: Self.pendingKey)
     }
+  }
+
+  func open(_ target: IdleScreenSceneLibraryEntry, active: IdleScreenConfiguration) {
+    recoverPendingCommit(active: active)
     entry = target
     var seed = active
     if target != active.saver {

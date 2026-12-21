@@ -80,3 +80,21 @@ test('the README links to release records on the active development branch', asy
     assert.ok(readme.includes(`](https://github.com/CodesWhat/idlescreen/blob/dev/v0.1/docs/${name}.md)`));
   }
 });
+
+test('the download follows published releases and both GA records agree', async () => {
+  const [readme, roadmap, status] = await Promise.all(
+    ['README.md', 'docs/ROADMAP.md', 'docs/PROJECT_STATUS.md'].map(path =>
+      readFile(new URL('../../' + path, import.meta.url), 'utf8')),
+  );
+  const releases = 'https://github.com/CodesWhat/idlescreen/releases/';
+  assert.ok(readme.includes('](' + releases + 'latest)'));
+  assert.doesNotMatch(readme, /Current release: .*\/releases\/tag\//);
+  const published = status.match(/## Current release exit\s+The latest release is\s+\[(v[\d.]+)\]\(([^)]+)\) build (\d+),\s+published (\w+ \d+, \d{4})/);
+  assert.ok(published, 'missing published version, build or date');
+  const [, version, url, build, date] = published;
+  assert.equal(url, releases + 'tag/' + version);
+  const latest = roadmap.split(/^## /m).find(section => section.includes(' shipped on '));
+  assert.ok(latest?.startsWith(version + '\n'));
+  assert.ok(latest.includes('Build ' + build + ' shipped on ' + date));
+  assert.ok(latest.includes('](' + url + ')'));
+});

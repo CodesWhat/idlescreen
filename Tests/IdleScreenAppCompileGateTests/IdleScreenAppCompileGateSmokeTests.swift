@@ -1071,14 +1071,18 @@ struct SaverWorkspaceTests {
       "revision": 7, "visual": visual,
       "library": ["drafts": ["camera": visual], "applied": [:]],
     ]
-    for revision in [6, 7] {
+    for revision in [6, 8, 7] {
       active.revision = UInt64(revision)
       defaults.set(
         try JSONSerialization.data(withJSONObject: pending),
         forKey: "studio.saverLibrary.v1.pending")
       let workspace = SaverWorkspace(preferences: defaults)
+      workspace.recoverPendingCommit(active: active)
+      active.agentIntegration.codexEnabled.toggle()
+      active.revision += 1
       workspace.open(.camera, active: active)
       #expect(workspace.hasDraft(.camera) == (revision == 7))
+      #expect(SaverWorkspace(preferences: defaults).hasDraft(.camera) == (revision == 7))
       #expect(defaults.data(forKey: "studio.saverLibrary.v1.pending") == nil)
     }
   }

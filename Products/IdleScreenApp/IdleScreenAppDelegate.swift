@@ -85,6 +85,9 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
       }
       return
     }
+    if IdleScreenAppModel.shared.configurationLoadFailure == nil {
+      navigation.workspace.recoverPendingCommit(active: IdleScreenAppModel.shared.configuration)
+    }
     showMainWindow()
   }
 

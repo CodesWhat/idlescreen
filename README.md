@@ -38,8 +38,8 @@ companion Studio. The companion controls the look, the embedded extension
 renders it, and a separately signed camera agent owns the complete camera
 lifecycle.
 
-Current release: [v0.7.0](https://github.com/CodesWhat/idlescreen/releases/tag/v0.7.0)
-(build 73, December 20, 2026). Apple silicon only, macOS 26 (Tahoe); macOS 27 is untested.
+[Download the latest release](https://github.com/CodesWhat/idlescreen/releases/latest)
+for Apple silicon Macs running macOS 26 (Tahoe). macOS 27 is untested.
 
 ## Contents
 
