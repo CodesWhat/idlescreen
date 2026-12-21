@@ -89,12 +89,23 @@ test('the download follows published releases and both GA records agree', async 
   const releases = 'https://github.com/CodesWhat/idlescreen/releases/';
   assert.ok(readme.includes('](' + releases + 'latest)'));
   assert.doesNotMatch(readme, /Current release: .*\/releases\/tag\//);
-  const published = status.match(/## Current release exit\s+The latest release is\s+\[(v[\d.]+)\]\(([^)]+)\) build (\d+),\s+published (\w+ \d+, \d{4})/);
+  const releaseExit = status.split(/^## /m).find(section => section.startsWith('Current release exit\n'));
+  assert.ok(releaseExit, 'missing release exit section');
+  const published = releaseExit.match(/The latest release is\s+\[(v[\d.]+)\]\(([^)]+)\) build (\d+),\s+published (\w+ \d+, \d{4})/);
   assert.ok(published, 'missing published version, build or date');
   const [, version, url, build, date] = published;
   assert.equal(url, releases + 'tag/' + version);
+  const sha = releaseExit.match(/from\s+`([a-f0-9]{40})`/)?.[1];
+  assert.ok(sha, 'missing published source commit');
+  const defaultBranch = status.split('\n').find(line => line.startsWith('| Default branch |'));
+  assert.ok(defaultBranch?.includes(`the ${version} GA tag at \`${sha.slice(0, 8)}\``));
+  for (const asset of ['DMG', 'Candidate manifest', 'SPDX SBOM']) {
+    const assetRecord = releaseExit.split('\n').find(line => line.startsWith(`- ${asset}: `));
+    assert.match(assetRecord ?? '', /: `[a-f0-9]{64}`$/, `missing ${asset} digest`);
+  }
   const latest = roadmap.split(/^## /m).find(section => section.includes(' shipped on '));
   assert.ok(latest?.startsWith(version + '\n'));
   assert.ok(latest.includes('Build ' + build + ' shipped on ' + date));
   assert.ok(latest.includes('](' + url + ')'));
+  assert.ok(latest.includes('](PROJECT_STATUS.md#current-release-exit)'));
 });

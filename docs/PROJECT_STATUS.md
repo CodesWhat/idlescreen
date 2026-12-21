@@ -1,6 +1,6 @@
 # Project status and house audit
 
-Full house audit: August 29, 2026. Release record updated December 16, 2026. CI notes updated November 27, 2026.
+Full house audit: August 29, 2026. Release record updated December 20, 2026. CI notes updated November 27, 2026.
 Controls below retain that audit scope unless a newer release record is stated.
 
 ## Classification
@@ -13,7 +13,7 @@ https://idlescreen.codeswhat.com/docs. The app runs locally.
 
 | Control | Expected state | Current state | Verdict |
 | --- | --- | --- | --- |
-| Default branch | `main` is the latest GA tag | `main` matches the v0.6.3 GA tag at `bdb5d7f7` | Pass |
+| Default branch | `main` is the latest GA tag | `main` matches the v0.7.0 GA tag at `fdfc8529` | Pass |
 | Development line | One active protected `dev/vX.Y` branch | `dev/v0.1` requires PRs, two approvals, current-head approval, the six stable checks, and CodeQL, with no bypass actors | Pass |
 | Release tags | `v*` tags cannot be deleted, updated, or force-pushed, and commits a tag push introduces must be signed. The release process SSH-signs the tag itself | Active tag ruleset, no bypass actors | Pass |
 | Main protection | PRs, two approvals, code owners, current head approval, required checks, CodeQL | Active no-bypass ruleset requires the six stable PR contexts proven by the representative review | Pass |
@@ -24,9 +24,9 @@ https://idlescreen.codeswhat.com/docs. The app runs locally.
 | Code scanning | CodeQL for Actions, C/C++, Python, and Swift | The SHA-pinned hardened matrix passed for the exact reviewed source tree on `dev/v0.1` | Pass |
 | Public security | Private reporting, secret scanning, push protection, Dependabot | Enabled live; no open CodeQL alerts, no open Dependabot alerts and no open secret-scanning alerts. No open Scorecard code-scanning alerts: FuzzingID closed on the v0.6.2 promotion, which put the manual-only libFuzzer workflow on `main`, and CIIBestPracticesID is dismissed because the project is registered and passing on bestpractices.dev (project 18129) and that check only clears at gold | Pass |
 | Review automation | CodeRabbit on dev PRs; Greptile only by label | CodeRabbit reviewed and rechecked the corrected head; the label-gated Greptile path was exercised, but bot silence was not counted as review evidence | Pass |
-| README | Product shape, live badges, install path, community routing | Product shape adopted; Scorecard and Codecov badges require their first default-branch run | Verify after release |
-| Release engineering | Clean immutable candidate, Developer ID, notarization, Gatekeeper, manifest-derived cask | The clean development source, signing identity, and all three Developer ID profiles pass the builder preflight; the team-scoped App Store Connect API key authenticates against submission history, the stale Apple ID notary profile has been removed so one working credential remains (the builder also falls back to that API key when the profile is missing), and the Developer ID Application certificate is valid through 2027-02-01 | v0.6.3 build 72 published December 16, 2026; v0.6.3 asset digests recorded from the GitHub release |
-| Build provenance | SBOM and workflow identity for shipped artifacts | A manifest-bound SPDX 2.3 SBOM is generated for the shipped DMG. `release-attest.yml` attaches GitHub provenance and SBOM attestations to a published release's assets without holding Apple credentials; moving signing into Actions would require moving the signing and notary credentials | Local SBOM passes; `release-attest.yml` gave the v0.6.3 DMG, manifest and SBOM provenance attestations and the DMG an SBOM attestation (`gh attestation verify` passes on the DMG). Its v0.6.3 run (49756832440) succeeded with harden-runner in block mode |
+| README | Product shape, live badges, install path, community routing | Both download links follow the latest GitHub release. The roadmap and project status links point to the active development branch. Removed the broken maintainability badge. | Release links verified |
+| Release engineering | Clean immutable candidate, Developer ID, notarization, Gatekeeper, manifest-derived cask | Build 73 passed notarization, stapling, Gatekeeper and mounted app verification. All three published files matched the local candidate. | v0.7.0 published December 20, 2026 |
+| Build provenance | SBOM and workflow identity for shipped artifacts | A manifest-bound SPDX 2.3 SBOM is generated for the shipped DMG. The v0.7.0 release workflow attached provenance attestations to all three published assets and an SBOM attestation to the DMG | Verified on [run 50710764177](https://github.com/CodesWhat/idlescreen/actions/runs/50710764177) and with `gh attestation verify` |
 | Repository metadata | Public product description, topics, Discussions, detected MIT license | Description, topics, Discussions, and MIT license detection are live | Pass |
 
 ## App review status
@@ -46,24 +46,24 @@ smoke run. Reports are welcome as GitHub issues.
 ## Current release exit
 
 The latest release is
-[v0.6.3](https://github.com/CodesWhat/idlescreen/releases/tag/v0.6.3) build 72,
-published December 16, 2026 (Apple silicon only, macOS 26 or later), from
-`bdb5d7f7504559f4ec82f8353510bb08769b656c`. It ships the DMG,
-`IdleScreenR1ReleaseCandidateV1.txt` and an SPDX SBOM. The GitHub release
-records these asset digests:
+[v0.7.0](https://github.com/CodesWhat/idlescreen/releases/tag/v0.7.0) build 73,
+published December 20, 2026 (ET, 01:56 UTC on December 21), from
+`fdfc8529b8c87a682271396c02e18c7b23a6e80f`. It supports Apple silicon Macs on
+macOS 26. [Promotion #153](https://github.com/CodesWhat/idlescreen/pull/153)
+advanced `main` to this source commit. The GitHub release records these
+SHA-256 asset digests:
 
-- DMG: `a9cbd543950bf9149d1118e8a21e63db98082bccbba6b8fb8cbb261bf3f1757a`
-- Candidate manifest: `33bd889316dd9da3e6db000c5f48afa95ff5d1b6a7849e111cb4daed84fa9046`
-- SPDX SBOM: `6db86b53c277d87de3e7e90cb7cc4c2f5a3e9c6857f7785ea54a8bb1d74868a3`
+- DMG: `61485a2e545dedd79d37e38df14834b0baaafb259fb47ed38c9ca5bb62d17356`
+- Candidate manifest: `613e84e07e5786d6d1e8fc81bdb091faf55f369469c8549201a661641077ef48`
+- SPDX SBOM: `86014fcb9b0b25ee2eae9393821aa3b66fa6750e034f623f1a669911ddac286b`
 
-`scripts/check-release-reproducibility.sh v0.6.3` reproduces all six
-comparable fields, 6 matched and 0 mismatched (source commit and tree, `project.yml` and `project.pbxproj`
-digests, bundle version and build). The manifest records
-`tree_inventory_order=bytewise-v1`, and the check passed from an `LC_ALL=C.UTF-8`
-shell. Signatures, cdhashes, the DMG and notarization are not comparable from
-the manifest. `release-attest.yml` gave the DMG, manifest and SBOM provenance
-attestations, and an SBOM attestation whose subject is the DMG. Run
-49756832440 succeeded.
+`scripts/check-release-reproducibility.sh v0.7.0` matched all six comparable
+fields with no mismatches. These fields cover the source commit and tree,
+`project.yml` and `project.pbxproj` digests, bundle version and build.
+The manifest check cannot reproduce signatures, cdhashes, the DMG or notarization.
+[Release attestation run 50710764177](https://github.com/CodesWhat/idlescreen/actions/runs/50710764177)
+passed. `gh attestation verify` verified provenance for the DMG, manifest and
+SBOM, plus the SPDX attestation for the DMG.
 
 Physical camera lifecycle and broader multi-display coverage remain explicitly
 unverified in the README; release publication does not close those rows.
