@@ -44,14 +44,14 @@ A signal is one of: working, needs attention, done, error or idle.
 
 ```sh
 # Hook adapters read the provider's JSON payload on standard input
-idlescreenctl hook --provider codex
+/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl hook --provider codex
 
 # Set a status by hand (state: working, needsAttention, done or error)
-idlescreenctl status --provider claude --session demo --state working --message "Building"
+/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl status --provider claude --session demo --state working --message "Building"
 
 # Clear one session, or everything
-idlescreenctl clear --provider claude --session demo
-idlescreenctl clear-all
+/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl clear --provider claude --session demo
+/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl clear-all
 ```
 
 `status` also accepts `--title`, `--timeout` (clamped between 15 seconds and 24 hours), `--priority` (-100 to 100) and `--look` (a Saved Look identifier). `--provider` is `codex` or `claude`.

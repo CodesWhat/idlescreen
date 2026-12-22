@@ -17,7 +17,7 @@ test('JSON-LD parses as a SoftwareApplication with the required fields', () => {
   assert.equal(data['@context'], 'https://schema.org');
   assert.equal(data['@type'], 'SoftwareApplication');
   assert.equal(data.name, 'IdleScreen');
-  assert.equal(data.operatingSystem, 'macOS 26 or later');
+  assert.equal(data.operatingSystem, 'macOS 26 (Tahoe)');
   assert.equal(data.url, CANONICAL);
   assert.equal(data.downloadUrl, 'https://github.com/CodesWhat/idlescreen/releases/latest');
   assert.match(data.license, /MIT/);
@@ -72,6 +72,27 @@ test('requirements state macOS 26 support and that macOS 27 is untested', () => 
   assert.match(html, /macOS 26 \(Tahoe\) on Apple silicon/);
   assert.match(html, /macOS 27 has not been tested yet/);
   assert.match(html, /github\.com\/CodesWhat\/idlescreen\/issues/);
+});
+
+test('install instructions register IdleScreen before opening Screen Saver settings', async () => {
+  const [readme, gettingStarted] = await Promise.all(
+    ['README.md', 'docs-site/content/docs/getting-started.mdx'].map(path =>
+      readFile(new URL('../../' + path, import.meta.url), 'utf8')),
+  );
+  assert.match(readme, /href="https:\/\/idlescreen\.codeswhat\.com\/docs\/getting-started">Documentation<\/a>/);
+  assert.match(readme, /macOS-26-111111[^"]*" alt="macOS 26"/);
+  for (const [surface, copy] of [['README', readme], ['Getting started', gettingStarted], ['Website', html]]) {
+    assert.match(copy, /Finish Mac Setup[\s\S]*?General[\s\S]*?Finish Mac Setup[\s\S]*?Register IdleScreen[\s\S]*?Open Screen Saver settings[\s\S]*?System Settings under Wallpaper and Screen Saver/, surface);
+  }
+});
+
+test('agent signal examples invoke the bundled command from a fresh install', async () => {
+  const docs = await readFile(new URL('../../docs-site/content/docs/agent-signals.mdx', import.meta.url), 'utf8');
+  const helper = '/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl';
+  assert.doesNotMatch(docs, /^idlescreenctl\s/m);
+  for (const command of ['hook', 'status', 'clear', 'clear-all']) {
+    assert.ok(docs.split('\n').some(line => line === helper + ' ' + command || line.startsWith(helper + ' ' + command + ' ')), command);
+  }
 });
 
 test('the README links to release records on the active development branch', async () => {
