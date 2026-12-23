@@ -11,8 +11,7 @@
     "build": "node scripts/sync-changelog.mjs && next build && node scripts/csp-meta.mjs",
     "assemble": "node scripts/assemble.mjs",
     "lint": "tsc --noEmit",
-    "test:scripts": "node --test scripts/*.test.mjs",
-    "postinstall": "fumadocs-mdx"
+    "test:scripts": "node --test scripts/*.test.mjs"
   },
   "dependencies": {
     "fumadocs-core": "^16.17.8",
