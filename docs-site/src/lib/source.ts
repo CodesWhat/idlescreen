@@ -1,6 +1,12 @@
 import type { Page } from "fumadocs-core/source";
 import { loader } from "fumadocs-core/source";
-import { docs } from "../../.source/server";
+import { defineDocs } from "fumadocs-mdx/macro";
+
+const docs = defineDocs({
+  dir: "content/docs",
+  // The static renderer and search index read each page's compiled content.
+  docs: { async: false },
+});
 
 export const source = loader(docs.toFumadocsSource(), {
   baseUrl: "/",

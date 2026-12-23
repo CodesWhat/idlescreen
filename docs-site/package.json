@@ -11,12 +11,11 @@
     "build": "node scripts/sync-changelog.mjs && next build && node scripts/csp-meta.mjs",
     "assemble": "node scripts/assemble.mjs",
     "lint": "tsc --noEmit",
-    "test:scripts": "node --test scripts/*.test.mjs",
-    "postinstall": "fumadocs-mdx"
+    "test:scripts": "node --test scripts/*.test.mjs"
   },
   "dependencies": {
     "fumadocs-core": "^16.17.8",
-    "fumadocs-mdx": "^15.4.10",
+    "fumadocs-mdx": "^16.0.0",
     "fumadocs-ui": "^16.17.8",
     "lucide-react": "^1.64.0",
     "next": "16.5.1",
