@@ -203,11 +203,12 @@ if [[ "$(grep -Fc "uses: CodesWhat/.github/actions/changes-gate@$reviewed_gate_s
   echo "FAIL: CI must gate macOS work with the fail-open changes gate, keep required job names reporting, and record push-only tree receipts." >&2
   exit 1
 fi
-if [[ "$(grep -Fc 'runs-on: macos-26' "$ci_workflow" || true)" -ne 3 ]] ||
+if [[ "$(grep -Fc 'runs-on: macos-26' "$ci_workflow" || true)" -ne 2 ]] ||
+   grep -Fq 'runs-on: macos-26' <<<"$ci_website_block" ||
    grep -Fq 'runs-on: macos-26' <<<"$ci_changes_block" ||
    grep -Fq 'runs-on: macos-26' <<<"$ci_receipt_check_block" ||
    grep -Fq 'runs-on: macos-26' <<<"$ci_receipt_block"; then
-  echo "FAIL: only macos-verify, ui-smoke and website may use macOS in ci-verify.yml." >&2
+  echo "FAIL: only macos-verify and ui-smoke may use macOS in ci-verify.yml." >&2
   exit 1
 fi
 # Exercise the required check with the runner result GitHub reports when no host takes a job.
