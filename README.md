@@ -13,13 +13,13 @@
 <p align="center">
   <a href="https://github.com/CodesWhat/idlescreen/releases/latest"><strong>Download for Mac</strong></a>
   · <a href="https://idlescreen.codeswhat.com">Website</a>
-  · <a href="docs/BUILDING.md">Documentation</a>
+  · <a href="https://idlescreen.codeswhat.com/docs/getting-started">Documentation</a>
   · <a href="https://github.com/CodesWhat/idlescreen">GitHub</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/CodesWhat/idlescreen/releases/latest"><img src="https://img.shields.io/github/v/release/CodesWhat/idlescreen" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/macOS-26%2B-111111?logo=apple" alt="macOS 26 or newer">
+  <img src="https://img.shields.io/badge/macOS-26-111111?logo=apple" alt="macOS 26">
   <img src="https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white" alt="Swift 6">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/CodesWhat/idlescreen" alt="License"></a>
   <br>
@@ -62,9 +62,11 @@ Install the official Homebrew cask:
 brew install --cask codeswhat/tap/idlescreen
 ```
 
-Open idlescreen once, then select it in System Settings under Wallpaper and
-Screen Saver. Camera access is requested only when you explicitly choose a
-camera effect. Gatekeeper and System Integrity Protection stay enabled.
+Open IdleScreen and click **Finish Mac Setup** in the gallery. In **General**,
+click **Finish Mac Setup** again to open the guided setup. Click
+**Register IdleScreen**, then **Open Screen Saver settings** and select
+IdleScreen in System Settings under Wallpaper and Screen Saver. Camera setup is optional.
+Gatekeeper and System Integrity Protection stay enabled.
 
 Upgrade with `brew upgrade --cask idlescreen` or remove it with
 `brew uninstall --cask idlescreen`.
