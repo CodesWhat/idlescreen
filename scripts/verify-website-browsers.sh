@@ -15,8 +15,9 @@ npm run assemble
 cd "$root/website"
 npm ci
 npm run vendor:analytics:check
-if [[ "$(uname -s)" == Linux ]]; then
-  # Linux runners lack the system libraries Firefox and WebKit need.
+if [[ -n "${CI:-}" && "$(uname -s)" == Linux ]]; then
+  # Hosted Linux runners lack the system libraries Firefox and WebKit need.
+  # Outside CI, leave installing system packages to the caller.
   npx playwright install --with-deps chromium firefox webkit
 else
   npx playwright install chromium firefox webkit
