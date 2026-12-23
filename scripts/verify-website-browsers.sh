@@ -15,6 +15,11 @@ npm run assemble
 cd "$root/website"
 npm ci
 npm run vendor:analytics:check
-npx playwright install chromium firefox webkit
+if [[ "$(uname -s)" == Linux ]]; then
+  # Linux runners lack the system libraries Firefox and WebKit need.
+  npx playwright install --with-deps chromium firefox webkit
+else
+  npx playwright install chromium firefox webkit
+fi
 npm run test:unit
 npx playwright test
