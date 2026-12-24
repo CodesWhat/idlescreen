@@ -48,7 +48,15 @@ struct PlantedTankStoreTests {
       #expect(try await store.read().data == checkpoint(1))
     }
     try Data(repeating: 32, count: 4_194_305).write(to: url)
-    await #expect(throws: IdleScreenPlantedTankStore.StoreError.tooLarge) { try await store.read() }
+    await #expect(throws: IdleScreenPlantedTankStore.StoreError.savedFileTooLarge) {
+      try await store.read()
+    }
+    await #expect(throws: IdleScreenPlantedTankStore.StoreError.savedFileTooLarge) {
+      try await store.write(checkpoint(2), expectedRevision: revision)
+    }
+    await #expect(throws: IdleScreenPlantedTankStore.StoreError.tooLarge) {
+      try await store.write(Data(repeating: 32, count: 4_194_305), expectedRevision: revision)
+    }
   }
   @Test func anotherProcessesActiveSaveDoesNotGetOverwritten() async throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

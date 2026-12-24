@@ -75,8 +75,9 @@ final class IdleScreenPlantedTankEditor {
       return reason
     }
     let failure = error as NSError
-    if failure.domain == NSCocoaErrorDomain,
-      (NSFileErrorMinimum...NSFileErrorMaximum).contains(failure.code)
+    if failure.domain == NSPOSIXErrorDomain
+      || failure.domain == NSCocoaErrorDomain
+        && (NSFileErrorMinimum...NSFileErrorMaximum).contains(failure.code)
     {
       return error.localizedDescription
     }

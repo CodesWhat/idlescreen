@@ -108,6 +108,7 @@ final class IdleScreenAppModel {
   private var processHealthRefreshPending = false
   private var processHealthLiveIdentifiers: Set<String> = []
   private var refreshGeneration: UInt64 = 0
+  @ObservationIgnored private var confirmedReadiness = ConfirmedSaverReadiness()
 
   let embeddedExtensionURL: URL?
   let embeddedExtensionBundleIdentifier: String?
@@ -286,8 +287,8 @@ final class IdleScreenAppModel {
   var configurationFileURL: URL? { sharedPaths?.configurationURL }
 
   /// What Diagnostics reports. Settings and Diagnostics check status as they appear, which clears `lastError`, so a screen
-  /// saver action that failed stands in until the next one.
-  var reportedError: String? { lastError ?? saverActionError }
+  /// saver action that failed stands in until the next one, and a failed save until one succeeds.
+  var reportedError: String? { lastError ?? saverActionError ?? configurationSaveFailure }
 
   /// The first of those failures that the save notice in Settings doesn't already state.
   var errorBeyondSaveNotice: String? {
@@ -303,6 +304,18 @@ final class IdleScreenAppModel {
   /// was ready all along says nothing about why an action failed.
   nonisolated static func isFixedElsewhere(wasReady: Bool, isReady: Bool) -> Bool {
     !wasReady && isReady
+  }
+
+  /// The last readiness a status check or screen saver action actually got an answer about.
+  struct ConfirmedSaverReadiness {
+    private var isReady: Bool?
+
+    /// Records an answer, or nil for a check that failed and so says nothing. True when the screen saver is newly ready.
+    mutating func record(_ answer: Bool?) -> Bool {
+      guard let answer else { return false }
+      defer { isReady = answer }
+      return IdleScreenAppModel.isFixedElsewhere(wasReady: isReady ?? false, isReady: answer)
+    }
   }
 
   var isSaverCheckPending: Bool {
@@ -407,10 +420,9 @@ final class IdleScreenAppModel {
       guard generation == refreshGeneration else { return }
       switch outcome {
       case .refreshed(let registration, let selection):
-        let wasReady = isSaverReady
         registrationAssessment = registration
         self.selection = selection
-        if Self.isFixedElsewhere(wasReady: wasReady, isReady: isSaverReady) {
+        if confirmedReadiness.record(isSaverReady) {
           saverActionError = nil
         }
         hasFreshSaverStatus = true
@@ -936,6 +948,11 @@ final class IdleScreenAppModel {
       saverActionStatus = nil
       lastError = message
       saverActionError = message
+    }
+    // A failure or a bare settings open brought no answer about the saver.
+    switch outcome {
+    case .saverSetup, .saverStarted, .saverRepaired: _ = confirmedReadiness.record(isSaverReady)
+    case .success, .failure: break
     }
     publishAppHealth(refreshAfter: true)
   }

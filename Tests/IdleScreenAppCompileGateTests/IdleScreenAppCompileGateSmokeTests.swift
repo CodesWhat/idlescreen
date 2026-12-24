@@ -1089,6 +1089,22 @@ struct SaveFailureTests {
     #expect(model.errorBeyondSaveNotice == failure)
   }
 
+  @Test("a failed save is still reported after a status check clears lastError")
+  func saveFailureOutlivesStatusCheck() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    try blockWrites(paths)
+    model.updatePixelMaterial(.mixed)
+    let failure = try #require(model.configurationSaveFailure)
+    model.lastError = nil
+    #expect(model.reportedError == failure)
+    #expect(model.errorBeyondSaveNotice == nil)
+    model.startScreenSaver()
+    let action = try #require(model.saverActionError)
+    model.lastError = nil
+    #expect(model.reportedError == action)
+  }
+
   @Test("the error under the save notice is only repeated when it's a different one")
   func errorBeyondSaveNotice() throws {
     let (root, paths, model) = try scratchModel()
@@ -1122,6 +1138,16 @@ struct SaveFailureTests {
     #expect(!fixed(true, true))
     #expect(!fixed(true, false))
     #expect(!fixed(false, false))
+  }
+
+  @Test("a failed status check doesn't make the screen saver look newly fixed")
+  func readinessSurvivesFailedCheck() {
+    func newlyReady(_ answers: [Bool?]) -> [Bool] {
+      var readiness = IdleScreenAppModel.ConfirmedSaverReadiness()
+      return answers.map { readiness.record($0) }
+    }
+    #expect(newlyReady([true, nil, true]) == [true, false, false])
+    #expect(newlyReady([false, nil, true]) == [false, false, true])
   }
 
   @Test("a status check is pending until one has come back")
@@ -1249,6 +1275,11 @@ struct FailureWordingTests {
     #expect(
       message(IdleScreenPlantedTankStore.StoreError.tooLarge)
         == "This tank is too big to save. Remove some items and try again.")
+    #expect(
+      message(IdleScreenPlantedTankStore.StoreError.savedFileTooLarge)
+        == "The saved tank file is too big to open. IdleScreen left it unchanged.")
+    let denied = POSIXError(.EACCES)
+    #expect(message(denied) == denied.localizedDescription)
     let full = CocoaError(.fileWriteOutOfSpace)
     #expect(message(full) == full.localizedDescription)
   }
