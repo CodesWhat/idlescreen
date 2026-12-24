@@ -37,7 +37,7 @@ struct StatusView: View {
   var body: some View {
     StatusPageContent(
       summary: StatusSummary(inputs),
-      lastError: (sitsUnderSaveNotice ? model.errorBeyondSaveNotice : model.lastError)
+      lastError: (sitsUnderSaveNotice ? model.errorBeyondSaveNotice : model.reportedError)
         .map(UserFacingIssue.message(for:)),
       isRefreshing: model.isRefreshing,
       showsInspector: false,
@@ -83,7 +83,7 @@ struct StatusView: View {
         ?? "This app doesn't include the screen saver.",
       kind: model.isExtensionEmbedded ? .ok : .error
     )
-    if let rawError = model.lastError, !rawError.isEmpty {
+    if let rawError = model.reportedError, !rawError.isEmpty {
       checkRow(title: "Last error", value: "Reported", detail: rawError, kind: .attention)
     }
     checkRow(

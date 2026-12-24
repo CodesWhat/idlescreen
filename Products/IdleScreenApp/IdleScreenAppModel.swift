@@ -285,12 +285,24 @@ final class IdleScreenAppModel {
   var hasSharedContainer: Bool { sharedPaths != nil }
   var configurationFileURL: URL? { sharedPaths?.configurationURL }
 
-  /// `lastError`, unless it's the failure the save notice in Settings already states.
+  /// What Diagnostics reports. Settings and Diagnostics check status as they appear, which clears `lastError`, so a screen
+  /// saver action that failed stands in until the next one.
+  var reportedError: String? { lastError ?? saverActionError }
+
+  /// The first of those failures that the save notice in Settings doesn't already state.
   var errorBeyondSaveNotice: String? {
-    guard lastError != configurationSaveFailure, lastError != configurationLoadFailure else {
-      return nil
-    }
-    return lastError
+    let stated = [configurationLoadFailure, configurationSaveFailure]
+    return [lastError, saverActionError].compactMap(\.self).first { !stated.contains($0) }
+  }
+
+  private var isSaverReady: Bool {
+    registrationAssessment.isCurrentBuild && selection?.isSelectedEverywhere == true
+  }
+
+  /// A status check that finds the screen saver newly ready means the failed action was sorted out outside the app. One that
+  /// was ready all along says nothing about why an action failed.
+  nonisolated static func isFixedElsewhere(wasReady: Bool, isReady: Bool) -> Bool {
+    !wasReady && isReady
   }
 
   var isSaverCheckPending: Bool {
@@ -395,8 +407,12 @@ final class IdleScreenAppModel {
       guard generation == refreshGeneration else { return }
       switch outcome {
       case .refreshed(let registration, let selection):
+        let wasReady = isSaverReady
         registrationAssessment = registration
         self.selection = selection
+        if Self.isFixedElsewhere(wasReady: wasReady, isReady: isSaverReady) {
+          saverActionError = nil
+        }
         hasFreshSaverStatus = true
         lastError = nil
       case .failed(let message):

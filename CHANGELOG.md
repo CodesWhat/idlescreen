@@ -8,7 +8,7 @@ All notable changes to idlescreen are documented here. The project follows
 ### Fixed
 
 - A change that can't be saved is now undone, and Settings says it couldn't be saved or that your saved settings couldn't be read. A saved look that can't be renamed or deleted says so too.
-- When the screen saver can't be started, set up or repaired, the gallery says so and links to Diagnostics.
+- When the screen saver can't be started, set up or repaired, the gallery and the menu bar menu say so and link to Diagnostics, which keeps showing the reason. The menu's repair item now reads Repair IdleScreen, as Diagnostics does.
 - A status check that finishes without an answer now reads "Couldn't check" instead of checking forever.
 - Finishing setup now opens the screen saver gallery.
 - Errors from agent hooks and the tank now say what to do next, and tank text is easier to read.

@@ -1069,6 +1069,26 @@ struct SaveFailureTests {
     }
   }
 
+  @Test("a failed screen saver action is still reported after a status check clears lastError")
+  func saverFailureOutlivesStatusCheck() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    #expect(model.reportedError == nil)
+    model.startScreenSaver()
+    let failure = try #require(model.saverActionError)
+    model.refresh()
+    model.lastError = nil
+    #expect(model.reportedError == failure)
+    #expect(model.errorBeyondSaveNotice == failure)
+    model.lastError = "something newer"
+    #expect(model.reportedError == "something newer")
+    // A failure the save notice states gives way to the action that failed.
+    try blockWrites(paths)
+    model.updatePixelMaterial(.mixed)
+    #expect(model.lastError == model.configurationSaveFailure)
+    #expect(model.errorBeyondSaveNotice == failure)
+  }
+
   @Test("the error under the save notice is only repeated when it's a different one")
   func errorBeyondSaveNotice() throws {
     let (root, paths, model) = try scratchModel()
@@ -1093,6 +1113,15 @@ struct SaveFailureTests {
     try blockWrites(paths)
     #expect(!model.renameSavedLook(id: look.id, to: "Dusk"))
     #expect(model.lookRejection == nil)
+  }
+
+  @Test("an old action failure clears only when the screen saver becomes ready")
+  func saverFixedElsewhere() {
+    let fixed = IdleScreenAppModel.isFixedElsewhere(wasReady:isReady:)
+    #expect(fixed(false, true))
+    #expect(!fixed(true, true))
+    #expect(!fixed(true, false))
+    #expect(!fixed(false, false))
   }
 
   @Test("a status check is pending until one has come back")

@@ -17,6 +17,12 @@ struct IdleScreenMenuBar: View {
       model.refresh()
     }
 
+    if model.saverActionError != nil {
+      Button("Couldn’t finish. Open Diagnostics…") {
+        (NSApp.delegate as? IdleScreenAppDelegate)?.showDiagnostics()
+      }
+    }
+
     Divider()
 
     Button("Choose Screen Saver…") {
@@ -69,7 +75,7 @@ struct IdleScreenMenuBar: View {
     }
     return switch model.registrationAssessment.location {
     case .currentBuild: "Choose IdleScreen in Settings"
-    case .differentCopy: "Repair Extension Registration"
+    case .differentCopy: "Repair IdleScreen"
     case .notRegistered: "Set Up IdleScreen"
     }
   }

@@ -47,7 +47,7 @@ enum StatusAction: Equatable {
     case .allowCamera: "Allow camera access"
     case .openCameraPrivacy: "Open camera privacy"
     case .fixCamera: "Fix camera"
-    case .openAgents: "Set up in Agents"
+    case .openAgents: "Set up in Agent Overlays"
     }
   }
 }
@@ -282,6 +282,11 @@ struct StatusSummary: Equatable {
   }
 
   var isChecking: Bool { saverState == .checking || cameraState == .checking }
+
+  /// `message`, unless one of the cards already says it.
+  func noticeBeyondCards(_ message: String?) -> String? {
+    message == saver.sentence || message == camera.sentence ? nil : message
+  }
 
   var verdict: String {
     Self.verdict(problemCount: problems.count, isChecking: isChecking)

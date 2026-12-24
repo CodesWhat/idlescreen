@@ -229,6 +229,14 @@ struct StatusSummaryTests {
     #expect(early.camera.action == .openSetup)
   }
 
+  @Test("the error notice is left out when a card already says it")
+  func noticeBeyondCards() {
+    let missing = summary { $0.extensionEmbedded = false }
+    #expect(missing.noticeBeyondCards(UserFacingIssue.extensionMissing) == nil)
+    #expect(missing.noticeBeyondCards(UserFacingIssue.fallback) == UserFacingIssue.fallback)
+    #expect(missing.noticeBeyondCards(nil) == nil)
+  }
+
   // MARK: Agent signals
 
   @Test("agent signals are Installed, Not installed or Unavailable, and never a problem")
@@ -239,7 +247,7 @@ struct StatusSummaryTests {
     }
     #expect(mixed.agents.map(\.name) == ["Codex", "Claude"])
     #expect(mixed.agents.map(\.state.word) == ["Installed", "Not installed"])
-    #expect(mixed.agentsAction.title == "Set up in Agents")
+    #expect(mixed.agentsAction.title == "Set up in Agent Overlays")
     #expect(mixed.problems.isEmpty)
 
     let unsigned = summary { $0.sharedContainerAvailable = false }

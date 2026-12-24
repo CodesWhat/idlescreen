@@ -180,8 +180,10 @@ struct IdleScreenMenuBarSeparatorTests {
     }
   }
 
-  @Test("the menu never doubles a separator above Quit", arguments: Trailing.allCases)
-  func separators(trailing: Trailing) throws {
+  @Test(
+    "a failed action shows under Start Now, and the menu never doubles a separator above Quit",
+    arguments: Trailing.allCases, [false, true])
+  func separators(trailing: Trailing, failed: Bool) throws {
     let root = FileManager.default.temporaryDirectory
       .appending(path: UUID().uuidString, directoryHint: .isDirectory)
     defer { try? FileManager.default.removeItem(at: root) }
@@ -199,6 +201,9 @@ struct IdleScreenMenuBarSeparatorTests {
         loadAgentSignals: { store, date in try store.read(at: date) }
       )
     )
+    // With no embedded extension, starting fails before it reaches macOS.
+    if failed { model.startScreenSaver() }
+    #expect((model.saverActionError != nil) == failed)
     model.isRefreshing = trailing == .refreshing
     if trailing == .current {
       let url = root.appending(path: "IdleScreenScreenSaver.appex")
@@ -214,6 +219,16 @@ struct IdleScreenMenuBarSeparatorTests {
     #expect(
       !zip(items, items.dropFirst()).contains { $0.isSeparatorItem && $1.isSeparatorItem },
       "adjacent separators in \(layout)")
+    let start = try #require(items.firstIndex { $0.title == "Start Now" })
+    let failure = "Couldn’t finish. Open Diagnostics…"
+    try #require(items.count > start + 2)
+    if failed {
+      #expect(items[start + 1].title == failure, "\(layout)")
+      #expect(items[start + 2].isSeparatorItem, "\(layout)")
+    } else {
+      #expect(!layout.contains(failure), "\(layout)")
+      #expect(items[start + 1].isSeparatorItem, "\(layout)")
+    }
     let quit = try #require(items.firstIndex { $0.title == "Quit IdleScreen" })
     try #require(quit >= 2)
     #expect(items[quit - 1].isSeparatorItem, "\(layout)")
