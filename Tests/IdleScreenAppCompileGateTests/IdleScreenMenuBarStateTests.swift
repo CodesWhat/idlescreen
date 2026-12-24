@@ -1,4 +1,6 @@
 import AppKit
+import IdleScreenSystem
+import SwiftUI
 import Testing
 
 @Suite("Menu bar glyph state")
@@ -157,5 +159,64 @@ struct IdleScreenMenuBarStateTests {
         }
       }
     }
+  }
+}
+
+@MainActor
+@Suite("Menu bar menu separators")
+struct IdleScreenMenuBarSeparatorTests {
+  private final class BundleMarker {}
+
+  enum Trailing: CaseIterable {
+    case refreshing, notCurrent, current
+
+    /// The last row before the separator that sits above Quit.
+    var lastItemTitle: String {
+      switch self {
+      case .refreshing: "Checking IdleScreen…"
+      case .notCurrent: "Set Up IdleScreen"
+      case .current: "Open Diagnostics…"
+      }
+    }
+  }
+
+  @Test("the menu never doubles a separator above Quit", arguments: Trailing.allCases)
+  func separators(trailing: Trailing) throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    // A test bundle embeds no extension, so refresh() and the menu stay inert.
+    let model = IdleScreenAppModel(
+      bundle: Bundle(for: BundleMarker.self),
+      agentIntegrationDependencies: .init(
+        sharedPaths: nil,
+        appGroupIdentifier: nil,
+        legacyConfigurationURLs: [],
+        codexHookSettingsURL: root.appending(path: "codex/hooks.json"),
+        claudeHookSettingsURL: root.appending(path: "claude/settings.json"),
+        agentControlExecutableURL: root.appending(path: "idlescreenctl"),
+        clock: { Date(timeIntervalSince1970: 1_800_000_000) },
+        loadAgentSignals: { store, date in try store.read(at: date) }
+      )
+    )
+    model.isRefreshing = trailing == .refreshing
+    if trailing == .current {
+      let url = root.appending(path: "IdleScreenScreenSaver.appex")
+      model.registrationAssessment = ScreenSaverRegistrationAssessment(
+        registration: .init(isRegistered: true, version: nil, path: url.path), extensionAt: url)
+    }
+    #expect(model.registrationAssessment.isCurrentBuild == (trailing == .current))
+
+    let menu = NSHostingMenu(rootView: IdleScreenMenuBar().environment(model))
+    menu.update()
+    let items = menu.items
+    let layout = items.map { $0.isSeparatorItem ? "---" : $0.title }
+    #expect(
+      !zip(items, items.dropFirst()).contains { $0.isSeparatorItem && $1.isSeparatorItem },
+      "adjacent separators in \(layout)")
+    let quit = try #require(items.firstIndex { $0.title == "Quit IdleScreen" })
+    try #require(quit >= 2)
+    #expect(items[quit - 1].isSeparatorItem, "\(layout)")
+    #expect(items[quit - 2].title == trailing.lastItemTitle, "\(layout)")
   }
 }

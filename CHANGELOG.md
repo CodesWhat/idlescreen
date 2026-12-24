@@ -12,6 +12,7 @@ All notable changes to idlescreen are documented here. The project follows
 - Coming back from Camera Privacy with Settings open no longer cuts the camera helper's restart short.
 - Studio's list of Auto Cycle patterns no longer includes Pixel Materials, which Auto Cycle skips.
 - The `idlescreenctl` examples in the docs now include the `--app-group` option every command needs.
+- The menu bar menu no longer shows two divider lines above Quit when setup is finished.
 
 ## [0.7.0] - 2026-12-20
 
