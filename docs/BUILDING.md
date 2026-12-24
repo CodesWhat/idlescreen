@@ -229,8 +229,10 @@ value. The job is not part of the required checks.
 ## UI smoke tests
 
 The `IdleScreenAppUITests` scheme launches the companion app with XCUITest and
-checks that the main window appears and that each top-level section (Scene,
-Aquarium, Displays, Agents, Settings) can be selected. The `ui-smoke` job in `ci-verify.yml` runs
+checks that the main window appears with the gallery first (Aquarium, Camera and
+Pixel Materials), that Camera opens on a sample with its controls, that Aquarium
+opens the tank manager, that the Displays, Agent Overlays and Diagnostics
+settings pages load, and that going back returns to the gallery. The `ui-smoke` job in `ci-verify.yml` runs
 it on `macos-26` as part of the required `build-and-test` check. It uses the
 same gate as `macos-verify`, so it is skipped for changes that don't touch
 native code and for pull requests with a verified receipt for the same tree. To

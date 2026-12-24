@@ -12,10 +12,11 @@ lifecycle, screen-saver hosting, or release format.
 4. Make the smallest complete change and add coverage for non-trivial behavior.
 5. Run the deterministic gates in [docs/BUILDING.md](docs/BUILDING.md).
 
-Install the repository hooks with `lefthook install`. They enforce plain
-Conventional Commits, changed-file Swift formatting, Qlty, workflow security,
-the complete Xcode test matrix, release fixtures, and an unsigned Release
-build before push.
+Install the repository hooks with `lefthook install`. On commit they check
+plain Conventional Commits, format staged Swift and run SwiftLint. On push they
+check for a clean tree, Swift lint, workflow checks, shellcheck and a Debug
+build. The full gate is `./scripts/verify.sh`. Run it before you open a pull
+request.
 
 Physical workflows are consent-gated because they can install applications,
 register background services, open a camera, start a screen saver, lock the

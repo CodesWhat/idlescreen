@@ -90,9 +90,9 @@ public enum IdleScreenCreativePattern: String, Codable, CaseIterable,
     }
   }
 
-  /// Concrete patterns in the stable order used by the legacy renderer.
-  /// The Scroller is drawn as a pixel raster, so like the Aquarium it is not
-  /// part of Auto Cycle.
+  /// The character patterns Auto Cycle steps through, in the renderer's order.
+  /// Pixel Materials and the Aquarium are scenes and the Scroller is drawn as a
+  /// pixel raster, so none of them are part of it.
   public static let patterns: [Self] = [
     .perlin,
     .plasma,
@@ -112,7 +112,6 @@ public enum IdleScreenCreativePattern: String, Codable, CaseIterable,
     .terrain,
     .rainOnGlass,
     .aurora,
-    .pixelMaterials,
   ]
 
   /// Resolves Auto Cycle without introducing randomness or persisted state.

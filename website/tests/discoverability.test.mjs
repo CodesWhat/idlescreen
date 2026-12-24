@@ -93,6 +93,10 @@ test('agent signal examples invoke the bundled command from a fresh install', as
   for (const command of ['hook', 'status', 'clear', 'clear-all']) {
     assert.ok(docs.split('\n').some(line => line === helper + ' ' + command || line.startsWith(helper + ' ' + command + ' ')), command);
   }
+  const examples = docs.split('\n').filter(line => line.startsWith(helper));
+  for (const line of examples) {
+    assert.equal(line.split(' --app-group group.com.idlescreen.shared').length, 2, line);
+  }
 });
 
 test('the README links to release records on the active development branch', async () => {

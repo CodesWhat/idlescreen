@@ -14,7 +14,7 @@ Use the switch beside each character to show that provider’s status on the sav
 For Codex and for Claude there is:
 
 - **Show status** turns the overlay on for that provider.
-- **Hooks** shows Installed or Not installed. **Install hooks** adds IdleScreen's hook entries, and **Uninstall hooks** removes them.
+- **Hooks** shows Hooks installed or No hooks installed. **Install hooks** adds IdleScreen's hook entries, and **Uninstall hooks** removes them.
 - **Send test** sends a sample status so you can check the setup.
 - **Show hook config** displays the entries IdleScreen adds.
 
@@ -28,7 +28,6 @@ Hook install needs a signed copy of IdleScreen. A development build says it isn'
 
 - **Message timeout** in seconds.
 - **Show on**: all displays, the primary display or the focus display.
-- **Position**: top left, top right, bottom left or bottom right.
 - **Show provider name** and **Show message text**.
 - **Quiet hours**, with a quiet-from and quiet-until time.
 
@@ -40,18 +39,18 @@ A signal is one of: working, needs attention, done, error or idle.
 
 ## idlescreenctl
 
-`idlescreenctl` is the command-line tool bundled in the app at `/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl`. The hooks call it, and you can call it yourself. Options come in `--name value` pairs.
+`idlescreenctl` is the command-line tool bundled in the app at `/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl`. The hooks call it, and you can call it yourself. Options come in `--name value` pairs. Every command needs `--app-group group.com.idlescreen.shared`.
 
 ```sh
 # Hook adapters read the provider's JSON payload on standard input
-/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl hook --provider codex
+/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl hook --app-group group.com.idlescreen.shared --provider codex
 
 # Set a status by hand (state: working, needsAttention, done or error)
-/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl status --provider claude --session demo --state working --message "Building"
+/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl status --app-group group.com.idlescreen.shared --provider claude --session demo --state working --message "Building"
 
 # Clear one session, or everything
-/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl clear --provider claude --session demo
-/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl clear-all
+/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl clear --app-group group.com.idlescreen.shared --provider claude --session demo
+/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl clear-all --app-group group.com.idlescreen.shared
 ```
 
 `status` also accepts `--title`, `--timeout` (clamped between 15 seconds and 24 hours), `--priority` (-100 to 100) and `--look` (a Saved Look identifier). `--provider` is `codex` or `claude`.
