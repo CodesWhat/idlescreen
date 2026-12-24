@@ -594,10 +594,11 @@ enum AgentSpriteLayout {
     var scale: Double {
       // Leave headroom for the full hop and marker even in a shallow preview.
       let sceneHeight = height / viewport.height
-      // Vertical slices can have different local floors. Reserve the same horizon on each.
-      let ground =
-        viewport.height < 1 ? sceneHeight * IdleScreenSceneFramingMask.horizonFraction : groundY
-      let available = min(sceneHeight / 48, ground / 30)
+      // Sized from the scene's horizon, never this view's floor, which differs
+      // between displays and moves with the rounded horizon row. That row can
+      // round down to half the height (2 or 4 rows) and the tallest marker
+      // reaches 27 pixels, so 33 is the smallest divisor that keeps it in view.
+      let available = sceneHeight * IdleScreenSceneFramingMask.horizonFraction / 33
       return min(AgentSpriteLayout.scale(sceneColumns: sceneColumns), available / cellWidth)
     }
     /// Side of one lattice pixel, in points.

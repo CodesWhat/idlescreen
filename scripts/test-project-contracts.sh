@@ -647,10 +647,13 @@ companion_camera_lifecycle="$project_root/Products/IdleScreenApp/IdleScreenCompa
 companion_app_delegate="$project_root/Products/IdleScreenApp/IdleScreenAppDelegate.swift"
 companion_studio="$project_root/Products/IdleScreenApp/IdleScreenStudio.swift"
 companion_system_view="$project_root/Products/IdleScreenApp/SystemViews.swift"
+companion_editor_lifecycle="$(awk '/func studioCameraEditorDidChange\(/,/^  }$/' "$companion_camera_lifecycle")"
 if [[ "$(grep -Fc 'CameraClientBootstrap.makeRuntime(' "$companion_app_delegate")" != "1" ]] ||
    ! grep -Fq 'private lazy var cameraClient' "$companion_app_delegate" ||
-   ! grep -Fq 'cameraPageDidAppear()' "$companion_studio" ||
-   ! grep -Fq 'cameraPageDidDisappear()' "$companion_studio" ||
+   ! grep -Fq 'cameraClient.studioCameraEditorDidChange(' "$companion_studio" ||
+   ! grep -Fq 'studioCameraEditorDidChange(isPresented: false' "$companion_studio" ||
+   ! grep -Fq 'cameraPageDidAppear()' <<<"$companion_editor_lifecycle" ||
+   ! grep -Fq 'cameraPageDidDisappear()' <<<"$companion_editor_lifecycle" ||
    ! grep -Fq 'window.delegate = self' "$companion_app_delegate" ||
    ! grep -Fq 'mainWindowWillClose()' "$companion_app_delegate" ||
    ! grep -Fq 'mainWindowDidOpen()' "$companion_app_delegate"; then

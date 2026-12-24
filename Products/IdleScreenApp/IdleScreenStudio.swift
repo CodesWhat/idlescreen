@@ -233,6 +233,7 @@ struct StudioView: View {
   @Environment(IdleScreenCompanionCameraClient.self) private var cameraClient
   @Environment(IdleScreenCompanionNavigation.self) private var navigation
   @Environment(DisplaySceneCoordinator.self) private var displayCoordinator
+  @State private var isOnScreen = false
   @State private var immersive = false
   @State private var enteredFullScreen = false
   @State private var isPixelAdvancedExpanded = false
@@ -311,6 +312,7 @@ struct StudioView: View {
     }
     .onAppear {
       studioClockStartedAt = Date()
+      isOnScreen = true
       reconcileCameraPreviewSurface()
     }
     .onChange(of: model.configuration.source) { _, _ in
@@ -332,8 +334,10 @@ struct StudioView: View {
     .onDisappear {
       isLoupeEnabled = false
       loupePointerLocation = nil
+      // A change callback can still run after this and must not reopen the camera.
+      isOnScreen = false
       navigation.cameraPreviewPaused = true
-      endCameraPreviewSurface()
+      cameraClient.studioCameraEditorDidChange(isPresented: false, wantsLivePreview: false)
     }
     .alert("Save Current Look", isPresented: $isSaveLookPresented) {
       TextField("Look name", text: $lookNameDraft)
@@ -606,18 +610,9 @@ struct StudioView: View {
   }
 
   private func reconcileCameraPreviewSurface() {
-    if !previewUsesCamera {
-      if cameraSourceSelected && sampleRequested
-        && cameraClient.isPreviewLeaseRequested
-      {
-        cameraClient.stopCameraPreview()
-      }
-      endCameraPreviewSurface()
-    } else {
-      cameraClient.studioCameraPreviewDidAppear()
-      cameraClient.cameraPageDidAppear()
-      cameraClient.startCameraPreview()
-    }
+    cameraClient.studioCameraEditorDidChange(
+      isPresented: isOnScreen && cameraSourceSelected,
+      wantsLivePreview: isOnScreen && previewUsesCamera)
   }
 
   @ViewBuilder
@@ -701,11 +696,6 @@ struct StudioView: View {
       }
     }
     return false
-  }
-
-  private func endCameraPreviewSurface() {
-    cameraClient.cameraPageDidDisappear()
-    cameraClient.studioCameraPreviewDidDisappear()
   }
 
   private var canvasToolbar: some View {
