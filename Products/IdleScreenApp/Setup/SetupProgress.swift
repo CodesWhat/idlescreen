@@ -124,11 +124,6 @@ enum SetupGate {
       showsFlow: session.autoSkipEvaluated || hasError || !isRefreshing, evaluatesAutoSkip: false,
       finishesSetup: false)
   }
-
-  /// The quiet Studio row that leads back into setup after "Set up later".
-  static func showsStudioBanner(setupCompleted: Bool, requiredStepsDone: Bool) -> Bool {
-    !setupCompleted && !requiredStepsDone
-  }
 }
 
 /// Setup state that has to outlive the setup view, because the view is rebuilt whenever the user navigates away and back.

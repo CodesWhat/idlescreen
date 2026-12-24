@@ -317,3 +317,51 @@ struct CommandExecutorTests {
     return payload
   }
 }
+
+@Suite("idlescreenctl terminal text")
+struct CommandLineTextTests {
+  @Test("help is asked for with --help, -h or help")
+  func helpRequests() {
+    for flag in ["--help", "-h", "help"] {
+      #expect(IdleScreenAgentCommandLine.isHelpRequest([flag]), "\(flag)")
+    }
+    #expect(!IdleScreenAgentCommandLine.isHelpRequest([]))
+    #expect(!IdleScreenAgentCommandLine.isHelpRequest(["clear-all"]))
+    #expect(!IdleScreenAgentCommandLine.isHelpRequest(["status", "--message", "help"]))
+  }
+
+  @Test("each failure is one line with a next step, and success is silent")
+  func failureLines() throws {
+    #expect(IdleScreenAgentCommandLine.failureLine(for: .success) == nil)
+    let failures: [(IdleScreenAgentCommandResult, Int32)] = [
+      (.usage, 64), (.malformedInput, 65), (.unavailable, 69), (.storageFailure, 74),
+    ]
+    for (result, code) in failures {
+      let line = try #require(IdleScreenAgentCommandLine.failureLine(for: result))
+      #expect(result.rawValue == code)
+      #expect(line.hasPrefix("idlescreenctl: "))
+      #expect(!line.contains("\n"))
+      #expect(line.contains(". "), "\(line) has no next step")
+    }
+  }
+
+  @Test("the usage text names only what the agent signals page documents")
+  func usageMatchesDocs() throws {
+    let page = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent()
+      .deletingLastPathComponent()
+      .deletingLastPathComponent()
+      .appending(path: "docs-site/content/docs/agent-signals.mdx")
+    let docs = try String(contentsOf: page, encoding: .utf8)
+    let usage = IdleScreenAgentCommandLine.usage
+    let options = usage.matches(of: /--[a-z][a-z-]+/).map { String($0.output) }
+    #expect(options.contains("--app-group"))
+    for option in Set(options) {
+      #expect(docs.contains(option), "\(option) is missing from the docs")
+    }
+    for command in ["hook", "status", "clear", "clear-all"] {
+      #expect(usage.contains("  \(command)"))
+      #expect(docs.contains("idlescreenctl \(command)"), "\(command) is missing from the docs")
+    }
+  }
+}

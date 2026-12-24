@@ -13,8 +13,8 @@ actor IdleScreenPlantedTankStore {
       switch self {
       case .staleRevision:
         "The saved tank changed in another window or app. Reopen it before saving."
-      case .busy: "Another app is saving this tank. Try saving again."
-      case .tooLarge: "The tank checkpoint exceeds the 4 MiB limit."
+      case .busy: "Another app is saving this tank. Choose Reopen tank, then repeat the change."
+      case .tooLarge: "This tank is too big to save. Remove some items and try again."
       case .invalidDocument: "The tank checkpoint is unreadable or uses an unsupported format."
       }
     }

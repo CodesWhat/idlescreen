@@ -33,7 +33,9 @@ struct IdleScreenAquariumWorkspaceView: View {
         following = id
         viewError = nil
       } catch {
-        if target === editor.surface { viewError = error.localizedDescription }
+        if target === editor.surface {
+          viewError = IdleScreenPlantedTankEditor.userMessage(for: error)
+        }
       }
     }
   }
@@ -69,9 +71,6 @@ struct IdleScreenAquariumWorkspaceView: View {
               .fixedSize()
               .disabled(editor.isBusy || editor.snapshot == nil)
             }
-            if let viewError {
-              Text(viewError).font(.caption).foregroundStyle(.secondary)
-            }
             if following != nil {
               Button("Show whole tank") { follow(nil) }
                 .disabled(changingView || editor.isBusy)
@@ -88,7 +87,9 @@ struct IdleScreenAquariumWorkspaceView: View {
                   VStack(alignment: .leading, spacing: 2) {
                     Text(layout.name).font(DesignFont.sans(DesignFont.body, .semibold))
                     Text(layout.summary).font(DesignFont.sans(DesignFont.caption)).foregroundStyle(
-                      .secondary
+                      // The selection fill needs the system's own text colour.
+                      editor.snapshot?.layout == layout.id
+                        ? AnyShapeStyle(.primary) : AnyShapeStyle(DesignPalette.ink2)
                     )
                     .fixedSize(horizontal: false, vertical: true)
                   }
@@ -128,7 +129,8 @@ struct IdleScreenAquariumWorkspaceView: View {
                   HStack {
                     VStack(alignment: .leading) {
                       Text(editor.animalLabel(animal))
-                      Text(animal.kind.capitalized).font(.caption).foregroundStyle(.secondary)
+                      Text(animal.kind.capitalized).font(.caption).foregroundStyle(
+                        DesignPalette.ink2)
                     }
                     Spacer()
                     if animal.kind == "shrimp" {
@@ -173,9 +175,9 @@ struct IdleScreenAquariumWorkspaceView: View {
             .background(DesignPalette.surface)
           }
         }
-        if let error = editor.errorMessage {
+        if let error = editor.errorMessage ?? viewError {
           HStack {
-            Text(error).font(.callout).foregroundStyle(.red)
+            Text(error).font(.callout).foregroundStyle(DesignPalette.danger)
             Spacer()
             Button("Reopen tank") { Task { await editor.reloadCheckpoint() } }
               .disabled(!editor.canReopen)

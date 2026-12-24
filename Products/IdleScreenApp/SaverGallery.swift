@@ -86,26 +86,35 @@ struct SaverGallery: View {
   private func current(compact: Bool) -> some View {
     let ready =
       model.registrationAssessment.isCurrentBuild && model.selection?.isSelectedEverywhere == true
-    return HStack(spacing: 18) {
-      SaverTile(art: active.artwork, cornerRadius: 8)
-        .frame(width: compact ? 132 : 312, height: compact ? 64 : 156)
-      VStack(alignment: .leading, spacing: 4) {
-        Text(ready ? "Current screen saver" : "Your choice").designEyebrow()
-        Text(active.title).font(DesignFont.display(compact ? 28 : 38)).lineLimit(1)
-        if !compact, !ready {
-          Text("Select IdleScreen in macOS to start it automatically.").font(.callout)
+    return VStack(alignment: .leading, spacing: 10) {
+      HStack(spacing: 18) {
+        SaverTile(art: active.artwork, cornerRadius: 8)
+          .frame(width: compact ? 132 : 312, height: compact ? 64 : 156)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(ready ? "Current screen saver" : "Your choice").designEyebrow()
+          Text(active.title).font(DesignFont.display(compact ? 28 : 38)).lineLimit(1)
+          if !compact, !ready {
+            Text("Select IdleScreen in macOS to start it automatically.").font(.callout)
+          }
+        }
+        Spacer()
+        Button("Customize") { edit(active) }.buttonStyle(.designSecondary)
+        if ready {
+          Button("Start Now", systemImage: "play.fill") { model.startScreenSaver() }
+            .buttonStyle(.designPrimary)
+            .disabled(
+              !model.hasFreshSaverStatus || model.isStartingScreenSaver || model.isRegistering
+                || !model.isExtensionEmbedded)
+        } else {
+          Button("Finish Mac Setup") { navigation.settings(.general) }.buttonStyle(.designPrimary)
         }
       }
-      Spacer()
-      Button("Customize") { edit(active) }.buttonStyle(.designSecondary)
-      if ready {
-        Button("Start Now", systemImage: "play.fill") { model.startScreenSaver() }
-          .buttonStyle(.designPrimary)
-          .disabled(
-            !model.hasFreshSaverStatus || model.isStartingScreenSaver || model.isRegistering
-              || !model.isExtensionEmbedded)
-      } else {
-        Button("Finish Mac Setup") { navigation.settings(.general) }.buttonStyle(.designPrimary)
+      if let error = model.saverActionError {
+        HStack(spacing: 10) {
+          DesignNotice(kind: .attention, text: UserFacingIssue.message(for: error))
+          Button("Open Diagnostics") { navigation.settings(.diagnostics) }
+            .buttonStyle(.designSecondary)
+        }
       }
     }
     .padding(12).padding(.trailing, 6)

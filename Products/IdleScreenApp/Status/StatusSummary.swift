@@ -9,6 +9,8 @@ import IdleScreenSystem
 /// The live facts the page reads. Nothing is stored: the view rebuilds it from the model and the camera client.
 struct StatusInputs: Equatable {
   var saverStatusKnown = true
+  /// A status check is running. Only read while the status isn't known.
+  var isRefreshing = true
   var extensionEmbedded = true
   var macOSCompatible = true
   var registrationLocation: ScreenSaverRegistrationLocation = .currentBuild
@@ -52,6 +54,8 @@ enum StatusAction: Equatable {
 
 enum StatusSaverState: Equatable {
   case checking
+  /// The check finished without an answer.
+  case unavailable
   case ready
   case notRegistered
   case notSelected
@@ -62,6 +66,7 @@ enum StatusSaverState: Equatable {
   var word: String {
     switch self {
     case .checking: "Checking"
+    case .unavailable: "Couldn't check"
     case .ready: "Ready"
     case .notRegistered: "Not registered"
     case .notSelected: "Not selected"
@@ -74,6 +79,7 @@ enum StatusSaverState: Equatable {
   var sentence: String {
     switch self {
     case .checking: "Checking this Mac…"
+    case .unavailable: "IdleScreen couldn't check the screen saver. Choose Refresh."
     case .ready: "IdleScreen is your screen saver."
     case .notRegistered: "macOS doesn't know about IdleScreen yet."
     case .notSelected: "Pick IdleScreen in Screen Saver settings."
@@ -87,7 +93,7 @@ enum StatusSaverState: Equatable {
     switch self {
     case .checking: .pending
     case .ready: .ok
-    case .notRegistered, .notSelected, .outOfDate: .attention
+    case .unavailable, .notRegistered, .notSelected, .outOfDate: .attention
     case .missing, .unsupported: .error
     }
   }
@@ -97,16 +103,16 @@ enum StatusSaverState: Equatable {
     case .notRegistered: .registerSaver
     case .outOfDate: .repairSaver
     case .notSelected: .openScreenSaverSettings
-    case .checking, .ready, .missing, .unsupported: nil
+    case .checking, .unavailable, .ready, .missing, .unsupported: nil
     }
   }
 
   var isProblem: Bool { self != .ready && self != .checking }
 
   static func resolve(_ inputs: StatusInputs) -> StatusSaverState {
-    guard inputs.saverStatusKnown else { return .checking }
     guard inputs.extensionEmbedded else { return .missing }
     guard inputs.macOSCompatible else { return .unsupported }
+    guard inputs.saverStatusKnown else { return inputs.isRefreshing ? .checking : .unavailable }
     let progress = SetupProgress(
       SetupInputs(
         registrationCurrent: inputs.registrationLocation == .currentBuild,
@@ -400,7 +406,7 @@ enum UserFacingIssue {
   static let legacyImportFailed =
     "IdleScreen couldn't import your old settings. They're untouched, so it can try again."
   static let fallback =
-    "Something went wrong. Try again. If it keeps happening, see Technical details on the Settings page."
+    "Something went wrong. Try again. If it keeps happening, see Technical details in Settings → Diagnostics."
 
   private static let table: [(needles: [String], message: String)] = [
     (["did not converge", "did not select the embedded"], registrationFailed),

@@ -7,6 +7,13 @@ All notable changes to idlescreen are documented here. The project follows
 
 ### Fixed
 
+- A change that can't be saved is now undone, and Settings says it couldn't be saved or that your saved settings couldn't be read. A saved look that can't be renamed or deleted says so too.
+- When the screen saver can't be started, set up or repaired, the gallery says so and links to Diagnostics.
+- A status check that finishes without an answer now reads "Couldn't check" instead of checking forever.
+- Finishing setup now opens the screen saver gallery.
+- Errors from agent hooks and the tank now say what to do next, and tank text is easier to read.
+- `idlescreenctl` now has `--help` and prints one line explaining any failure.
+- The screen saver options sheet now stays open and says so when it can't open IdleScreen.
 - Choose a camera from the sample preview. Studio lists your cameras without turning one on.
 - Agent characters are now the same size across side by side displays of different heights.
 - Coming back from Camera Privacy with Settings open no longer cuts the camera helper's restart short.

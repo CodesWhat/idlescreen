@@ -55,4 +55,6 @@ A signal is one of: working, needs attention, done, error or idle.
 
 `status` also accepts `--title`, `--timeout` (clamped between 15 seconds and 24 hours), `--priority` (-100 to 100) and `--look` (a Saved Look identifier). `--provider` is `codex` or `claude`.
 
+`idlescreenctl --help` (also `-h` or `help`) lists the commands and options. Success prints nothing. A failure writes one line to standard error that says what to do next, and exits with a non-zero code.
+
 The command writes a private App Group snapshot with a bounded time to live. There is no network listener.

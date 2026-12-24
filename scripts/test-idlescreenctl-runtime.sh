@@ -82,7 +82,23 @@ expect_exit() {
     /bin/cat "$stderr_file" >&2
     exit 1
   }
+  local expected_lines=0
+  [[ "$expected" -eq 0 ]] || expected_lines=1
+  [[ ! -s "$stdout_file" && "$(/usr/bin/wc -l <"$stderr_file")" -eq "$expected_lines" ]] || {
+    echo "FAIL: idlescreenctl printed the wrong output: $*" >&2
+    /bin/cat "$stdout_file" "$stderr_file" >&2
+    exit 1
+  }
 }
+
+for help_flag in --help -h help; do
+  "$control_tool" "$help_flag" >"$stdout_file" 2>"$stderr_file" &&
+    /usr/bin/grep -q '^Usage: idlescreenctl ' "$stdout_file" &&
+    [[ ! -s "$stderr_file" ]] || {
+    echo "FAIL: idlescreenctl $help_flag did not print usage" >&2
+    exit 1
+  }
+done
 
 expect_exit 64 /dev/null status --provider codex --session session --state working
 expect_exit 69 /dev/null status --provider codex --session session --state working \

@@ -47,6 +47,45 @@ struct StatusSummaryTests {
 
   // MARK: Screen saver
 
+  @Test("a finished check with no answer says so instead of checking forever")
+  func finishedCheckWithoutStatus() {
+    let result = summary {
+      $0.saverStatusKnown = false
+      $0.isRefreshing = false
+    }
+    #expect(result.saverState == .unavailable)
+    #expect(result.saver.word == "Couldn't check")
+    #expect(
+      result.saver.sentence == "IdleScreen couldn't check the screen saver. Choose Refresh.")
+    #expect(result.saver.kind == .attention)
+    #expect(result.saver.action == nil)
+    #expect(result.verdict == "One thing needs your attention.")
+    #expect(result.pillLabel == "Needs attention")
+    #expect(!result.isChecking)
+    #expect(summary { $0.saverStatusKnown = false }.saverState == .checking)
+  }
+
+  @Test("a missing or unsupported screen saver doesn't wait for a status")
+  func knownProblemsComeFirst() {
+    let missing = summary {
+      $0.saverStatusKnown = false
+      $0.extensionEmbedded = false
+    }
+    #expect(missing.saverState == .missing)
+    let unsupported = summary {
+      $0.saverStatusKnown = false
+      $0.macOSCompatible = false
+    }
+    #expect(unsupported.saverState == .unsupported)
+  }
+
+  @Test("the fallback message says where the details are")
+  func fallbackNamesDiagnostics() {
+    #expect(
+      UserFacingIssue.message(for: "anything else").hasSuffix(
+        "see Technical details in Settings → Diagnostics."))
+  }
+
   @Test("each screen saver problem names one state and one action")
   func saverStates() {
     typealias Row = (String, (inout StatusInputs) -> Void, StatusSaverState, String, StatusAction?)

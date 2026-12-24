@@ -55,6 +55,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
   func applicationDidFinishLaunching(_ notification: Notification) {
     DesignFontRegistry.registerAtLaunch()
     navigation.openPreferences = { [weak self] in self?.presentSettings() }
+    navigation.openMainWindow = { [weak self] in self?.showMainWindow() }
     logger.info("Application did finish launching")
     // Construction performs one read-only SMAppService status observation.
     // It does not connect XPC, bootstrap preview, register, prompt, or open UI.

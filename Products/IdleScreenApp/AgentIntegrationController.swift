@@ -186,7 +186,7 @@ final class AgentIntegrationController {
         : "Claude hooks installed."
       refreshAgentHookInstallationStatus()
     } catch {
-      status = "Hook installation failed: \(error.localizedDescription)"
+      status = "Hook installation failed: \(Self.hookErrorMessage(error, provider: provider))"
     }
   }
 
@@ -203,7 +203,7 @@ final class AgentIntegrationController {
         : "Claude hooks removed."
       refreshAgentHookInstallationStatus()
     } catch {
-      status = "Hook removal failed: \(error.localizedDescription)"
+      status = "Hook removal failed: \(Self.hookErrorMessage(error, provider: provider))"
     }
   }
 
@@ -213,13 +213,15 @@ final class AgentIntegrationController {
       codexHooksInstalled = try agentHookManager(for: .codex)?.isInstalled() ?? false
     } catch {
       codexHooksInstalled = false
-      failures.append("Codex hook status unavailable: \(error.localizedDescription)")
+      failures.append(
+        "Codex hook status unavailable: \(Self.hookErrorMessage(error, provider: .codex))")
     }
     do {
       claudeHooksInstalled = try agentHookManager(for: .claude)?.isInstalled() ?? false
     } catch {
       claudeHooksInstalled = false
-      failures.append("Claude hook status unavailable: \(error.localizedDescription)")
+      failures.append(
+        "Claude hook status unavailable: \(Self.hookErrorMessage(error, provider: .claude))")
     }
     if !failures.isEmpty {
       status = failures.joined(separator: " ")
@@ -276,6 +278,22 @@ final class AgentIntegrationController {
       status = "All agent signals cleared."
     } catch {
       status = "Clear failed: \(error.localizedDescription)"
+    }
+  }
+
+  /// What a hook failure says. A settings file IdleScreen can't use is named with the next step.
+  nonisolated private static func hookErrorMessage(
+    _ error: Error, provider: IdleScreenAgentProvider
+  ) -> String {
+    let path =
+      switch provider {
+      case .codex: "~/.codex/hooks.json"
+      case .claude: "~/.claude/settings.json"
+      }
+    return switch error as? IdleScreenAgentHookConfigurationManager.Error {
+    case .malformedSettings: "Couldn't read \(path). Fix its JSON, then try again."
+    case .unresolvableSettingsLink: "Couldn't follow the link at \(path). Fix it, then try again."
+    case nil: error.localizedDescription
     }
   }
 

@@ -185,13 +185,6 @@ struct SetupSessionTests {
     #expect(session.lastFreshInputs?.registrationCurrent == true)
   }
 
-  @Test("the Studio banner shows only while setup is open and required steps are not done")
-  func banner() {
-    #expect(SetupGate.showsStudioBanner(setupCompleted: false, requiredStepsDone: false))
-    #expect(!SetupGate.showsStudioBanner(setupCompleted: true, requiredStepsDone: false))
-    #expect(!SetupGate.showsStudioBanner(setupCompleted: false, requiredStepsDone: true))
-  }
-
   // MARK: Stale versus fresh
 
   @Test("a stale read keeps the last fresh registration and selection")

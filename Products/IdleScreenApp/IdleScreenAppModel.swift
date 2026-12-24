@@ -121,6 +121,8 @@ final class IdleScreenAppModel {
   var processHealth: [IdleScreenProcessHealth] = []
   var isRefreshing = false
   var hasFreshSaverStatus = false
+  /// Set once a status check has come back, with or without an answer.
+  private(set) var hasFinishedRefresh = false
   var isRegistering = false
   var isStartingScreenSaver = false
   var saverActionStatus: String?
@@ -136,6 +138,14 @@ final class IdleScreenAppModel {
   /// Set when the saved configuration could not be read at launch. Unlike `lastError` it survives unrelated status updates, and
   /// while it is set nothing may overwrite the unreadable file on disk.
   private(set) var configurationLoadFailure: String?
+  /// The raw error from the last change that couldn't be saved. Only a successful save clears it.
+  private(set) var configurationSaveFailure: String?
+  /// The raw error from the last screen saver action. A status refresh leaves it in place.
+  private(set) var saverActionError: String?
+  /// Why the last `storeLook` or `renameSavedLook` turned a look down: a missing name or a full collection.
+  private(set) var lookRejection: String?
+  /// The configuration last known to be saved. A change that can't be saved goes back to it.
+  @ObservationIgnored private var savedConfiguration = IdleScreenConfiguration.default
   /// Agent signals, hook install state and the Integrations status line.
   let agentIntegration: AgentIntegrationController
 
@@ -255,6 +265,7 @@ final class IdleScreenAppModel {
       configuration.revision &+= 1
       configuration.modifiedAt = clock()
     }
+    savedConfiguration = configuration
 
     agentIntegration.configurationProvider = { [unowned self] in self.configuration }
 
@@ -272,6 +283,26 @@ final class IdleScreenAppModel {
   }
 
   var hasSharedContainer: Bool { sharedPaths != nil }
+  var configurationFileURL: URL? { sharedPaths?.configurationURL }
+
+  /// `lastError`, unless it's the failure the save notice in Settings already states.
+  var errorBeyondSaveNotice: String? {
+    guard lastError != configurationSaveFailure, lastError != configurationLoadFailure else {
+      return nil
+    }
+    return lastError
+  }
+
+  var isSaverCheckPending: Bool {
+    Self.isSaverCheckPending(isRefreshing: isRefreshing, hasFinishedRefresh: hasFinishedRefresh)
+  }
+
+  /// A check that hasn't come back yet is still pending, whether or not it has started.
+  nonisolated static func isSaverCheckPending(
+    isRefreshing: Bool, hasFinishedRefresh: Bool
+  ) -> Bool {
+    isRefreshing || !hasFinishedRefresh
+  }
 
   var registration: ScreenSaverRegistrationStatus {
     registrationAssessment.registration
@@ -340,6 +371,7 @@ final class IdleScreenAppModel {
     else {
       selection = nil
       isRefreshing = false
+      hasFinishedRefresh = true
       return
     }
 
@@ -373,6 +405,7 @@ final class IdleScreenAppModel {
         lastError = message
       }
       isRefreshing = false
+      hasFinishedRefresh = true
       publishAppHealth(refreshAfter: true)
     }
   }
@@ -380,12 +413,14 @@ final class IdleScreenAppModel {
   func registerExtension() {
     guard let registrationClient, let selectionClient, let embeddedExtensionURL else {
       lastError = "The embedded screen saver extension is missing from this app build."
+      saverActionError = lastError
       return
     }
     let activationClient = self.activationClient
     isRegistering = true
     saverActionStatus = "Registering the embedded extension with macOS…"
     lastError = nil
+    saverActionError = nil
     Task {
       let outcome = await Task.detached { () -> BackgroundOutcome in
         do {
@@ -416,12 +451,14 @@ final class IdleScreenAppModel {
   func forceRepairExtension() {
     guard let registrationClient, let selectionClient, let embeddedExtensionURL else {
       lastError = "The embedded screen saver extension is missing from this app build."
+      saverActionError = lastError
       return
     }
     guard !isRegistering, !isStartingScreenSaver else { return }
     isRegistering = true
     saverActionStatus = "Refreshing the screen saver registration and macOS host…"
     lastError = nil
+    saverActionError = nil
     Task {
       let outcome = await Task.detached { () -> BackgroundOutcome in
         do {
@@ -445,6 +482,7 @@ final class IdleScreenAppModel {
   func startScreenSaver() {
     guard let registrationClient, let selectionClient, let embeddedExtensionURL else {
       lastError = "The embedded screen saver extension is missing from this app build."
+      saverActionError = lastError
       return
     }
     guard !isRegistering, !isStartingScreenSaver else { return }
@@ -452,6 +490,7 @@ final class IdleScreenAppModel {
     isStartingScreenSaver = true
     saverActionStatus = "Checking registration and the current macOS selection…"
     lastError = nil
+    saverActionError = nil
     Task {
       let outcome = await Task.detached { () -> BackgroundOutcome in
         do {
@@ -489,6 +528,7 @@ final class IdleScreenAppModel {
   func openScreenSaverSettings() {
     saverActionStatus = "Opening Screen Saver Settings…"
     lastError = nil
+    saverActionError = nil
     runInBackground { [activationClient] in
       try activationClient.openScreenSaverSettings()
     }
@@ -580,8 +620,7 @@ final class IdleScreenAppModel {
         id: UUID(),
         named: name
       )
-      commitConfiguration()
-      return true
+      return commitConfiguration()
     } catch {
       lastError = savedLookErrorMessage(error)
       return false
@@ -593,8 +632,7 @@ final class IdleScreenAppModel {
     do {
       configuration = try configuration.applyingSavedLook(id: id)
       normalizeActivePalette()
-      commitConfiguration()
-      return true
+      return commitConfiguration()
     } catch {
       lastError = savedLookErrorMessage(error)
       return false
@@ -605,8 +643,7 @@ final class IdleScreenAppModel {
   func replaceSavedLook(id: UUID) -> Bool {
     do {
       configuration = try configuration.replacingSavedLook(id: id)
-      commitConfiguration()
-      return true
+      return commitConfiguration()
     } catch {
       lastError = savedLookErrorMessage(error)
       return false
@@ -615,15 +652,15 @@ final class IdleScreenAppModel {
 
   @discardableResult
   func renameSavedLook(id: UUID, to name: String) -> Bool {
+    lookRejection = nil
     do {
       configuration = try configuration.renamingSavedLook(
         id: id,
         to: name
       )
-      commitConfiguration()
-      return true
+      return commitConfiguration()
     } catch {
-      lastError = savedLookErrorMessage(error)
+      rejectLook(error)
       return false
     }
   }
@@ -632,8 +669,7 @@ final class IdleScreenAppModel {
   func removeSavedLook(id: UUID) -> Bool {
     do {
       configuration = try configuration.removingSavedLook(id: id)
-      commitConfiguration()
-      return true
+      return commitConfiguration()
     } catch {
       lastError = savedLookErrorMessage(error)
       return false
@@ -647,6 +683,15 @@ final class IdleScreenAppModel {
     guard updated != configuration.display else { return }
     configuration.display = updated
     commitConfiguration()
+  }
+
+  /// Records why a look was turned down, keeping the reasons a person can act on where they were typed.
+  fileprivate func rejectLook(_ error: Error) {
+    lastError = savedLookErrorMessage(error)
+    switch error as? IdleScreenSavedLookError {
+    case .invalidName, .collectionFull: lookRejection = lastError
+    default: break
+    }
   }
 
   private func savedLookErrorMessage(_ error: Error) -> String {
@@ -667,11 +712,16 @@ final class IdleScreenAppModel {
     }
   }
 
-  private func commitConfiguration() {
+  /// Saves the current configuration. A change that can't be saved is undone, so the app never shows it as saved. A
+  /// development build has no shared container, so there the change stays in memory and the result is still false.
+  @discardableResult
+  private func commitConfiguration() -> Bool {
     if let configurationLoadFailure {
+      configuration = savedConfiguration
       lastError = configurationLoadFailure
+      configurationSaveFailure = configurationLoadFailure
       publishAppHealth()
-      return
+      return false
     }
     configuration.schemaVersion = IdleScreenConfiguration.currentSchemaVersion
     configuration.revision &+= 1
@@ -679,15 +729,22 @@ final class IdleScreenAppModel {
     guard let sharedPaths else {
       lastError = "Shared configuration is unavailable until the app is signed for its App Group."
       publishAppHealth()
-      return
+      return false
     }
     do {
       try IdleScreenConfigurationStore(fileURL: sharedPaths.configurationURL).write(configuration)
-      lastError = nil
     } catch {
+      configuration = savedConfiguration
       lastError = error.localizedDescription
+      configurationSaveFailure = error.localizedDescription
+      publishAppHealth()
+      return false
     }
+    savedConfiguration = configuration
+    lastError = nil
+    configurationSaveFailure = nil
     publishAppHealth()
+    return true
   }
 
   private func persistConfigurationIfNeeded(overwritingExisting: Bool = false) {
@@ -833,6 +890,7 @@ final class IdleScreenAppModel {
   }
 
   private func apply(_ outcome: BackgroundOutcome) {
+    saverActionError = nil
     switch outcome {
     case .saverSetup(let registration, let status, let openedSettings):
       registrationAssessment = registration
@@ -861,6 +919,7 @@ final class IdleScreenAppModel {
     case .failure(let message):
       saverActionStatus = nil
       lastError = message
+      saverActionError = message
     }
     publishAppHealth(refreshAfter: true)
   }
@@ -920,8 +979,7 @@ extension IdleScreenAppModel: SaverEditing {
   func applyVisual(_ visual: SaverVisual) -> Bool {
     let prior = configuration
     configuration = visual.merging(into: prior)
-    commitConfiguration()
-    if lastError != nil {
+    guard commitConfiguration() else {
       configuration = prior
       return false
     }
@@ -930,20 +988,20 @@ extension IdleScreenAppModel: SaverEditing {
 
   func storeLook(_ visual: SaverVisual, name: String, replacing id: UUID? = nil) -> Bool {
     let prior = configuration
+    lookRejection = nil
     do {
       let preview = visual.merging(into: prior)
       let updated =
         try id.map { try preview.replacingSavedLook(id: $0) }
         ?? preview.savingCurrentLook(id: UUID(), named: name)
       configuration = SaverVisual(prior).merging(into: updated)
-      commitConfiguration()
-      if lastError != nil {
+      guard commitConfiguration() else {
         configuration = prior
         return false
       }
       return true
     } catch {
-      lastError = savedLookErrorMessage(error)
+      rejectLook(error)
       return false
     }
   }

@@ -9,6 +9,10 @@ private let configurationLogger = Logger(
 @objc(IdleScreenScreenSaverConfigurationViewController)
 class IdleScreenScreenSaverConfigurationViewController: ScreenSaverConfigurationViewController {
   private let sheetSize = NSSize(width: 360, height: 150)
+  private let detailLabel = NSTextField(
+    wrappingLabelWithString:
+      "Open the IdleScreen app to change visuals, camera, and saver settings."
+  )
 
   override init(nibName nibNameOrNil: NSNib.Name?, bundle nibBundleOrNil: Bundle?) {
     super.init(nibName: nibNameOrNil, bundle: nibBundleOrNil)
@@ -25,10 +29,6 @@ class IdleScreenScreenSaverConfigurationViewController: ScreenSaverConfiguration
     titleLabel.font = .systemFont(ofSize: 17, weight: .semibold)
     titleLabel.alignment = .center
 
-    let detailLabel = NSTextField(
-      wrappingLabelWithString:
-        "Open the IdleScreen app to change visuals, camera, and saver settings."
-    )
     detailLabel.textColor = .secondaryLabelColor
     detailLabel.alignment = .center
     detailLabel.maximumNumberOfLines = 2
@@ -88,6 +88,7 @@ class IdleScreenScreenSaverConfigurationViewController: ScreenSaverConfiguration
         "Could not resolve containing app from extension at \(extensionURL.path, privacy: .public)"
       )
       NSSound.beep()
+      showOpenFailure()
       return
     }
 
@@ -96,15 +97,28 @@ class IdleScreenScreenSaverConfigurationViewController: ScreenSaverConfiguration
     NSWorkspace.shared.openApplication(
       at: appURL,
       configuration: configuration,
-      completionHandler: { _, error in
-        if let error {
-          configurationLogger.error(
-            "Could not open containing app: \(error.localizedDescription, privacy: .public)"
-          )
+      completionHandler: { [weak self] _, error in
+        let failure = error?.localizedDescription
+        Task { @MainActor in
+          self?.companionAppOpenFinished(failure: failure)
         }
       }
     )
-    dismissSheet(sender)
+  }
+
+  /// The sheet closes only once the app has opened.
+  private func companionAppOpenFinished(failure: String?) {
+    guard let failure else {
+      configureSheetDidEnd()
+      return
+    }
+    configurationLogger.error("Could not open containing app: \(failure, privacy: .public)")
+    showOpenFailure()
+  }
+
+  private func showOpenFailure() {
+    detailLabel.stringValue = "Couldn't open IdleScreen. Open it from Applications."
+    detailLabel.textColor = .labelColor
   }
 
   @objc private func dismissSheet(_ sender: Any?) {
