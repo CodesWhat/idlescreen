@@ -200,6 +200,47 @@ struct AgentSpriteLatticeTests {
     let bottom = slice.scale
     slice.viewport = .init(x: 0, y: 0, width: 1, height: 1.0 / 3)
     #expect(slice.scale == bottom)
+
+    // A full-height display beside a shorter, bottom-aligned one.
+    var full = AgentSpriteLayout.Geometry(
+      columns: 100, rows: 40, sceneColumns: 200, originColumn: 0,
+      width: 1_280, height: 400, groundY: 400,
+      viewport: .init(x: 0, y: 0, width: 0.5, height: 1))
+    var short = full
+    short.originColumn = 100
+    short.height = 300
+    short.groundY = 300
+    short.viewport = .init(x: 0.5, y: 0.25, width: 0.5, height: 0.75)
+    #expect(full.pixel == short.pixel, "unframed")
+
+    // Framed, the feet stand on a whole row near the horizon: 0.6 of 29 rows
+    // rounds down and 0.6 of 31 rounds up.
+    short.groundY = 400 * IdleScreenSceneFramingMask.horizonFraction - 100
+    for rows in [29, 31] {
+      full.rows = rows
+      full.groundY =
+        (IdleScreenSceneFramingMask.horizonFraction * Double(rows)).rounded() / Double(rows) * 400
+      #expect(full.pixel == short.pixel, "framed, \(rows) rows")
+    }
+  }
+
+  @Test("shallow framed views keep every sprite below the top edge")
+  func framedHeadroom() {
+    for rows in 8...60 {
+      let groundY =
+        (IdleScreenSceneFramingMask.horizonFraction * Double(rows)).rounded() / Double(rows) * 200
+      let framed = AgentSpriteLayout.Geometry(
+        columns: 140, rows: rows, sceneColumns: 140, originColumn: 0,
+        width: 1_400, height: 200, groundY: groundY)
+      #expect(framed.pixel < framed.cellWidth, "the height limit applies")
+      for kind in [IdleScreenAgentSpriteKind.claude, .codex] {
+        for state in [IdleScreenAgentSpriteState.working, .needsAttention, .done, .error] {
+          let quads = layer(kind, state, elapsed: 26.0 / 12 + 0.45, geometry: framed).quads
+          #expect(!quads.isEmpty, "\(kind) \(state) \(rows) rows")
+          #expect(quads.allSatisfy { $0.edges.y >= 0 }, "\(kind) \(state) \(rows) rows")
+        }
+      }
+    }
   }
 
   @Test("short previews leave room for the entire status mark and jumping sprite")
