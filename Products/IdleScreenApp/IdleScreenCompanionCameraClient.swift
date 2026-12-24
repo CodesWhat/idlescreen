@@ -1055,14 +1055,25 @@ final class IdleScreenCompanionCameraClient {
     currentRepairReplacementOperation = replacementOperation
     startRepairReplacementDeadline(operation: replacementOperation)
     effects.replaceAgent { [weak self] outcome in
-      guard let self,
-        self.currentRepairReplacementOperation
-          == replacementOperation,
-        self.cameraAgentRepairState == .replacing
-      else { return }
-      self.currentRepairReplacementOperation = nil
-      self.repairReplacementTimeoutWork?.cancel()
-      self.repairReplacementTimeoutWork = nil
+      guard let self else { return }
+      if currentRepairReplacementOperation == replacementOperation,
+        cameraAgentRepairState == .replacing
+      {
+        currentRepairReplacementOperation = nil
+        repairReplacementTimeoutWork?.cancel()
+        repairReplacementTimeoutWork = nil
+      } else {
+        // The deadline passed but this replacement still succeeded. Any open
+        // session may be to the old helper, so verify from a fresh one.
+        guard nextRepairReplacementOperation == replacementOperation,
+          currentRepairReplacementOperation == nil,
+          !cameraAgentRepairState.isInProgress,
+          outcome.failureMessage == nil,
+          isVisible
+        else { return }
+        preservesPreviewRequestDuringAgentReplacement = isPreviewLeaseRequested
+        retireControlAndPreview(preservingPreviewRequest: true)
+      }
       let registration = String(describing: outcome.serviceRegistration)
       if let failureMessage = outcome.failureMessage {
         Self.cameraAgentRepairLogger.error(
@@ -1458,6 +1469,14 @@ final class IdleScreenCompanionCameraClient {
       return
     }
 
+    // After a timeout the helper being replaced can still answer. It stays
+    // usable, but it isn't the replacement, so the failure stands.
+    let isUnreplacedHelper: Bool =
+      if case .failed = cameraAgentRepairState, let repairPreviousProcessIdentifier {
+        assessment.runningProcessIdentifier == repairPreviousProcessIdentifier
+      } else {
+        false
+      }
     if let bundleVersion = assessment.runningBundleVersion,
       let sourceAppPath = assessment.runningSourceAppPath,
       let processIdentifier = assessment.runningProcessIdentifier,
@@ -1474,11 +1493,13 @@ final class IdleScreenCompanionCameraClient {
           codeDirectoryHash: codeDirectoryHash.lowercased()
         )
       }
-      cameraAgentRepairState = .verified(
-        bundleVersion: bundleVersion,
-        sourceAppPath: sourceAppPath,
-        processIdentifier: processIdentifier
-      )
+      if !isUnreplacedHelper {
+        cameraAgentRepairState = .verified(
+          bundleVersion: bundleVersion,
+          sourceAppPath: sourceAppPath,
+          processIdentifier: processIdentifier
+        )
+      }
     } else if cameraAgentRepairState == .verifying {
       failCurrentDiagnosticEvidence(.rejected)
       retireCurrentControlSession()

@@ -579,6 +579,128 @@ struct IdleScreenCompanionCameraClientTests {
         ))
   }
 
+  @Test("a timed-out replacement stays failed on the old helper and still verifies a late new one")
+  func timedOutReplacementRecovers() async throws {
+    let harness = Harness(
+      registration: .enabled,
+      identityAssessment: Harness.verifiedIdentityAssessment(
+        processIdentifier: fixtureAgentProcessIdentifier,
+        generationIdentifier: "helper-generation-a",
+        processEpoch: 70_001
+      ),
+      defersReplacementCompletion: true
+    )
+    harness.runtime.frameAvailability = .waitingForFrame(epoch: 14)
+    let client = harness.makeVisibleClient()
+    let initialSession = try #require(harness.control.sessions.first)
+    initialSession.replyToNextHandshake(.authorized)
+    await settleCallbacks()
+    client.openCameraPrivacySettings()
+    client.mainWindowPresentationDidChange(isActive: false)
+    client.mainWindowPresentationDidChange(isActive: true)
+    // The replacement deadline.
+    #expect(harness.scheduler.fireNext(delay: 12))
+
+    client.mainWindowPresentationDidChange(isActive: false)
+    client.mainWindowPresentationDidChange(isActive: true)
+    let oldSession = try #require(harness.control.sessions.last)
+    #expect(oldSession !== initialSession)
+    oldSession.replyToNextHandshake(.authorized)
+    await settleCallbacks()
+    oldSession.replyToNextCameraDevices(cameraDeviceReply())
+    await settleCallbacks()
+
+    #expect(
+      {
+        if case .failed = client.cameraAgentRepairState { true } else { false }
+      }())
+    #expect(client.connectedCameraNames == ["Built-in Camera", "Desk Camera"])
+    client.startCameraPreview()
+    #expect(client.isPreviewLeaseAttached)
+
+    let newProcessIdentifier = fixtureAgentProcessIdentifier + 1
+    harness.control.remoteProcessIdentifier = newProcessIdentifier
+    harness.identityAssessment = Harness.verifiedIdentityAssessment(
+      processIdentifier: newProcessIdentifier,
+      generationIdentifier: "helper-generation-late",
+      processEpoch: 70_002
+    )
+    let sessionCount = harness.control.sessions.count
+    harness.completeDeferredReplacement(.succeeded(.enabled))
+
+    #expect(client.cameraAgentRepairState == .verifying)
+    #expect(oldSession.invalidateCallCount == 1)
+    #expect(client.isPreviewLeaseRequested)
+    #expect(!client.isPreviewLeaseAttached)
+    try #require(harness.control.sessions.count == sessionCount + 1)
+    let newSession = try #require(harness.control.sessions.last)
+    newSession.replyToNextHandshake(.authorized, processIncarnationEpoch: 70_002)
+    await settleCallbacks()
+
+    #expect(
+      client.cameraAgentRepairState
+        == .verified(
+          bundleVersion: "27",
+          sourceAppPath: "/Applications/IdleScreen.app",
+          processIdentifier: newProcessIdentifier
+        ))
+    #expect(client.isPreviewLeaseAttached)
+  }
+
+  @Test("a superseded replacement's late completion is ignored")
+  func supersededReplacementCompletionIsIgnored() async throws {
+    let harness = Harness(
+      registration: .enabled,
+      identityAssessment: Harness.verifiedIdentityAssessment(
+        processIdentifier: fixtureAgentProcessIdentifier,
+        generationIdentifier: "helper-generation-a",
+        processEpoch: 70_001
+      ),
+      defersReplacementCompletion: true
+    )
+    let client = harness.makeVisibleClient()
+    let initialSession = try #require(harness.control.sessions.first)
+    initialSession.replyToNextHandshake(.authorized)
+    await settleCallbacks()
+    for _ in 1...2 {
+      client.openCameraPrivacySettings()
+      client.mainWindowPresentationDidChange(isActive: false)
+      client.mainWindowPresentationDidChange(isActive: true)
+      // The replacement deadline.
+      #expect(harness.scheduler.fireNext(delay: 12))
+    }
+    #expect(harness.registerCallCount == 2)
+    let failed = client.cameraAgentRepairState
+    let sessionCount = harness.control.sessions.count
+
+    harness.completeDeferredReplacement(.succeeded(.enabled))
+
+    #expect(client.cameraAgentRepairState == failed)
+    #expect(harness.control.sessions.count == sessionCount)
+
+    // A new helper that answers without the callback still verifies.
+    let newProcessIdentifier = fixtureAgentProcessIdentifier + 1
+    harness.control.remoteProcessIdentifier = newProcessIdentifier
+    harness.identityAssessment = Harness.verifiedIdentityAssessment(
+      processIdentifier: newProcessIdentifier,
+      generationIdentifier: "helper-generation-unannounced",
+      processEpoch: 70_002
+    )
+    client.mainWindowPresentationDidChange(isActive: false)
+    client.mainWindowPresentationDidChange(isActive: true)
+    let newSession = try #require(harness.control.sessions.last)
+    newSession.replyToNextHandshake(.authorized, processIncarnationEpoch: 70_002)
+    await settleCallbacks()
+
+    #expect(
+      client.cameraAgentRepairState
+        == .verified(
+          bundleVersion: "27",
+          sourceAppPath: "/Applications/IdleScreen.app",
+          processIdentifier: newProcessIdentifier
+        ))
+  }
+
   @Test("Camera Privacy round trips replace only the helper and preserve preview intent")
   func privacyRoundTripRebindsHelperAndResumesPreview() async throws {
     let harness = Harness(registration: .enabled)
