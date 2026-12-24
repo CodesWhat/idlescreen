@@ -86,6 +86,22 @@ test('install instructions register IdleScreen before opening Screen Saver setti
   }
 });
 
+test('every uninstall instruction says to uninstall the agent hooks first', async () => {
+  const [readme, gettingStarted, agentSignals, cask] = await Promise.all(
+    ['README.md', 'docs-site/content/docs/getting-started.mdx', 'docs-site/content/docs/agent-signals.mdx', 'scripts/generate-homebrew-cask.sh'].map(path =>
+      readFile(new URL('../../' + path, import.meta.url), 'utf8')),
+  );
+  for (const [surface, copy] of [['README', readme], ['Getting started', gettingStarted], ['Website', html]]) {
+    const uninstall = copy.indexOf('brew uninstall --cask idlescreen');
+    assert.ok(uninstall > 0, surface);
+    assert.match(copy.slice(0, uninstall), /Settings → Agent Overlays[\s\S]*?Uninstall hooks/, surface);
+  }
+  assert.match(cask, /Before you uninstall, click Uninstall hooks in Settings > Agent Overlays/);
+  assert.match(cask, /Finish Mac Setup[\s\S]*?General[\s\S]*?Register IdleScreen[\s\S]*?Open Screen Saver settings/);
+  // HookConfigurationManager marks its entries with this installation id.
+  assert.match(agentSignals, /`idlescreen-v1`/);
+});
+
 test('agent signal examples invoke the bundled command from a fresh install', async () => {
   const docs = await readFile(new URL('../../docs-site/content/docs/agent-signals.mdx', import.meta.url), 'utf8');
   const helper = '/Applications/IdleScreen.app/Contents/Helpers/idlescreenctl';

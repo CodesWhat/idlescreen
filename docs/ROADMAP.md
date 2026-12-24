@@ -159,7 +159,7 @@ was not verified on a device instead.
 
 - One native companion containing the extension, renderer framework, camera
   agent, and local integration command
-- 19 procedural patterns (including Topograph) plus live camera glyph rendering
+- 20 procedural patterns (including Topograph and Scroller) plus live camera glyph rendering
 - Panorama, Per Display, and Focus Display scene planning
 - Deterministic Pixel Materials sand and water scenes
 - Saved Looks, camera selection, mirroring, and native Studio controls

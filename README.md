@@ -68,8 +68,11 @@ click **Finish Mac Setup** again to open the guided setup. Click
 IdleScreen in System Settings under Wallpaper and Screen Saver. Camera setup is optional.
 Gatekeeper and System Integrity Protection stay enabled.
 
-Upgrade with `brew upgrade --cask idlescreen` or remove it with
-`brew uninstall --cask idlescreen`.
+Upgrade with `brew upgrade --cask idlescreen`.
+
+If you installed Claude or Codex hooks, open **Settings → Agent Overlays** and
+click **Uninstall hooks** for each one before you remove IdleScreen. Homebrew
+leaves them in place. Then run `brew uninstall --cask idlescreen`.
 
 macOS lists the app, the screen saver and the camera agent as IdleScreen in
 System Settings. The installed path is `/Applications/IdleScreen.app`. Earlier
@@ -121,7 +124,7 @@ See the [changelog](CHANGELOG.md) for the complete release notes.
 ## Screenshot
 
 <p align="center">
-  <img src="docs/assets/idlescreen-saver.svg" width="720" alt="idlescreen procedural glyph scene">
+  <img src="website/dist/assets/shots/warp-phosphor.webp" width="720" alt="Warp pattern in the Phosphor palette: green characters swirling into a spiral">
 </p>
 
 ## Why idlescreen
