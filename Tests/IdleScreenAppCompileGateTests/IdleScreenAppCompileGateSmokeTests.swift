@@ -1484,3 +1484,59 @@ struct SaverWorkspaceTests {
     #expect(model.configuration.creative.cameraStyle == .relief)
   }
 }
+
+@MainActor
+@Suite("Outer edges setting")
+struct OuterEdgesSettingTests {
+  @Test("a saved Off-world shows as Drain and looking at it doesn't rewrite it")
+  func savedOffWorldShowsAsDrain() throws {
+    #expect(DisplayOuterBoundaryBehavior.wall.settingsChoice == .wall)
+    #expect(DisplayOuterBoundaryBehavior.drain.settingsChoice == .drain)
+    #expect(DisplayOuterBoundaryBehavior.offWorld.settingsChoice == .drain)
+
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let paths = IdleScreenSharedPaths(
+      rootURL: root.appending(path: "Shared", directoryHint: .isDirectory))
+    var saved = IdleScreenConfiguration.default
+    saved.display = DisplaySceneSettings(policy: .panorama, outerBoundaryBehavior: .offWorld)
+    try IdleScreenConfigurationStore(fileURL: paths.configurationURL).write(saved)
+    let bytes = try Data(contentsOf: paths.configurationURL)
+    let model = IdleScreenAppModel(
+      bundle: Bundle(for: TestBundleMarker.self),
+      agentIntegrationDependencies: .init(
+        sharedPaths: paths,
+        appGroupIdentifier: "group.com.idlescreen.tests.shared",
+        legacyConfigurationURLs: [],
+        codexHookSettingsURL: root.appending(path: "Home/.codex/hooks.json"),
+        claudeHookSettingsURL: root.appending(path: "Home/.claude/settings.json"),
+        agentControlExecutableURL: root.appending(path: "Helpers/idlescreenctl"),
+        clock: { Date(timeIntervalSince1970: 1_800_000_000) },
+        loadAgentSignals: { store, date in try store.read(at: date) }
+      )
+    )
+
+    let size = NSSize(width: 980, height: 660)
+    let view = NSHostingView(
+      rootView: DisplaysView()
+        .environment(model)
+        .environment(IdleScreenCompanionNavigation())
+        .environment(
+          DisplaySceneCoordinator(
+            notificationCenter: NotificationCenter(),
+            notificationName: .init("idlescreen-outer-edges-test"),
+            readTopology: { try DisplayTopology(displays: []) })
+        )
+        .frame(width: size.width, height: size.height))
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: size), styleMask: [], backing: .buffered,
+      defer: false)
+    window.contentView = view
+    view.setFrameSize(size)
+    view.layoutSubtreeIfNeeded()
+
+    #expect(model.configuration.display.outerBoundaryBehavior == .offWorld)
+    #expect(try Data(contentsOf: paths.configurationURL) == bytes)
+  }
+}
