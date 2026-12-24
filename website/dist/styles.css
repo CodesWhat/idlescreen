@@ -90,7 +90,7 @@ p { margin: 0 0 1rem; }
 .defs dt { font: 400 1rem var(--mono); }
 .defs dd { margin: 0; color: var(--muted); }
 
-.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.shots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
 .shot { margin: 0; }
 .shot img { width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 12px; display: block; background: #0a0804; }
 .shots-note { font-size: 0.88rem; color: var(--muted); margin: 18px 0 0; }
