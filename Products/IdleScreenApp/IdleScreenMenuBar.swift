@@ -34,11 +34,11 @@ struct IdleScreenMenuBar: View {
       (NSApp.delegate as? IdleScreenAppDelegate)?.showDiagnostics()
     }
 
-    Divider()
-
     if model.isRefreshing {
+      Divider()
       Label("Checking IdleScreen…", systemImage: "arrow.clockwise")
     } else if !model.registrationAssessment.isCurrentBuild {
+      Divider()
       Button(registrationActionTitle) {
         model.registerExtension()
       }
