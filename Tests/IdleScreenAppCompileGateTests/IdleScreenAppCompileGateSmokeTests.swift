@@ -203,6 +203,13 @@ struct IdleScreenAppCompileGateSmokeTests {
     #expect(!IdleScreenCreativePattern.patterns.contains(.demoScroller))
   }
 
+  @Test("Core's Auto Cycle list matches the renderer's")
+  func autoCycleListMatchesRenderer() {
+    #expect(
+      IdleScreenCreativePattern.patterns.map(\.rawValue)
+        == IdleScreenProceduralPatterns.patternRawValues)
+  }
+
   @Test("shared Pixel Materials configuration maps every product input")
   func pixelMaterialsRendererMapping() {
     var configuration = IdleScreenConfiguration.default

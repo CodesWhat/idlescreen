@@ -354,6 +354,7 @@ jobs:
             results-receiver.actions.githubusercontent.com:443
             *.blob.core.windows.net:443
             azure.archive.ubuntu.com:80
+            *.ec2.archive.ubuntu.com:80
             archive.ubuntu.com:80
             security.ubuntu.com:80
             esm.ubuntu.com:443

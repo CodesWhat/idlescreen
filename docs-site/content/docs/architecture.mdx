@@ -58,7 +58,7 @@ Procedural modes generate their glyph instances through a bounded Metal compute 
 
 ## Local agent signals
 
-Codex and Claude integrations are opt-in. Their hook adapters accept bounded JSON, reduce it to a provider-neutral `AgentSignal` and pass it to the bundled `idlescreenctl` over standard input. The command writes an atomic, private App Group snapshot with a bounded TTL.
+Codex and Claude integrations are opt-in. The hook adapter runs inside the bundled `idlescreenctl`, which gets the provider's JSON on standard input, bounded in size, and reduces it to a provider-neutral `AgentSignal`. The command writes an atomic, private App Group snapshot with a bounded TTL.
 
 There is no network listener. Prompt text, transcripts, commands, tool payloads, assistant responses, credentials and raw hook payloads are outside the signal schema. See [Agent signals](/agent-signals) for using it.
 
