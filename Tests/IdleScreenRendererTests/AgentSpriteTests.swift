@@ -226,16 +226,23 @@ struct AgentSpriteLatticeTests {
 
   @Test("shallow framed views keep every sprite below the top edge")
   func framedHeadroom() {
-    for rows in 8...60 {
+    for rows in 2...60 {
       let groundY =
         (IdleScreenSceneFramingMask.horizonFraction * Double(rows)).rounded() / Double(rows) * 200
       let framed = AgentSpriteLayout.Geometry(
         columns: 140, rows: rows, sceneColumns: 140, originColumn: 0,
         width: 1_400, height: 200, groundY: groundY)
       #expect(framed.pixel < framed.cellWidth, "the height limit applies")
+      // The layer drops quads wholly outside the view, so also count them against
+      // the same view with its feet on the bottom edge, where nothing can clip.
+      var roomy = framed
+      roomy.groundY = 200
       for kind in [IdleScreenAgentSpriteKind.claude, .codex] {
         for state in [IdleScreenAgentSpriteState.working, .needsAttention, .done, .error] {
-          let quads = layer(kind, state, elapsed: 26.0 / 12 + 0.45, geometry: framed).quads
+          let elapsed = 26.0 / 12 + 0.45
+          let quads = layer(kind, state, elapsed: elapsed, geometry: framed).quads
+          let whole = layer(kind, state, elapsed: elapsed, geometry: roomy).quads
+          #expect(quads.count == whole.count, "\(kind) \(state) \(rows) rows")
           #expect(!quads.isEmpty, "\(kind) \(state) \(rows) rows")
           #expect(quads.allSatisfy { $0.edges.y >= 0 }, "\(kind) \(state) \(rows) rows")
         }
