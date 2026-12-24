@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import IdleScreenRenderer
+import OSLog
 import Observation
 
 @MainActor
@@ -62,6 +63,34 @@ final class IdleScreenPlantedTankEditor {
     bind(surface)
   }
 
+  nonisolated private static let logger = Logger(
+    subsystem: "com.idlescreen.app", category: "PlantedTank")
+  nonisolated static let somethingWentWrongMessage =
+    "Something went wrong in the tank. Choose Reopen tank."
+
+  /// What the tank screen says about a failure. The store's errors, the tank's own refusals and file errors already say what
+  /// happened. Anything else from the surface or its runtime is internal.
+  nonisolated static func userMessage(for error: Error) -> String {
+    if error is IdleScreenPlantedTankStore.StoreError { return error.localizedDescription }
+    if case .rejected(let reason) = error as? IdleScreenAquariumWebSurface.EditorError {
+      return reason
+    }
+    let failure = error as NSError
+    if failure.domain == NSPOSIXErrorDomain
+      || failure.domain == NSCocoaErrorDomain
+        && (NSFileErrorMinimum...NSFileErrorMaximum).contains(failure.code)
+    {
+      return error.localizedDescription
+    }
+    return somethingWentWrongMessage
+  }
+
+  private func report(_ error: Error) {
+    // The raw text can name a file, so it stays private in the log.
+    Self.logger.error("Tank error: \(String(describing: error), privacy: .private)")
+    errorMessage = Self.userMessage(for: error)
+  }
+
   /// Starts a paused surface animating, or with Reduce Motion on, draws one frame and leaves
   /// it stopped.
   private func startMotion(_ target: IdleScreenAquariumWebSurface) async throws {
@@ -89,7 +118,7 @@ final class IdleScreenPlantedTankEditor {
         try await target.resume()
       }
     } catch {
-      errorMessage = error.localizedDescription
+      report(error)
     }
   }
 
@@ -166,7 +195,7 @@ final class IdleScreenPlantedTankEditor {
       if clearsError { errorMessage = nil }
       return true
     } catch {
-      errorMessage = error.localizedDescription
+      report(error)
       return false
     }
   }
@@ -242,7 +271,7 @@ final class IdleScreenPlantedTankEditor {
       // The setting may have changed while the load was awaiting, before the observer existed.
       await reconcileMotion()
     } catch {
-      errorMessage = error.localizedDescription
+      report(error)
     }
   }
 
@@ -257,7 +286,7 @@ final class IdleScreenPlantedTankEditor {
       if snapshot != nil, !wantsVisible { try? await surface.followShrimp(id: nil) }
       await save()
     } catch {
-      errorMessage = error.localizedDescription
+      report(error)
     }
   }
 
@@ -468,7 +497,7 @@ final class IdleScreenPlantedTankEditor {
         try? await candidate.shutdown()
         if wantsVisible && previous.state == .paused { try? await startMotion(previous) }
       }
-      errorMessage = error.localizedDescription
+      report(error)
       return committed ? inverse : nil
     }
   }
@@ -513,7 +542,7 @@ final class IdleScreenPlantedTankEditor {
     } catch {
       try? await candidate.shutdown()
       if wantsVisible && previous.state == .paused { try? await startMotion(previous) }
-      errorMessage = error.localizedDescription
+      report(error)
     }
   }
 
@@ -525,7 +554,7 @@ final class IdleScreenPlantedTankEditor {
       try await persist()
       errorMessage = nil
     } catch {
-      errorMessage = error.localizedDescription
+      report(error)
     }
   }
 
@@ -560,10 +589,10 @@ final class IdleScreenPlantedTankEditor {
       do {
         _ = try await surface.setEditorTool(.select, selectedID: canMoveSelected ? selectedID : nil)
         try await persist()
-      } catch { errorMessage = error.localizedDescription }
+      } catch { report(error) }
       return true
     } catch {
-      errorMessage = error.localizedDescription
+      report(error)
       self.snapshot = (try? await surface.editorSnapshot()) ?? snapshot
       return false
     }

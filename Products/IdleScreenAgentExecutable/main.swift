@@ -2,8 +2,8 @@ import Foundation
 import IdleScreenAgent
 import IdleScreenCore
 
-func runIdleScreenCtl() -> Int32 {
-  var arguments = Array(CommandLine.arguments.dropFirst())
+func runIdleScreenCtl(_ commandLine: [String]) -> IdleScreenAgentCommandResult {
+  var arguments = commandLine
   let groupIndices = arguments.indices.filter {
     arguments[$0] == "--app-group"
   }
@@ -11,19 +11,19 @@ func runIdleScreenCtl() -> Int32 {
     let groupIndex = groupIndices.first,
     arguments.indices.contains(groupIndex + 1)
   else {
-    return IdleScreenAgentCommandResult.usage.rawValue
+    return .usage
   }
   let appGroupIdentifier = arguments[groupIndex + 1]
   arguments.removeSubrange(groupIndex...(groupIndex + 1))
   guard arguments.first != nil else {
-    return IdleScreenAgentCommandResult.usage.rawValue
+    return .usage
   }
   guard
     let paths = locateSharedPaths(
       appGroupIdentifier: appGroupIdentifier
     )
   else {
-    return IdleScreenAgentCommandResult.unavailable.rawValue
+    return .unavailable
   }
 
   let input: Data
@@ -44,16 +44,15 @@ func runIdleScreenCtl() -> Int32 {
       }
       input = boundedInput
     } catch {
-      return IdleScreenAgentCommandResult.malformedInput.rawValue
+      return .malformedInput
     }
   } else {
     input = Data()
   }
-  let result = IdleScreenAgentCommandExecutor(sharedPaths: paths).run(
+  return IdleScreenAgentCommandExecutor(sharedPaths: paths).run(
     arguments: arguments,
     standardInput: input
   )
-  return result.rawValue
 }
 
 private func locateSharedPaths(
@@ -96,4 +95,13 @@ private func locateSharedPaths(
   return nil
 }
 
-exit(runIdleScreenCtl())
+let commandLine = Array(CommandLine.arguments.dropFirst())
+if IdleScreenAgentCommandLine.isHelpRequest(commandLine) {
+  print(IdleScreenAgentCommandLine.usage)
+  exit(IdleScreenAgentCommandResult.success.rawValue)
+}
+let result = runIdleScreenCtl(commandLine)
+if let line = IdleScreenAgentCommandLine.failureLine(for: result) {
+  try? FileHandle.standardError.write(contentsOf: Data((line + "\n").utf8))
+}
+exit(result.rawValue)

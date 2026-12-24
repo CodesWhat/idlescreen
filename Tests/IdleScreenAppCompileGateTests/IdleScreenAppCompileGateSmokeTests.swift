@@ -881,7 +881,7 @@ struct ConfigurationLoadFailureTests {
     for seed: UInt64 in [11, 12, 13] {
       model.lastError = nil
       model.updatePixelMaterials { $0.seed = seed }
-      #expect(model.configuration.materials.seed == seed, "\(name) edit applied in memory")
+      #expect(model.configuration.materials.seed != seed, "\(name) edit undone")
       #expect(model.lastError == failure, "\(name) surfaces the retained error")
       #expect(try Data(contentsOf: paths.configurationURL) == original, "\(name) after edits")
     }
@@ -932,6 +932,419 @@ struct ConfigurationLoadFailureTests {
     model.updatePixelMaterial(.mixed)
     let stored = try IdleScreenConfigurationStore(fileURL: paths.configurationURL).read()
     #expect(stored?.materials.material == .mixed)
+  }
+}
+
+@MainActor
+@Suite("Companion save failures")
+struct SaveFailureTests {
+  private func scratchModel(
+    prepare: (IdleScreenSharedPaths) throws -> Void = { _ in }
+  ) throws -> (
+    root: URL, paths: IdleScreenSharedPaths, model: IdleScreenAppModel
+  ) {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    let paths = IdleScreenSharedPaths(
+      rootURL: root.appending(path: "Shared", directoryHint: .isDirectory))
+    try prepare(paths)
+    let model = IdleScreenAppModel(
+      bundle: Bundle(for: TestBundleMarker.self),
+      agentIntegrationDependencies: .init(
+        sharedPaths: paths,
+        appGroupIdentifier: "group.com.idlescreen.tests.shared",
+        legacyConfigurationURLs: [root.appending(path: "Legacy/config.json")],
+        codexHookSettingsURL: root.appending(path: "Home/.codex/hooks.json"),
+        claudeHookSettingsURL: root.appending(path: "Home/.claude/settings.json"),
+        agentControlExecutableURL: root.appending(path: "Helpers/idlescreenctl"),
+        clock: { Date(timeIntervalSince1970: 1_800_000_000) },
+        loadAgentSignals: { store, date in try store.read(at: date) }
+      )
+    )
+    return (root, paths, model)
+  }
+
+  /// A non-empty directory where the file belongs makes every write fail.
+  private func blockWrites(_ paths: IdleScreenSharedPaths) throws {
+    try FileManager.default.removeItem(at: paths.configurationURL)
+    try FileManager.default.createDirectory(
+      at: paths.configurationURL.appending(path: "blocker"), withIntermediateDirectories: true)
+  }
+
+  @Test("a failed save at launch is reported until a save succeeds")
+  func launchSaveFailure() throws {
+    func setPermissions(_ mode: Int, _ url: URL) throws {
+      try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path)
+    }
+    let (root, paths, model) = try scratchModel { paths in
+      try FileManager.default.createDirectory(at: paths.rootURL, withIntermediateDirectories: true)
+      try setPermissions(0o500, paths.rootURL)
+    }
+    defer {
+      try? setPermissions(0o700, paths.rootURL)
+      try? FileManager.default.removeItem(at: root)
+    }
+    let failure = try #require(model.configurationSaveFailure)
+    #expect(model.saveFailedAtLaunch)
+    model.lastError = nil
+    #expect(model.reportedError == failure)
+    #expect(model.errorBeyondSaveNotice == nil)
+
+    model.updatePixelMaterial(.mixed)
+    #expect(model.configurationSaveFailure != nil)
+    #expect(!model.saveFailedAtLaunch)
+
+    try setPermissions(0o700, paths.rootURL)
+    model.updatePixelMaterial(.mixed)
+    #expect(model.configurationSaveFailure == nil)
+    #expect(!model.saveFailedAtLaunch)
+    #expect(model.reportedError == nil)
+  }
+
+  @Test("a failed save puts the last saved settings back")
+  func failedSaveRollsBack() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    model.updatePixelMaterial(.mixed)
+    let saved = model.configuration
+    try blockWrites(paths)
+
+    model.updatePixelMaterials { $0.seed = 77 }
+    #expect(model.configuration == saved)
+    _ = model.saveCurrentLook(named: "Night")
+    #expect(model.configuration == saved)
+    model.updateDisplayQuietTreatment(.black)
+    #expect(model.configuration == saved)
+  }
+
+  @Test("the failure stays through a refresh and clears on the next successful save")
+  func failureClearsOnlyOnSave() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    #expect(model.saveCurrentLook(named: "Night"))
+    #expect(model.configurationSaveFailure == nil)
+    let look = try #require(model.configuration.savedLooks.first)
+    let saved = model.configuration
+    try blockWrites(paths)
+
+    #expect(!model.saveCurrentLook(named: "Day"))
+    #expect(!model.applySavedLook(id: look.id))
+    #expect(!model.replaceSavedLook(id: look.id))
+    #expect(!model.renameSavedLook(id: look.id, to: "Dusk"))
+    #expect(!model.removeSavedLook(id: look.id))
+    var edited = saved
+    edited.appearance.contrast = 0.9
+    let visual = SaverVisual(edited)
+    #expect(!model.applyVisual(visual))
+    #expect(!model.storeLook(visual, name: "Dawn"))
+    #expect(model.lookRejection == nil)
+    #expect(model.configuration == saved)
+    let failure = try #require(model.configurationSaveFailure)
+
+    model.refresh()
+    model.lastError = nil
+    #expect(model.configurationSaveFailure == failure)
+
+    try FileManager.default.removeItem(at: paths.configurationURL)
+    #expect(model.renameSavedLook(id: look.id, to: "Dusk"))
+    #expect(model.configurationSaveFailure == nil)
+    let stored = try IdleScreenConfigurationStore(fileURL: paths.configurationURL).read()
+    #expect(stored?.savedLooks.map(\.name) == ["Dusk"])
+    #expect(stored?.revision == saved.revision &+ 1)
+  }
+
+  @Test("a look that's turned down keeps its own reason")
+  func rejectedLookKeepsItsReason() throws {
+    let (root, _, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    #expect(!model.storeLook(SaverVisual(model.configuration), name: " "))
+    #expect(model.lookRejection == "Enter a name for this Saved Look.")
+    #expect(model.storeLook(SaverVisual(model.configuration), name: "Night"))
+    #expect(model.lookRejection == nil)
+  }
+
+  @Test("with no shared container a change stays in memory and isn't reported as saved")
+  func developmentBuildKeepsTheChange() {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    let model = IdleScreenAppModel(
+      bundle: Bundle(for: TestBundleMarker.self),
+      agentIntegrationDependencies: .init(
+        sharedPaths: nil,
+        appGroupIdentifier: nil,
+        legacyConfigurationURLs: [],
+        codexHookSettingsURL: root.appending(path: "Home/.codex/hooks.json"),
+        claudeHookSettingsURL: root.appending(path: "Home/.claude/settings.json"),
+        agentControlExecutableURL: root.appending(path: "Helpers/idlescreenctl"),
+        clock: { Date(timeIntervalSince1970: 1_800_000_000) },
+        loadAgentSignals: { store, date in try store.read(at: date) }
+      )
+    )
+    #expect(!model.saveCurrentLook(named: "Night"))
+    #expect(model.configuration.savedLooks.map(\.name) == ["Night"])
+    #expect(model.lastError?.contains("until the app is signed") == true)
+    #expect(model.configurationSaveFailure == nil)
+    #expect(!model.applyVisual(SaverVisual(.default)))
+  }
+
+  @Test("a saver action that can't start stays reported through a refresh")
+  func saverActionFailureSurvivesRefresh() throws {
+    let (root, _, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    // The test bundle embeds no screen saver, so every action stops at its guard.
+    try #require(!model.isExtensionEmbedded)
+    for action in [model.startScreenSaver, model.registerExtension, model.forceRepairExtension] {
+      model.lastError = nil
+      action()
+      #expect(model.saverActionError?.contains("missing from this app build") == true)
+      model.refresh()
+      #expect(model.saverActionError != nil)
+    }
+  }
+
+  @Test("a failed screen saver action is still reported after a status check clears lastError")
+  func saverFailureOutlivesStatusCheck() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    #expect(model.reportedError == nil)
+    model.startScreenSaver()
+    let failure = try #require(model.saverActionError)
+    model.refresh()
+    model.lastError = nil
+    #expect(model.reportedError == failure)
+    #expect(model.errorBeyondSaveNotice == failure)
+    model.lastError = "something newer"
+    #expect(model.reportedError == "something newer")
+    // A failure the save notice states gives way to the action that failed.
+    try blockWrites(paths)
+    model.updatePixelMaterial(.mixed)
+    #expect(model.lastError == model.configurationSaveFailure)
+    #expect(model.errorBeyondSaveNotice == failure)
+  }
+
+  @Test("a failed save is still reported after a status check clears lastError")
+  func saveFailureOutlivesStatusCheck() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    try blockWrites(paths)
+    model.updatePixelMaterial(.mixed)
+    let failure = try #require(model.configurationSaveFailure)
+    model.lastError = nil
+    #expect(model.reportedError == failure)
+    #expect(model.errorBeyondSaveNotice == nil)
+    model.startScreenSaver()
+    let action = try #require(model.saverActionError)
+    model.lastError = nil
+    #expect(model.reportedError == action)
+  }
+
+  @Test("the error under the save notice is only repeated when it's a different one")
+  func errorBeyondSaveNotice() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    #expect(model.errorBeyondSaveNotice == nil)
+    try blockWrites(paths)
+    model.updatePixelMaterial(.mixed)
+    #expect(model.lastError != nil)
+    #expect(model.errorBeyondSaveNotice == nil)
+    model.lastError = "something else"
+    #expect(model.errorBeyondSaveNotice == "something else")
+  }
+
+  @Test("a rename that's turned down keeps its own reason, and a failed save doesn't")
+  func rejectedRenameKeepsItsReason() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    #expect(model.saveCurrentLook(named: "Night"))
+    let look = try #require(model.configuration.savedLooks.first)
+    #expect(!model.renameSavedLook(id: look.id, to: " "))
+    #expect(model.lookRejection == "Enter a name for this Saved Look.")
+    try blockWrites(paths)
+    #expect(!model.renameSavedLook(id: look.id, to: "Dusk"))
+    #expect(model.lookRejection == nil)
+  }
+
+  @Test("an old action failure clears only when the screen saver becomes ready")
+  func saverFixedElsewhere() {
+    let fixed = IdleScreenAppModel.isFixedElsewhere(wasReady:isReady:)
+    #expect(fixed(false, true))
+    #expect(!fixed(true, true))
+    #expect(!fixed(true, false))
+    #expect(!fixed(false, false))
+  }
+
+  @Test("a failed status check doesn't make the screen saver look newly fixed")
+  func readinessSurvivesFailedCheck() {
+    func newlyReady(_ answers: [Bool?]) -> [Bool] {
+      var readiness = IdleScreenAppModel.ConfirmedSaverReadiness()
+      return answers.map { readiness.record($0) }
+    }
+    #expect(newlyReady([true, nil, true]) == [true, false, false])
+    #expect(newlyReady([false, nil, true]) == [false, false, true])
+  }
+
+  @Test("a check that finds the saver fixed clears only the failure it started with")
+  func newerActionFailureSurvivesCheck() {
+    let after = IdleScreenAppModel.actionErrorFromDuringCheck(current:atCheckStart:)
+    #expect(after("old", "old") == nil)
+    #expect(after("new", "old") == "new")
+    #expect(after("new", nil) == "new")
+    #expect(after(nil, "old") == nil)
+  }
+
+  @Test("a status check is pending until one has come back")
+  func saverCheckPending() {
+    let pending = IdleScreenAppModel.isSaverCheckPending(isRefreshing:hasFinishedRefresh:)
+    #expect(pending(false, false))
+    #expect(pending(true, false))
+    #expect(pending(true, true))
+    #expect(!pending(false, true))
+  }
+
+  @Test(
+    "the live status reads Missing with no screen saver, and Couldn't check after an unanswered check"
+  )
+  func liveSaverStatus() throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    // An app with an extension that has no identifier: present, but macOS can't be asked about it.
+    let app = root.appending(path: "Scratch.app", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(
+      at: app.appending(path: "Contents/PlugIns/IdleScreenScreenSaver.appex"),
+      withIntermediateDirectories: true)
+    let cameraClient = IdleScreenCompanionCameraClient(
+      infoDictionary: [:],
+      effects: IdleScreenCompanionCameraEffects(
+        readServiceRegistration: { .enabled },
+        registerAgent: { .enabled },
+        openRepairSurface: { _ in true },
+        bootstrapPreview: { _ in
+          IdleScreenCompanionCameraBootstrap(status: .missingConfiguration, runtime: nil)
+        },
+        connectControl: { _, _ in nil }
+      ),
+      scheduler: IdleScreenCompanionCameraTaskScheduler()
+    )
+    func state(_ bundle: Bundle) -> StatusSaverState {
+      let model = IdleScreenAppModel(
+        bundle: bundle,
+        agentIntegrationDependencies: .init(
+          sharedPaths: nil,
+          appGroupIdentifier: nil,
+          legacyConfigurationURLs: [],
+          codexHookSettingsURL: root.appending(path: "Home/.codex/hooks.json"),
+          claudeHookSettingsURL: root.appending(path: "Home/.claude/settings.json"),
+          agentControlExecutableURL: root.appending(path: "Helpers/idlescreenctl"),
+          clock: { Date(timeIntervalSince1970: 1_800_000_000) },
+          loadAgentSignals: { store, date in try store.read(at: date) }
+        )
+      )
+      #expect(model.hasFinishedRefresh)
+      return StatusSaverState.resolve(
+        .live(model: model, cameraClient: cameraClient, setupCompleted: true))
+    }
+    #expect(state(Bundle(for: TestBundleMarker.self)) == .missing)
+    #expect(state(try #require(Bundle(url: app))) == .unavailable)
+  }
+
+  @Test("Settings names a load failure ahead of a save failure")
+  func settingsSaveProblem() {
+    #expect(SettingsSaveProblem(loadFailure: nil, saveFailure: nil) == nil)
+    #expect(SettingsSaveProblem(loadFailure: "a", saveFailure: "b") == .unreadableSettings)
+    let unsaved = SettingsSaveProblem(loadFailure: nil, saveFailure: "b")
+    #expect(
+      unsaved?.message
+        == "IdleScreen couldn't save that change. Your previous settings are still in place.")
+    let atLaunch = SettingsSaveProblem(loadFailure: nil, saveFailure: "b", atLaunch: true)
+    #expect(
+      atLaunch?.message
+        == "IdleScreen couldn't save your settings. Changes may not last after you quit.")
+    #expect(
+      SettingsSaveProblem(loadFailure: "a", saveFailure: "b", atLaunch: true) == .unreadableSettings
+    )
+    #expect(SettingsSaveProblem(loadFailure: nil, saveFailure: nil, atLaunch: true) == nil)
+  }
+}
+
+@MainActor
+@Suite("Companion failure wording")
+struct FailureWordingTests {
+  @Test("a hook settings file IdleScreen can't use is named with the next step")
+  func hookErrors() throws {
+    let fixture = try AgentModelFixture(now: Date())
+    defer { fixture.removeScratchDirectory() }
+    let controller = fixture.model.agentIntegration
+    for url in [fixture.codexSettingsURL, fixture.claudeSettingsURL] {
+      try FileManager.default.createDirectory(
+        at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    }
+    try Data("{".utf8).write(to: fixture.codexSettingsURL)
+
+    controller.refreshAgentHookInstallationStatus()
+    #expect(
+      controller.status
+        == "Codex hook status unavailable: Couldn't read ~/.codex/hooks.json. Fix its JSON, then try again."
+    )
+    controller.installAgentHooks(for: .codex)
+    #expect(
+      controller.status
+        == "Hook installation failed: Couldn't read ~/.codex/hooks.json. Fix its JSON, then try again."
+    )
+    #expect(IntegrationsView.statusKind(controller.status ?? "") == .error)
+
+    try FileManager.default.createSymbolicLink(
+      at: fixture.claudeSettingsURL,
+      withDestinationURL: fixture.root.appending(path: "Home/nowhere.json"))
+    controller.uninstallAgentHooks(for: .claude)
+    #expect(
+      controller.status
+        == "Hook removal failed: Couldn't follow the link at ~/.claude/settings.json. Fix it, then try again."
+    )
+  }
+
+  @Test("the tank screen keeps specific messages and hides internal ones")
+  func tankErrors() {
+    typealias Surface = IdleScreenAquariumWebSurface
+    let message = IdleScreenPlantedTankEditor.userMessage(for:)
+    let generic = "Something went wrong in the tank. Choose Reopen tank."
+    let internalErrors: [any Error] = [
+      Surface.SurfaceError.invalidState, Surface.SurfaceError.stopped,
+      Surface.SurfaceError.invalidLocalResource,
+      Surface.SurfaceError.runtimeUnavailable("scene did not initialize"),
+      Surface.EditorError.invalidResponse,
+      DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "bad")),
+    ]
+    for error in internalErrors {
+      #expect(message(error) == generic, "\(error)")
+    }
+    #expect(message(Surface.EditorError.rejected("No clear place.")) == "No clear place.")
+    #expect(
+      message(IdleScreenPlantedTankStore.StoreError.busy)
+        == "Another app is saving this tank. Choose Reopen tank, then repeat the change.")
+    #expect(
+      message(IdleScreenPlantedTankStore.StoreError.tooLarge)
+        == "This tank is too big to save. Remove some items and try again.")
+    #expect(
+      message(IdleScreenPlantedTankStore.StoreError.savedFileTooLarge)
+        == "The saved tank file is too big to open. IdleScreen left it unchanged.")
+    let denied = POSIXError(.EACCES)
+    #expect(message(denied) == denied.localizedDescription)
+    let full = CocoaError(.fileWriteOutOfSpace)
+    #expect(message(full) == full.localizedDescription)
+  }
+
+  @Test("finishing setup lands on the gallery")
+  func showGallery() {
+    let navigation = IdleScreenCompanionNavigation()
+    var opened = 0
+    navigation.openMainWindow = { opened += 1 }
+    navigation.destination = .aquarium
+    navigation.workspace.open(.camera, active: .default)
+    navigation.showGallery()
+    #expect(navigation.destination == .studio)
+    #expect(navigation.workspace.entry == nil)
+    #expect(opened == 1)
   }
 }
 
@@ -1150,5 +1563,61 @@ struct SaverWorkspaceTests {
     workspace.undo(in: model)
     #expect(!workspace.hasDraft(.camera))
     #expect(model.configuration.creative.cameraStyle == .relief)
+  }
+}
+
+@MainActor
+@Suite("Outer edges setting")
+struct OuterEdgesSettingTests {
+  @Test("a saved Off-world shows as Drain and looking at it doesn't rewrite it")
+  func savedOffWorldShowsAsDrain() throws {
+    #expect(DisplayOuterBoundaryBehavior.wall.settingsChoice == .wall)
+    #expect(DisplayOuterBoundaryBehavior.drain.settingsChoice == .drain)
+    #expect(DisplayOuterBoundaryBehavior.offWorld.settingsChoice == .drain)
+
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let paths = IdleScreenSharedPaths(
+      rootURL: root.appending(path: "Shared", directoryHint: .isDirectory))
+    var saved = IdleScreenConfiguration.default
+    saved.display = DisplaySceneSettings(policy: .panorama, outerBoundaryBehavior: .offWorld)
+    try IdleScreenConfigurationStore(fileURL: paths.configurationURL).write(saved)
+    let bytes = try Data(contentsOf: paths.configurationURL)
+    let model = IdleScreenAppModel(
+      bundle: Bundle(for: TestBundleMarker.self),
+      agentIntegrationDependencies: .init(
+        sharedPaths: paths,
+        appGroupIdentifier: "group.com.idlescreen.tests.shared",
+        legacyConfigurationURLs: [],
+        codexHookSettingsURL: root.appending(path: "Home/.codex/hooks.json"),
+        claudeHookSettingsURL: root.appending(path: "Home/.claude/settings.json"),
+        agentControlExecutableURL: root.appending(path: "Helpers/idlescreenctl"),
+        clock: { Date(timeIntervalSince1970: 1_800_000_000) },
+        loadAgentSignals: { store, date in try store.read(at: date) }
+      )
+    )
+
+    let size = NSSize(width: 980, height: 660)
+    let view = NSHostingView(
+      rootView: DisplaysView()
+        .environment(model)
+        .environment(IdleScreenCompanionNavigation())
+        .environment(
+          DisplaySceneCoordinator(
+            notificationCenter: NotificationCenter(),
+            notificationName: .init("idlescreen-outer-edges-test"),
+            readTopology: { try DisplayTopology(displays: []) })
+        )
+        .frame(width: size.width, height: size.height))
+    let window = NSWindow(
+      contentRect: NSRect(origin: .zero, size: size), styleMask: [], backing: .buffered,
+      defer: false)
+    window.contentView = view
+    view.setFrameSize(size)
+    view.layoutSubtreeIfNeeded()
+
+    #expect(model.configuration.display.outerBoundaryBehavior == .offWorld)
+    #expect(try Data(contentsOf: paths.configurationURL) == bytes)
   }
 }

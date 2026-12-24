@@ -12,9 +12,11 @@ struct StatusView: View {
   @Environment(IdleScreenCompanionNavigation.self) private var navigation
 
   private let detailsInitiallyExpanded: Bool
+  private let sitsUnderSaveNotice: Bool
 
-  init(detailsInitiallyExpanded: Bool = false) {
+  init(detailsInitiallyExpanded: Bool = false, sitsUnderSaveNotice: Bool = false) {
     self.detailsInitiallyExpanded = detailsInitiallyExpanded
+    self.sitsUnderSaveNotice = sitsUnderSaveNotice
   }
 
   private enum CameraCheckLayer: Equatable {
@@ -35,7 +37,8 @@ struct StatusView: View {
   var body: some View {
     StatusPageContent(
       summary: StatusSummary(inputs),
-      lastError: model.lastError.map(UserFacingIssue.message(for:)),
+      lastError: (sitsUnderSaveNotice ? model.errorBeyondSaveNotice : model.reportedError)
+        .map(UserFacingIssue.message(for:)),
       isRefreshing: model.isRefreshing,
       showsInspector: false,
       detailsInitiallyExpanded: detailsInitiallyExpanded,
@@ -80,7 +83,7 @@ struct StatusView: View {
         ?? "This app doesn't include the screen saver.",
       kind: model.isExtensionEmbedded ? .ok : .error
     )
-    if let rawError = model.lastError, !rawError.isEmpty {
+    if let rawError = model.reportedError, !rawError.isEmpty {
       checkRow(title: "Last error", value: "Reported", detail: rawError, kind: .attention)
     }
     checkRow(
@@ -705,6 +708,7 @@ extension StatusInputs {
   ) -> StatusInputs {
     StatusInputs(
       saverStatusKnown: model.hasFreshSaverStatus,
+      isRefreshing: model.isSaverCheckPending,
       extensionEmbedded: model.isExtensionEmbedded,
       macOSCompatible: model.compatibility.isCompatible,
       registrationLocation: model.registrationAssessment.location,

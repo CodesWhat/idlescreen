@@ -47,6 +47,45 @@ struct StatusSummaryTests {
 
   // MARK: Screen saver
 
+  @Test("a finished check with no answer says so instead of checking forever")
+  func finishedCheckWithoutStatus() {
+    let result = summary {
+      $0.saverStatusKnown = false
+      $0.isRefreshing = false
+    }
+    #expect(result.saverState == .unavailable)
+    #expect(result.saver.word == "Couldn't check")
+    #expect(
+      result.saver.sentence == "IdleScreen couldn't check the screen saver. Choose Refresh.")
+    #expect(result.saver.kind == .attention)
+    #expect(result.saver.action == nil)
+    #expect(result.verdict == "One thing needs your attention.")
+    #expect(result.pillLabel == "Needs attention")
+    #expect(!result.isChecking)
+    #expect(summary { $0.saverStatusKnown = false }.saverState == .checking)
+  }
+
+  @Test("a missing or unsupported screen saver doesn't wait for a status")
+  func knownProblemsComeFirst() {
+    let missing = summary {
+      $0.saverStatusKnown = false
+      $0.extensionEmbedded = false
+    }
+    #expect(missing.saverState == .missing)
+    let unsupported = summary {
+      $0.saverStatusKnown = false
+      $0.macOSCompatible = false
+    }
+    #expect(unsupported.saverState == .unsupported)
+  }
+
+  @Test("the fallback message says where the details are")
+  func fallbackNamesDiagnostics() {
+    #expect(
+      UserFacingIssue.message(for: "anything else").hasSuffix(
+        "see Technical details in Settings → Diagnostics."))
+  }
+
   @Test("each screen saver problem names one state and one action")
   func saverStates() {
     typealias Row = (String, (inout StatusInputs) -> Void, StatusSaverState, String, StatusAction?)
@@ -190,6 +229,14 @@ struct StatusSummaryTests {
     #expect(early.camera.action == .openSetup)
   }
 
+  @Test("the error notice is left out when a card already says it")
+  func noticeBeyondCards() {
+    let missing = summary { $0.extensionEmbedded = false }
+    #expect(missing.noticeBeyondCards(UserFacingIssue.extensionMissing) == nil)
+    #expect(missing.noticeBeyondCards(UserFacingIssue.fallback) == UserFacingIssue.fallback)
+    #expect(missing.noticeBeyondCards(nil) == nil)
+  }
+
   // MARK: Agent signals
 
   @Test("agent signals are Installed, Not installed or Unavailable, and never a problem")
@@ -200,7 +247,7 @@ struct StatusSummaryTests {
     }
     #expect(mixed.agents.map(\.name) == ["Codex", "Claude"])
     #expect(mixed.agents.map(\.state.word) == ["Installed", "Not installed"])
-    #expect(mixed.agentsAction.title == "Set up in Agents")
+    #expect(mixed.agentsAction.title == "Set up in Agent Overlays")
     #expect(mixed.problems.isEmpty)
 
     let unsigned = summary { $0.sharedContainerAvailable = false }

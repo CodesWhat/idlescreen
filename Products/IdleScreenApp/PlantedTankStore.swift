@@ -7,14 +7,17 @@ actor IdleScreenPlantedTankStore {
     case staleRevision
     case busy
     case tooLarge
+    case savedFileTooLarge
     case invalidDocument
 
     var errorDescription: String? {
       switch self {
       case .staleRevision:
         "The saved tank changed in another window or app. Reopen it before saving."
-      case .busy: "Another app is saving this tank. Try saving again."
-      case .tooLarge: "The tank checkpoint exceeds the 4 MiB limit."
+      case .busy: "Another app is saving this tank. Choose Reopen tank, then repeat the change."
+      case .tooLarge: "This tank is too big to save. Remove some items and try again."
+      case .savedFileTooLarge:
+        "The saved tank file is too big to open. IdleScreen left it unchanged."
       case .invalidDocument: "The tank checkpoint is unreadable or uses an unsupported format."
       }
     }
@@ -54,6 +57,7 @@ actor IdleScreenPlantedTankStore {
     }
     defer { try? handle.close() }
     let data = try handle.read(upToCount: maximumBytes + 1) ?? Data()
+    guard data.count <= maximumBytes else { throw StoreError.savedFileTooLarge }
     try validate(data)
     return Snapshot(data: data, revision: digest(data))
   }

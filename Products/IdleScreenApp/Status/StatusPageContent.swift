@@ -27,7 +27,7 @@ struct StatusPageContent<Technical: View>: View {
             if summary.isDevelopmentBuild {
               DesignNotice(kind: .attention, text: StatusSummary.developmentBuildNotice)
             }
-            if let lastError, !lastError.isEmpty {
+            if let lastError = summary.noticeBeyondCards(lastError), !lastError.isEmpty {
               DesignNotice(kind: .attention, text: lastError)
             }
             verdict

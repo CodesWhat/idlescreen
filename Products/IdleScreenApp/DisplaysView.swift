@@ -105,7 +105,6 @@ struct DisplaysView: View {
           Picker("Outer edges", selection: boundaryBinding) {
             Text("Wall").tag(DisplayOuterBoundaryBehavior.wall)
             Text("Drain").tag(DisplayOuterBoundaryBehavior.drain)
-            Text("Off-world").tag(DisplayOuterBoundaryBehavior.offWorld)
           }
           .labelsHidden()
           .accessibilityLabel("Outer edges")
@@ -159,14 +158,14 @@ struct DisplaysView: View {
     }
   }
 
-  /// What each outer-edge setting does in the Pixel Materials simulation. Drain and Off-world both let sand and
-  /// water leave through the bottom edge today, so the two share a description until their behavior diverges.
+  /// What each outer-edge choice does. Only the Pixel Materials simulation reads it, and it only asks whether the edge
+  /// is a wall.
   private var boundaryDetail: String {
-    switch model.configuration.display.outerBoundaryBehavior {
-    case .wall: "Edges are solid, so sand and water stay on screen."
-    case .drain: "Sand and water that reach the bottom edge drain away."
-    case .offWorld: "Sand and water that reach the bottom edge leave the scene."
-    }
+    let effect =
+      model.configuration.display.outerBoundaryBehavior == .wall
+      ? "Edges are solid, so sand and water stay on screen."
+      : "Sand and water that reach the bottom edge drain away."
+    return "\(effect) Only affects Pixel Materials."
   }
 
   private var layoutVersion: String {
@@ -218,7 +217,7 @@ struct DisplaysView: View {
 
   private var boundaryBinding: Binding<DisplayOuterBoundaryBehavior> {
     .init(
-      get: { model.configuration.display.outerBoundaryBehavior },
+      get: { model.configuration.display.outerBoundaryBehavior.settingsChoice },
       set: { model.updateDisplayOuterBoundaryBehavior($0) }
     )
   }
@@ -242,6 +241,13 @@ struct DisplaysView: View {
     guard let index = renderingDisplays.firstIndex(where: { $0.persistentIdentifier == identifier })
     else { return "Display" }
     return renderingDisplays[index].isPrimary ? "Main display" : "Display \(index + 1)"
+  }
+}
+
+extension DisplayOuterBoundaryBehavior {
+  /// The choice Settings shows. A saved Off-world acts as Drain, so it reads as Drain.
+  var settingsChoice: DisplayOuterBoundaryBehavior {
+    self == .offWorld ? .drain : self
   }
 }
 

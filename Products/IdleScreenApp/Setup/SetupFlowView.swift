@@ -11,7 +11,7 @@ import SwiftUI
 struct SetupFlowView: View {
   @Environment(IdleScreenAppModel.self) private var model
   @Environment(IdleScreenCompanionCameraClient.self) private var cameraClient
-  /// Called when the user opens Studio from the last card, and when setup turns out to be done already.
+  /// Called when the user chooses a screen saver from the last card, and when setup turns out to be done already.
   var onFinish: () -> Void
   var onLater: () -> Void
 
@@ -86,7 +86,10 @@ struct SetupFlowView: View {
               navigation.setupSession.engage()
               navigation.setupSession.skipCamera()
             },
-            openStudio: onFinish,
+            openStudio: {
+              navigation.showGallery()
+              onFinish()
+            },
             later: onLater
           )
         )
@@ -117,7 +120,7 @@ struct SetupFlowView: View {
 
   /// Records the last fresh answer and runs the upgrade auto-skip once, on the first fresh status. A Mac that is already
   /// registered and selected has nothing to set up, so setup finishes without showing itself. Nothing else finishes setup
-  /// for the user; the done card's "Open Scene" does the rest.
+  /// for the user; the done card's "Choose Screen Saver" does the rest.
   private func settleSession() {
     navigation.setupSession.record(live: liveInputs, isFresh: model.hasFreshSaverStatus)
     let decision = decision
@@ -191,8 +194,8 @@ struct SetupCardModel: Equatable {
       }
     case nil:
       title = "You're all set"
-      detail = "IdleScreen is ready. Pick a look in Scene."
-      primaryTitle = "Open Scene"
+      detail = "IdleScreen is ready. Pick a screen saver."
+      primaryTitle = "Choose Screen Saver"
       primaryEnabled = true
     }
     if let current = progress.current {
@@ -282,8 +285,7 @@ struct SetupFlowContent: View {
       if cardModel.offersLater {
         Button("Set up later", action: actions.later).buttonStyle(.plain)
           .font(DesignFont.sans(DesignFont.detail)).foregroundStyle(DesignPalette.ink2)
-          .accessibilityHint(
-            "Closes setup for now. Scene keeps a Continue setup button until you finish.")
+          .accessibilityHint("Closes setup. Finish it later in Settings.")
       }
     }
   }

@@ -75,6 +75,14 @@ final class IdleScreenCompanionNavigation {
     showingSetup = true
   }
   var openPreferences: (() -> Void)?
+  var openMainWindow: (() -> Void)?
+
+  /// Brings the main window forward on the screen saver gallery.
+  func showGallery() {
+    workspace.close()
+    destination = .studio
+    openMainWindow?()
+  }
 
   func settings(_ tab: CompanionSettingsTab) {
     settingsTab = tab
@@ -344,7 +352,8 @@ struct StudioView: View {
       Button("Cancel", role: .cancel) {}
       Button("Save") {
         if !activeModel.storeLook(SaverVisual(model.configuration), name: lookNameDraft) {
-          model.error = "Couldn’t save this look. Check the name and try again."
+          model.error =
+            activeModel.lookRejection ?? "Couldn’t save this look. Check Settings → Diagnostics."
         }
       }
       .disabled(lookNameDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -361,11 +370,12 @@ struct StudioView: View {
       TextField("Look name", text: $lookNameDraft)
       Button("Cancel", role: .cancel) { lookBeingRenamed = nil }
       Button("Rename") {
-        if let lookBeingRenamed {
-          _ = activeModel.renameSavedLook(
-            id: lookBeingRenamed.id,
-            to: lookNameDraft
-          )
+        if let lookBeingRenamed,
+          !activeModel.renameSavedLook(id: lookBeingRenamed.id, to: lookNameDraft)
+        {
+          model.error =
+            activeModel.lookRejection
+            ?? "Couldn’t rename this look. Check Settings → Diagnostics."
         }
         lookBeingRenamed = nil
       }
@@ -380,7 +390,9 @@ struct StudioView: View {
       presenting: pendingLookDeletion
     ) { savedLook in
       Button("Delete “\(savedLook.name)”", role: .destructive) {
-        _ = activeModel.removeSavedLook(id: savedLook.id)
+        if !activeModel.removeSavedLook(id: savedLook.id) {
+          model.error = "Couldn’t delete this look. Check Settings → Diagnostics."
+        }
         pendingLookDeletion = nil
       }
       Button("Cancel", role: .cancel) { pendingLookDeletion = nil }
@@ -810,7 +822,7 @@ struct StudioView: View {
             if !activeModel.storeLook(
               SaverVisual(model.configuration), name: look.name, replacing: look.id)
             {
-              model.error = "Couldn’t update the saved look."
+              model.error = "Couldn’t update the saved look. Check Settings → Diagnostics."
             }
           }.disabled(look.snapshot == SaverVisual(model.configuration).look)
           Button("Rename…") {
@@ -1298,7 +1310,7 @@ struct StudioView: View {
           Button {
             navigation.settings(.diagnostics)
           } label: {
-            Label("Camera Settings…", systemImage: "gearshape")
+            Label("Camera Diagnostics…", systemImage: "gearshape")
           }
           .buttonStyle(.designSecondary)
         }

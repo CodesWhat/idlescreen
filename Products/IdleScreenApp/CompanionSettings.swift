@@ -17,6 +17,34 @@ enum CompanionSettingsTab: String, CaseIterable {
   }
 }
 
+/// The one save problem Settings shows above every tab. Settings that couldn't be read outrank a save that failed.
+enum SettingsSaveProblem: Equatable {
+  case unreadableSettings
+  case unsavedChange
+  case unsavedSettings
+
+  init?(loadFailure: String?, saveFailure: String?, atLaunch: Bool = false) {
+    if loadFailure != nil {
+      self = .unreadableSettings
+    } else if saveFailure != nil {
+      self = atLaunch ? .unsavedSettings : .unsavedChange
+    } else {
+      return nil
+    }
+  }
+
+  var message: String {
+    switch self {
+    case .unreadableSettings:
+      "IdleScreen couldn't read your saved settings, so changes won't be saved."
+    case .unsavedChange:
+      "IdleScreen couldn't save that change. Your previous settings are still in place."
+    case .unsavedSettings:
+      "IdleScreen couldn't save your settings. Changes may not last after you quit."
+    }
+  }
+}
+
 struct CompanionSettings: View {
   @Environment(IdleScreenCompanionNavigation.self) private var navigation
   @Environment(IdleScreenAppModel.self) private var model
@@ -32,11 +60,13 @@ struct CompanionSettings: View {
       }.pickerStyle(.segmented).labelsHidden().accessibilityLabel("Settings")
         .fixedSize().padding(.vertical, 14)
       Divider()
+      saveProblemNotice
       switch navigation.settingsTab {
       case .general: general
       case .displays: DisplaysView()
       case .agents: IntegrationsView()
-      case .diagnostics: StatusView(detailsInitiallyExpanded: true)
+      case .diagnostics:
+        StatusView(detailsInitiallyExpanded: true, sitsUnderSaveNotice: true)
       }
     }
     .background(DesignPalette.surface)
@@ -55,6 +85,22 @@ struct CompanionSettings: View {
           navigation.showingSetup = false
         }
       ).frame(width: 850, height: 540)
+    }
+  }
+
+  @ViewBuilder private var saveProblemNotice: some View {
+    if let problem = SettingsSaveProblem(
+      loadFailure: model.configurationLoadFailure, saveFailure: model.configurationSaveFailure,
+      atLaunch: model.saveFailedAtLaunch)
+    {
+      HStack(spacing: 10) {
+        DesignNotice(kind: .attention, text: problem.message)
+        if problem == .unreadableSettings, let url = model.configurationFileURL {
+          Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            .buttonStyle(.designSecondary)
+        }
+      }
+      .padding(.horizontal, 36).padding(.vertical, 12)
     }
   }
 
@@ -84,7 +130,7 @@ struct CompanionSettings: View {
           navigation.showSetup()
         }.buttonStyle(.designPrimary)
       }
-      if let error = model.lastError {
+      if let error = model.errorBeyondSaveNotice {
         DesignNotice(kind: .attention, text: UserFacingIssue.message(for: error))
       }
       DesignHairline()

@@ -287,6 +287,29 @@ struct DesignLanguageRenderTests {
     #expect(resolve(DesignPalette.NS.ink2, light) != resolve(DesignPalette.NS.ink2, dark))
   }
 
+  @Test(
+    "the tank's secondary and error text clear 4.5:1 on the surface",
+    arguments: [NSAppearance.Name.aqua, .darkAqua])
+  func tankTextContrast(name: NSAppearance.Name) throws {
+    let appearance = try #require(NSAppearance(named: name))
+    func luminance(_ color: NSColor) -> Double {
+      var resolved = color
+      appearance.performAsCurrentDrawingAppearance {
+        resolved = color.usingColorSpace(.sRGB) ?? color
+      }
+      let parts = [resolved.redComponent, resolved.greenComponent, resolved.blueComponent].map {
+        $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4)
+      }
+      return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2]
+    }
+    let ground = luminance(DesignPalette.NS.surface)
+    for (label, color) in [("ink2", DesignPalette.NS.ink2), ("danger", DesignPalette.NS.danger)] {
+      let text = luminance(color)
+      let ratio = (max(text, ground) + 0.05) / (min(text, ground) + 0.05)
+      #expect(ratio >= 4.5, "\(label): \(ratio)")
+    }
+  }
+
   @Test("every Aqua variant resolves through bestMatch, never by name alone")
   func appearanceVariantsResolveThroughBestMatch() throws {
     #expect(try #require(NSAppearance(named: .aqua)).variant == .aqua)
