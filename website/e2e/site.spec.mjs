@@ -129,14 +129,14 @@ test.describe('content', () => {
     await expect(first).not.toHaveAttribute('open', '');
   });
 
-  test('copy gives either the copied label or the fallback toast', async ({ page, context }) => {
+  test('copy gives either the copied label or the fallback message', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
     await page.goto('/');
     await page.locator('[data-copy="#brew-command"]').click();
     await expect.poll(async () => {
       const label = await page.locator('[data-copy="#brew-command"]').textContent();
-      const toast = await page.locator('#toast').textContent();
-      return label === 'Copied' || toast.length > 0;
+      const message = await page.locator('.hero .copy-error').textContent();
+      return label === 'Copied' || message.length > 0;
     }).toBe(true);
   });
 });

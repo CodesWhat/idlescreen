@@ -1,8 +1,8 @@
-import { RootProvider } from "fumadocs-ui/provider/next";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { Footer } from "@/components/footer";
+import { Provider } from "@/components/provider";
 import { SiteHeader } from "@/components/site-header";
 import { BASE_URL, SITE_CONFIG } from "@/lib/site-config";
 import "./globals.css";
@@ -66,21 +66,14 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       suppressHydrationWarning
     >
       <body>
-        <a className="skip" href="#main-content">
+        <a className="skip" href="#nd-page">
           Skip to content
         </a>
-        {/*
-         * RootProvider carries next-themes (class attribute, follows the system scheme until the
-         * visitor picks one) and the search dialog. The index is a static file built by
-         * api/search/route.ts, so the client is the static one and needs the basePath.
-         */}
-        <RootProvider
-          search={{ options: { type: "static", api: `${SITE_CONFIG.basePath}/api/search` } }}
-        >
+        <Provider>
           <SiteHeader />
-          <main id="main-content">{children}</main>
+          {children}
           <Footer />
-        </RootProvider>
+        </Provider>
         {/*
          * Cookieless analytics, shared with the marketing page: the same module and contract
          * (website/dist/analytics.mjs), served same-origin so script-src 'self' covers it.

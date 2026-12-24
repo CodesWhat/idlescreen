@@ -26,10 +26,17 @@ quit IdleScreen, reinstall 0.6.3 and restore the backup before opening the app.
 You’ll lose changes made since the backup. Without a backup, reopen 0.7.0
 to use your saved settings.
 
-Upgrade or remove it with:
+Upgrade with:
 
 ```sh
 brew upgrade --cask idlescreen
+```
+
+If you installed Claude or Codex hooks, open **Settings → Agent Overlays** and click **Uninstall hooks** for each one before you remove IdleScreen. Homebrew leaves them in place. If you already removed the app, see [Remove leftover hooks](/agent-signals#remove-leftover-hooks).
+
+Then remove it with:
+
+```sh
 brew uninstall --cask idlescreen
 ```
 

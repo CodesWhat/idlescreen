@@ -24,6 +24,10 @@ Codex: after installation, Codex asks you to review and trust non-managed comman
 
 Hook install needs a signed copy of IdleScreen. A development build says it isn't available. See [Troubleshooting](/troubleshooting#development-builds).
 
+### Remove leftover hooks
+
+Removing IdleScreen doesn't remove its hooks, so uninstall them here first. If the app is already gone, Claude and Codex keep calling a command that no longer exists. Reinstall IdleScreen in the same place and click **Uninstall hooks**. If the button isn't there, delete the hook entries that contain `idlescreen-v1` from `~/.claude/settings.json` and `~/.codex/hooks.json`.
+
 ## Presentation
 
 - **Message timeout** in seconds.

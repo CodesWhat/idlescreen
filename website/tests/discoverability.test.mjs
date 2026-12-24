@@ -52,6 +52,9 @@ test('llms.txt names the product, the install command and the source', async () 
   assert.match(llms, /^# IdleScreen/);
   assert.match(llms, /brew install --cask codeswhat\/tap\/idlescreen/);
   assert.match(llms, /github\.com\/CodesWhat\/idlescreen/);
+  // The aquarium layouts are presets to start from, not layouts anyone edits.
+  assert.match(llms, /four built-in layouts/);
+  assert.doesNotMatch(llms, /editable layouts/);
 });
 
 test('copy has no em dashes', () => {
@@ -84,6 +87,22 @@ test('install instructions register IdleScreen before opening Screen Saver setti
   for (const [surface, copy] of [['README', readme], ['Getting started', gettingStarted], ['Website', html]]) {
     assert.match(copy, /Finish Mac Setup[\s\S]*?General[\s\S]*?Finish Mac Setup[\s\S]*?Register IdleScreen[\s\S]*?Open Screen Saver settings[\s\S]*?System Settings under Wallpaper and Screen Saver/, surface);
   }
+});
+
+test('every uninstall instruction says to uninstall the agent hooks first', async () => {
+  const [readme, gettingStarted, agentSignals, cask] = await Promise.all(
+    ['README.md', 'docs-site/content/docs/getting-started.mdx', 'docs-site/content/docs/agent-signals.mdx', 'scripts/generate-homebrew-cask.sh'].map(path =>
+      readFile(new URL('../../' + path, import.meta.url), 'utf8')),
+  );
+  for (const [surface, copy] of [['README', readme], ['Getting started', gettingStarted], ['Website', html]]) {
+    const uninstall = copy.indexOf('brew uninstall --cask idlescreen');
+    assert.ok(uninstall > 0, surface);
+    assert.match(copy.slice(0, uninstall), /Settings → Agent Overlays[\s\S]*?Uninstall hooks/, surface);
+  }
+  assert.match(cask, /Before you uninstall, click Uninstall hooks in Settings > Agent Overlays/);
+  assert.match(cask, /Finish Mac Setup[\s\S]*?General[\s\S]*?Register IdleScreen[\s\S]*?Open Screen Saver settings/);
+  // HookConfigurationManager marks its entries with this installation id.
+  assert.match(agentSignals, /`idlescreen-v1`/);
 });
 
 test('agent signal examples invoke the bundled command from a fresh install', async () => {
