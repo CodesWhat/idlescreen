@@ -218,5 +218,9 @@ struct IdleScreenMenuBarSeparatorTests {
     try #require(quit >= 2)
     #expect(items[quit - 1].isSeparatorItem, "\(layout)")
     #expect(items[quit - 2].title == trailing.lastItemTitle, "\(layout)")
+    if trailing != .current {
+      try #require(quit >= 3)
+      #expect(items[quit - 3].isSeparatorItem, "\(layout)")
+    }
   }
 }
