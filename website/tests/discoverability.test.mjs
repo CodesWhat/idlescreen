@@ -95,7 +95,9 @@ test('agent signal examples invoke the bundled command from a fresh install', as
   }
   const examples = docs.split('\n').filter(line => line.startsWith(helper));
   for (const line of examples) {
-    assert.equal(line.split(' --app-group group.com.idlescreen.shared').length, 2, line);
+    const args = line.match(/"[^"]*"|\S+/g);
+    const groups = args.flatMap((arg, index) => (arg === '--app-group' ? [args[index + 1]] : []));
+    assert.deepEqual(groups, ['group.com.idlescreen.shared'], line);
   }
 });
 

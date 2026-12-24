@@ -92,7 +92,7 @@ public enum IdleScreenCreativePattern: String, Codable, CaseIterable,
 
   /// The character patterns Auto Cycle steps through, in the renderer's order.
   /// Pixel Materials and the Aquarium are scenes and the Scroller is drawn as a
-  /// pixel raster, so none of them are part of it.
+  /// pixel raster, so none of them are part of it. Topograph is left out too.
   public static let patterns: [Self] = [
     .perlin,
     .plasma,

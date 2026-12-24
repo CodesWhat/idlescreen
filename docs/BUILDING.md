@@ -230,7 +230,7 @@ value. The job is not part of the required checks.
 
 The `IdleScreenAppUITests` scheme launches the companion app with XCUITest and
 checks that the main window appears with the gallery first (Aquarium, Camera and
-Pixel Materials), that Camera opens on a sample with its controls, that Aquarium
+Pixel Materials), that Camera shows its preview and treatment controls, that Aquarium
 opens the tank manager, that the Displays, Agent Overlays and Diagnostics
 settings pages load, and that going back returns to the gallery. The `ui-smoke` job in `ci-verify.yml` runs
 it on `macos-26` as part of the required `build-and-test` check. It uses the

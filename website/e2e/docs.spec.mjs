@@ -148,7 +148,8 @@ test.describe('theme picker', () => {
     page.on('requestfailed', request => prefetching.delete(request));
     page.on('requestfinished', request => {
       prefetching.delete(request);
-      if (prefetchedPage(request)) prefetched.add(prefetchedPage(request));
+      // Each page prefetches its route tree first, then its content.
+      if (request.url().includes('__PAGE__.txt')) prefetched.add(prefetchedPage(request));
     });
     await page.goto('/docs');
     const html = page.locator('html');

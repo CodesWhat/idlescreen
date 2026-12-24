@@ -14,9 +14,11 @@ lifecycle, screen-saver hosting, or release format.
 
 Install the repository hooks with `lefthook install`. On commit they check
 plain Conventional Commits, format staged Swift and run SwiftLint. On push they
-check for a clean tree, Swift lint, workflow checks, shellcheck and a Debug
-build. The full gate is `./scripts/verify.sh`. Run it before you open a pull
-request.
+check for a clean tree and lint the Swift, workflow and shell files you changed.
+They skip shellcheck if it isn't installed. Pushes that touch the app also get a
+Debug build. The full gate is `./scripts/verify.sh`. Run it before you open a
+pull request. It doesn't run shellcheck, so install that if you change shell
+scripts.
 
 Physical workflows are consent-gated because they can install applications,
 register background services, open a camera, start a screen saver, lock the
