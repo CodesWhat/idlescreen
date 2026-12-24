@@ -1,15 +1,12 @@
 // Copy buttons for the Homebrew command. Everything else on the page is static.
-const toast = document.getElementById('toast');
-let timer;
-
-function say(message) {
-  toast.textContent = message;
-  toast.classList.add('show');
-  clearTimeout(timer);
-  timer = setTimeout(() => toast.classList.remove('show'), 2200);
-}
+const errors = document.querySelectorAll('.copy-error');
+document.addEventListener('click', () => {
+  for (const error of errors) error.textContent = '';
+}, true);
 
 for (const button of document.querySelectorAll('[data-copy]')) {
+  // Hidden in the HTML, since it does nothing without this script.
+  button.hidden = false;
   button.addEventListener('click', async () => {
     const source = document.querySelector(button.dataset.copy);
     try {
@@ -17,7 +14,7 @@ for (const button of document.querySelectorAll('[data-copy]')) {
       button.textContent = 'Copied';
       setTimeout(() => { button.textContent = 'Copy'; }, 1800);
     } catch {
-      say('Select the command and copy it.');
+      button.closest('.cmd').nextElementSibling.textContent = 'Select the command and copy it.';
     }
   });
 }

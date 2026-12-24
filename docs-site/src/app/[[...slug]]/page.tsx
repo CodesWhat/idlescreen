@@ -16,9 +16,19 @@ export default async function Page(props: { params: Promise<{ slug?: string[] }>
   if (!page) notFound();
 
   const MDX = page.data.body;
+  // The layout leaves both forms of the table of contents outside any landmark.
+  const tocLandmark = { container: { role: "navigation", "aria-label": "On this page" } };
 
   return (
-    <DocsPage toc={page.data.toc} full={page.data.full} breadcrumb={{ enabled: true }}>
+    <DocsPage
+      toc={page.data.toc}
+      full={page.data.full}
+      breadcrumb={{ enabled: true }}
+      tableOfContent={tocLandmark}
+      tableOfContentPopover={tocLandmark}
+      // Lets the skip link move focus to the article.
+      tabIndex={-1}
+    >
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>

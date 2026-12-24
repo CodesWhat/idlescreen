@@ -55,7 +55,7 @@ test.describe('docs pages', () => {
     const response = await page.request.get(`${baseURL}/docs/no-such-page`);
     expect(response.status()).toBe(404);
     expect(response.headers()['content-type']).toContain('text/html');
-    expect(await response.text()).toContain('404');
+    expect(await response.text()).toContain('Page not found');
   });
 
   test('the marketing site Docs link goes to /docs', async ({ page }) => {
