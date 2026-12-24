@@ -141,6 +141,15 @@ test.describe('theme picker', () => {
   test.use({ viewport: { width: 1440, height: 900 }, colorScheme: 'light' });
 
   test('follows the system, switches to dark and keeps the choice across a reload', async ({ page }) => {
+    const prefetched = new Set();
+    const prefetching = new Set();
+    const prefetchedPage = request => new URL(request.url()).pathname.match(/^(.*)\/__next\..*\.txt$/)?.[1];
+    page.on('request', request => { if (prefetchedPage(request)) prefetching.add(request); });
+    page.on('requestfailed', request => prefetching.delete(request));
+    page.on('requestfinished', request => {
+      prefetching.delete(request);
+      if (prefetchedPage(request)) prefetched.add(prefetchedPage(request));
+    });
     await page.goto('/docs');
     const html = page.locator('html');
     await expect(html).not.toHaveClass(/dark/);
@@ -153,7 +162,10 @@ test.describe('theme picker', () => {
 
     // The sidebar prefetches every page; reloading mid-prefetch makes WebKit cancel them, and Next
     // reports a cancelled prefetch as a page error. Let them finish so only real errors count.
-    await page.waitForLoadState('networkidle');
+    // Not networkidle: on a slow runner it can fire before the first prefetch starts.
+    const links = await page.locator('#nd-sidebar a[href^="/docs"]').evaluateAll(all => all.map(a => a.getAttribute('href')));
+    await expect.poll(() => links.filter(link => !prefetched.has(link))).toEqual([]);
+    await expect.poll(() => prefetching.size).toBe(0);
     await page.reload();
     await expect(html).toHaveClass(/dark/);
     await page.locator('#nd-sidebar').getByRole('button', { name: 'Toggle Theme' }).click();
