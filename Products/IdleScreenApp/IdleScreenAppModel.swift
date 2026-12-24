@@ -139,8 +139,10 @@ final class IdleScreenAppModel {
   /// Set when the saved configuration could not be read at launch. Unlike `lastError` it survives unrelated status updates, and
   /// while it is set nothing may overwrite the unreadable file on disk.
   private(set) var configurationLoadFailure: String?
-  /// The raw error from the last change that couldn't be saved. Only a successful save clears it.
+  /// The raw error from the last save that failed, at launch or after a change. Only a successful save clears it.
   private(set) var configurationSaveFailure: String?
+  /// Whether that failure is from the save at launch, when nothing had been changed yet.
+  private(set) var saveFailedAtLaunch = false
   /// The raw error from the last screen saver action. A status refresh leaves it in place.
   private(set) var saverActionError: String?
   /// Why the last `storeLook` or `renameSavedLook` turned a look down: a missing name or a full collection.
@@ -306,6 +308,13 @@ final class IdleScreenAppModel {
     !wasReady && isReady
   }
 
+  /// The action failure that arrived while a check was running, if any. The check's result says nothing about it.
+  nonisolated static func actionErrorFromDuringCheck(current: String?, atCheckStart: String?)
+    -> String?
+  {
+    current == atCheckStart ? nil : current
+  }
+
   /// The last readiness a status check or screen saver action actually got an answer about.
   struct ConfirmedSaverReadiness {
     private var isReady: Bool?
@@ -401,6 +410,7 @@ final class IdleScreenAppModel {
     }
 
     isRefreshing = true
+    let actionErrorAtStart = saverActionError
     Task {
       let outcome = await Task.detached { () -> RefreshOutcome in
         do {
@@ -422,11 +432,12 @@ final class IdleScreenAppModel {
       case .refreshed(let registration, let selection):
         registrationAssessment = registration
         self.selection = selection
-        if confirmedReadiness.record(isSaverReady) {
-          saverActionError = nil
-        }
+        // Setup shows only `lastError`, so it keeps a failure that arrived during the check too.
+        let newerActionError = Self.actionErrorFromDuringCheck(
+          current: saverActionError, atCheckStart: actionErrorAtStart)
+        if confirmedReadiness.record(isSaverReady) { saverActionError = newerActionError }
         hasFreshSaverStatus = true
-        lastError = nil
+        lastError = newerActionError
       case .failed(let message):
         self.selection = nil
         hasFreshSaverStatus = false
@@ -765,12 +776,14 @@ final class IdleScreenAppModel {
       configuration = savedConfiguration
       lastError = error.localizedDescription
       configurationSaveFailure = error.localizedDescription
+      saveFailedAtLaunch = false
       publishAppHealth()
       return false
     }
     savedConfiguration = configuration
     lastError = nil
     configurationSaveFailure = nil
+    saveFailedAtLaunch = false
     publishAppHealth()
     return true
   }
@@ -785,6 +798,8 @@ final class IdleScreenAppModel {
       }
     } catch {
       lastError = error.localizedDescription
+      configurationSaveFailure = error.localizedDescription
+      saveFailedAtLaunch = true
     }
   }
 

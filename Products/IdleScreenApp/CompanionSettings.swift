@@ -17,16 +17,17 @@ enum CompanionSettingsTab: String, CaseIterable {
   }
 }
 
-/// The one save problem Settings shows above every tab. Settings that couldn't be read outrank a change that couldn't be saved.
+/// The one save problem Settings shows above every tab. Settings that couldn't be read outrank a save that failed.
 enum SettingsSaveProblem: Equatable {
   case unreadableSettings
   case unsavedChange
+  case unsavedSettings
 
-  init?(loadFailure: String?, saveFailure: String?) {
+  init?(loadFailure: String?, saveFailure: String?, atLaunch: Bool = false) {
     if loadFailure != nil {
       self = .unreadableSettings
     } else if saveFailure != nil {
-      self = .unsavedChange
+      self = atLaunch ? .unsavedSettings : .unsavedChange
     } else {
       return nil
     }
@@ -38,6 +39,8 @@ enum SettingsSaveProblem: Equatable {
       "IdleScreen couldn't read your saved settings, so changes won't be saved."
     case .unsavedChange:
       "IdleScreen couldn't save that change. Your previous settings are still in place."
+    case .unsavedSettings:
+      "IdleScreen couldn't save your settings. Changes may not last after you quit."
     }
   }
 }
@@ -87,7 +90,8 @@ struct CompanionSettings: View {
 
   @ViewBuilder private var saveProblemNotice: some View {
     if let problem = SettingsSaveProblem(
-      loadFailure: model.configurationLoadFailure, saveFailure: model.configurationSaveFailure)
+      loadFailure: model.configurationLoadFailure, saveFailure: model.configurationSaveFailure,
+      atLaunch: model.saveFailedAtLaunch)
     {
       HStack(spacing: 10) {
         DesignNotice(kind: .attention, text: problem.message)
