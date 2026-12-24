@@ -333,7 +333,7 @@ struct StudioView: View {
       isLoupeEnabled = false
       loupePointerLocation = nil
       navigation.cameraPreviewPaused = true
-      endCameraPreviewSurface()
+      cameraClient.studioCameraEditorDidChange(isPresented: false, wantsLivePreview: false)
     }
     .alert("Save Current Look", isPresented: $isSaveLookPresented) {
       TextField("Look name", text: $lookNameDraft)
@@ -606,18 +606,8 @@ struct StudioView: View {
   }
 
   private func reconcileCameraPreviewSurface() {
-    if !previewUsesCamera {
-      if cameraSourceSelected && sampleRequested
-        && cameraClient.isPreviewLeaseRequested
-      {
-        cameraClient.stopCameraPreview()
-      }
-      endCameraPreviewSurface()
-    } else {
-      cameraClient.studioCameraPreviewDidAppear()
-      cameraClient.cameraPageDidAppear()
-      cameraClient.startCameraPreview()
-    }
+    cameraClient.studioCameraEditorDidChange(
+      isPresented: cameraSourceSelected, wantsLivePreview: previewUsesCamera)
   }
 
   @ViewBuilder
@@ -701,11 +691,6 @@ struct StudioView: View {
       }
     }
     return false
-  }
-
-  private func endCameraPreviewSurface() {
-    cameraClient.cameraPageDidDisappear()
-    cameraClient.studioCameraPreviewDidDisappear()
   }
 
   private var canvasToolbar: some View {

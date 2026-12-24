@@ -814,6 +814,25 @@ final class IdleScreenCompanionCameraClient {
     endVisibleSessionIfNeeded()
   }
 
+  /// Studio's Camera editor keeps the nonprompting control session while it
+  /// shows the sample, so the camera menu lists devices without starting one.
+  func studioCameraEditorDidChange(isPresented: Bool, wantsLivePreview: Bool) {
+    guard isPresented else {
+      cameraPageDidDisappear()
+      studioCameraPreviewDidDisappear()
+      return
+    }
+    if wantsLivePreview {
+      studioCameraPreviewDidAppear()
+      cameraPageDidAppear()
+      startCameraPreview()
+    } else {
+      if isPreviewLeaseRequested { stopCameraPreview() }
+      studioCameraPreviewDidDisappear()
+      cameraPageDidAppear()
+    }
+  }
+
   private var settingsPresented: Bool?
 
   func settingsPresentationDidChange(isActive: Bool) {
@@ -1115,7 +1134,9 @@ final class IdleScreenCompanionCameraClient {
   }
 
   private func beginVisibleSessionIfNeeded() {
-    guard isVisible else { return }
+    // A session opened now would reach the helper being replaced. The
+    // replacement completion connects to the new one.
+    guard isVisible, cameraAgentRepairState != .replacing else { return }
 
     let previousEpoch = stateMachine.serviceEpoch
     _ = stateMachine.handle(
@@ -1204,6 +1225,7 @@ final class IdleScreenCompanionCameraClient {
 
   private func connectControlIfNeeded() {
     guard isVisible,
+      cameraAgentRepairState != .replacing,
       stateMachine.snapshot.serviceRegistration == .enabled,
       bootstrapStatus == .ready,
       runtime != nil,
@@ -1409,7 +1431,7 @@ final class IdleScreenCompanionCameraClient {
       assessment.runningProcessIdentifier == previousProcessIdentifier
     {
       Self.cameraAgentRepairLogger.notice(
-        "Old helper PID (previousProcessIdentifier, privacy: .public) still answered during replacement verification; retrying"
+        "Old helper PID \(previousProcessIdentifier, privacy: .public) still answered during replacement verification; retrying"
       )
       observeIdentity(
         .unknown,

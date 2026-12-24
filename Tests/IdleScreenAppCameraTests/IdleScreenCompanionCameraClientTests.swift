@@ -352,6 +352,233 @@ struct IdleScreenCompanionCameraClientTests {
       ])
   }
 
+  @Test("the sample view lists connected cameras without starting one")
+  func sampleViewListsCamerasWithoutCapture() async throws {
+    let harness = Harness(registration: .enabled)
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+
+    client.studioCameraEditorDidChange(isPresented: true, wantsLivePreview: false)
+    let session = try #require(harness.control.sessions.first)
+    session.replyToNextHandshake(.authorized)
+    await settleCallbacks()
+    #expect(session.cameraDeviceRequestCount == 1)
+    session.replyToNextCameraDevices(cameraDeviceReply())
+    await settleCallbacks()
+
+    #expect(client.connectedCameraNames == ["Built-in Camera", "Desk Camera"])
+    #expect(harness.runtime.attachCalls.isEmpty)
+    #expect(!client.isPreviewLeaseRequested)
+    #expect(session.authorizationRequestCount == 0)
+  }
+
+  @Test("returning to the sample releases the camera and keeps the camera list")
+  func liveToSampleKeepsInventory() async throws {
+    let harness = Harness(registration: .enabled)
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+
+    client.studioCameraEditorDidChange(isPresented: true, wantsLivePreview: true)
+    let session = try #require(harness.control.sessions.first)
+    session.replyToNextHandshake(.authorized)
+    await settleCallbacks()
+    session.replyToNextCameraDevices(cameraDeviceReply())
+    await settleCallbacks()
+    client.startCameraPreview()
+    #expect(client.isPreviewLeaseAttached)
+
+    client.studioCameraEditorDidChange(isPresented: true, wantsLivePreview: false)
+
+    #expect(harness.runtime.detachCalls == ["companion-camera-page-preview"])
+    #expect(!client.isPreviewLeaseRequested)
+    #expect(!client.isPreviewLeaseAttached)
+    #expect(harness.control.sessions.count == 1)
+    #expect(session.invalidateCallCount == 0)
+    #expect(client.connectedCameraNames == ["Built-in Camera", "Desk Camera"])
+  }
+
+  @Test("Live Preview from the sample view starts the camera")
+  func sampleToLiveAttachesLease() async throws {
+    let harness = Harness(registration: .enabled)
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+
+    client.studioCameraEditorDidChange(isPresented: true, wantsLivePreview: false)
+    let session = try #require(harness.control.sessions.first)
+    session.replyToNextHandshake(.authorized)
+    await settleCallbacks()
+    #expect(harness.runtime.attachCalls.isEmpty)
+
+    client.studioCameraEditorDidChange(isPresented: true, wantsLivePreview: true)
+
+    #expect(client.isPreviewLeaseRequested)
+    #expect(client.isPreviewLeaseAttached)
+    #expect(harness.runtime.attachCalls == ["companion-camera-page-preview"])
+  }
+
+  @Test("leaving the camera editor ends the session and the camera list")
+  func leavingEditorEndsSession() async throws {
+    let harness = Harness(registration: .enabled)
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+
+    client.studioCameraEditorDidChange(isPresented: true, wantsLivePreview: false)
+    let session = try #require(harness.control.sessions.first)
+    session.replyToNextHandshake(.authorized)
+    await settleCallbacks()
+    session.replyToNextCameraDevices(cameraDeviceReply())
+    await settleCallbacks()
+
+    client.studioCameraEditorDidChange(isPresented: false, wantsLivePreview: false)
+
+    #expect(session.invalidateCallCount == 1)
+    #expect(client.cameraDeviceState == .notRequested)
+    #expect(!client.isPreviewLeaseRequested)
+  }
+
+  @Test("the sample view never prompts for camera access")
+  func sampleViewNeverPrompts() async throws {
+    let harness = Harness(registration: .enabled)
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+
+    client.studioCameraEditorDidChange(isPresented: true, wantsLivePreview: false)
+    let session = try #require(harness.control.sessions.first)
+    session.replyToNextHandshake(.notDetermined)
+    await settleCallbacks()
+
+    #expect(session.authorizationRequestCount == 0)
+    #expect(!client.isPreviewLeaseRequested)
+    #expect(harness.runtime.attachCalls.isEmpty)
+  }
+
+  @Test("no window opens a session to the old helper while it is being replaced")
+  func replacementBlocksCompetingSessions() async throws {
+    let harness = Harness(
+      registration: .enabled,
+      identityAssessment: Harness.verifiedIdentityAssessment(
+        processIdentifier: fixtureAgentProcessIdentifier,
+        generationIdentifier: "helper-generation-a",
+        processEpoch: 70_001
+      ),
+      defersReplacementCompletion: true
+    )
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+    client.settingsPresentationDidChange(isActive: true)
+    client.cameraDiagnosticsDidAppear()
+    let oldSession = try #require(harness.control.sessions.first)
+    oldSession.replyToNextHandshake(.authorized)
+    await settleCallbacks()
+
+    client.openCameraPrivacySettings()
+    client.settingsPresentationDidChange(isActive: false)
+    client.mainWindowPresentationDidChange(isActive: false)
+    client.settingsPresentationDidChange(isActive: true)
+    client.mainWindowPresentationDidChange(isActive: true)
+    // Retry reaches the connection without going through a window callback.
+    client.performRecommendedRepair()
+
+    #expect(harness.registerCallCount == 1)
+    #expect(harness.control.sessions.count == 1)
+    // The old helper still answers anything that reaches it.
+    if harness.control.sessions.count > 1, let competing = harness.control.sessions.last {
+      competing.replyToNextDiagnostic(
+        makeDiagnosticSnapshot(
+          authorizationStatus: .authorized,
+          captureActive: false,
+          activeLeaseCount: 0,
+          producerStreamEpoch: 0,
+          summary: "old-helper",
+          processIdentifier: competing.remoteProcessIdentifier
+        ))
+      await settleCallbacks()
+    }
+    try #require(client.cameraAgentRepairState == .replacing)
+
+    let newProcessIdentifier = fixtureAgentProcessIdentifier + 1
+    harness.control.remoteProcessIdentifier = newProcessIdentifier
+    harness.identityAssessment = Harness.verifiedIdentityAssessment(
+      processIdentifier: newProcessIdentifier,
+      generationIdentifier: "helper-generation-replaced",
+      processEpoch: 70_002
+    )
+    harness.completeDeferredReplacement(.succeeded(.enabled))
+
+    #expect(harness.control.sessions.count == 2)
+    let newSession = try #require(harness.control.sessions.last)
+    newSession.replyToNextHandshake(.authorized, processIncarnationEpoch: 70_002)
+    await settleCallbacks()
+
+    #expect(
+      client.cameraAgentRepairState
+        == .verified(
+          bundleVersion: "27",
+          sourceAppPath: "/Applications/IdleScreen.app",
+          processIdentifier: newProcessIdentifier
+        ))
+  }
+
+  @Test("the old helper answering after replacement is rejected and retried")
+  func oldHelperAfterReplacementIsRetried() async throws {
+    let harness = Harness(registration: .enabled, defersReplacementCompletion: true)
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+    client.cameraDiagnosticsDidAppear()
+    let initialSession = try #require(harness.control.sessions.first)
+    initialSession.replyToNextHandshake(.authorized)
+    await settleCallbacks()
+    client.openCameraPrivacySettings()
+    client.mainWindowPresentationDidChange(isActive: false)
+    client.mainWindowPresentationDidChange(isActive: true)
+    harness.completeDeferredReplacement(.succeeded(.enabled))
+
+    let staleSession = try #require(harness.control.sessions.last)
+    staleSession.replyToNextHandshake(.authorized)
+    await settleCallbacks()
+
+    #expect(client.cameraAgentRepairState == .verifying)
+    #expect(staleSession.invalidateCallCount == 1)
+
+    let newProcessIdentifier = fixtureAgentProcessIdentifier + 1
+    harness.control.remoteProcessIdentifier = newProcessIdentifier
+    harness.identityAssessment = Harness.verifiedIdentityAssessment(
+      processIdentifier: newProcessIdentifier,
+      generationIdentifier: "helper-generation-retried",
+      processEpoch: 70_002
+    )
+    // The verification retry interval.
+    #expect(harness.scheduler.fireNext(delay: 0.25))
+    let retrySession = try #require(harness.control.sessions.last)
+    #expect(retrySession !== staleSession)
+    retrySession.replyToNextDiagnostic(
+      makeDiagnosticSnapshot(
+        authorizationStatus: .authorized,
+        captureActive: false,
+        activeLeaseCount: 0,
+        producerStreamEpoch: 0,
+        summary: "ready",
+        processIdentifier: newProcessIdentifier,
+        processIncarnationEpoch: 70_002
+      ))
+    await settleCallbacks()
+
+    #expect(
+      client.cameraAgentRepairState
+        == .verified(
+          bundleVersion: "27",
+          sourceAppPath: "/Applications/IdleScreen.app",
+          processIdentifier: newProcessIdentifier
+        ))
+  }
+
   @Test("Camera Privacy round trips replace only the helper and preserve preview intent")
   func privacyRoundTripRebindsHelperAndResumesPreview() async throws {
     let harness = Harness(registration: .enabled)
@@ -1518,6 +1745,13 @@ struct IdleScreenCompanionCameraClientTests {
   }
 }
 
+extension IdleScreenCompanionCameraClient {
+  fileprivate var connectedCameraNames: [String]? {
+    guard case .live(let snapshot) = cameraDeviceState else { return nil }
+    return snapshot.connectedDevices.map(\.displayName)
+  }
+}
+
 @MainActor
 private final class Harness {
   static let currentIdentityAssessment = currentIdentityAssessment()
@@ -1796,6 +2030,11 @@ private final class ControlSessionSpy: CameraAgentControlSession, @unchecked Sen
     let callback = lock.withLock { diagnosticReplies.removeFirst() }
     callback(reply)
   }
+
+  func replyToNextCameraDevices(_ reply: IdleScreenCameraDeviceSnapshotReply?) {
+    let callback = lock.withLock { cameraDeviceReplies.removeFirst() }
+    callback(reply)
+  }
 }
 
 @MainActor
@@ -1934,6 +2173,35 @@ private func rejectedAuthorizationReply() -> IdleScreenCameraAuthorizationReply 
       status: .unavailable,
       errorCode: .notAuthorized,
       errorMessage: "Camera agent rejected the request"
+    ))
+}
+
+private func cameraDeviceReply() -> IdleScreenCameraDeviceSnapshotReply {
+  wireFixture(
+    IdleScreenCameraDeviceSnapshotReply(
+      accepted: true,
+      errorCode: .none,
+      errorMessage: nil,
+      inventoryGeneration: 1,
+      connectedDevices: [
+        wireFixture(
+          IdleScreenCameraDeviceDescriptor(
+            deviceIdentifier: "camera-built-in",
+            displayName: "Built-in Camera",
+            kind: .builtIn
+          )),
+        wireFixture(
+          IdleScreenCameraDeviceDescriptor(
+            deviceIdentifier: "camera-desk",
+            displayName: "Desk Camera",
+            kind: .external
+          )),
+      ],
+      configuredSelection: wireFixture(
+        IdleScreenCameraDeviceSelectionState(mode: .automatic, deviceIdentifier: nil)),
+      resolvedDeviceIdentifier: nil,
+      activeDeviceIdentifier: nil,
+      reconfigurationPending: false
     ))
 }
 
