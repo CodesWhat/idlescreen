@@ -179,9 +179,6 @@ useful coverage and product work:
 - Repeat the full mixed-scale multi-display, hot-plug, Spaces, and sleep/wake
   matrix on additional physical Mac configurations.
 - Smoke-test macOS 27 on Apple silicon hardware. It is untested today.
-- Move signed-release construction into GitHub Actions after Apple signing and
-  notary credentials have an approved enrollment path. Provenance and SBOM
-  attestation of published assets is already done by `release-attest.yml`.
 - Consider the optional custom-pet importer only with explicit user-owned art
   and provenance-safe inputs.
 - Consider a local MCP surface only if it remains content-minimal and does not
