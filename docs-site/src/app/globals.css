@@ -100,6 +100,14 @@
 .skip:focus {
   left: 8px;
 }
+/* The layout brings its own skip link, after the header. Ours comes first, so only ours stays. */
+#nd-docs-layout > a[href="#nd-page"] {
+  display: none;
+}
+/* The article takes focus only as the skip link's target. */
+#nd-page:focus {
+  outline: none;
+}
 
 /* Docs layout: 1600px wide, as on the other CodesWhat docs. */
 #nd-docs-layout {
@@ -116,7 +124,8 @@
 .top {
   position: sticky;
   top: 0;
-  z-index: 50;
+  /* Under Fumadocs' drawer (40) and search dialog (50), over its sub-header's content. */
+  z-index: 30;
   background: color-mix(in srgb, var(--is-bg) 92%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--is-line);
@@ -245,7 +254,7 @@
   font-weight: 400;
 }
 figure.shiki {
-  /* The dark code surface in both modes, so the github-dark token colours keep their contrast. */
+  /* The dark code surface in both modes, so the github-dark-default token colours keep their contrast. */
   background: #141923;
   color: #eef1f8;
   border: 1px solid var(--is-line);

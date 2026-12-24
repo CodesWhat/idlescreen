@@ -52,6 +52,9 @@ test('llms.txt names the product, the install command and the source', async () 
   assert.match(llms, /^# IdleScreen/);
   assert.match(llms, /brew install --cask codeswhat\/tap\/idlescreen/);
   assert.match(llms, /github\.com\/CodesWhat\/idlescreen/);
+  // The aquarium layouts are presets to start from, not layouts anyone edits.
+  assert.match(llms, /four built-in layouts/);
+  assert.doesNotMatch(llms, /editable layouts/);
 });
 
 test('copy has no em dashes', () => {

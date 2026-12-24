@@ -1,5 +1,7 @@
 import { DocsLayout } from "fumadocs-ui/layouts/docs";
 import type { ReactNode } from "react";
+import { DrawerFocus } from "@/components/drawer-focus";
+import { SubHeader } from "@/components/sub-header";
 import { source } from "@/lib/source";
 
 // The site header is ours (components/site-header.tsx), so the layout's own nav bar is off on
@@ -12,8 +14,10 @@ export default function Layout({ children }: { children: ReactNode }) {
       tree={source.getPageTree()}
       nav={{ title: <span className="subnav-label">IdleScreen docs</span> }}
       githubUrl={undefined}
+      slots={{ header: SubHeader }}
     >
       {children}
+      <DrawerFocus />
     </DocsLayout>
   );
 }
