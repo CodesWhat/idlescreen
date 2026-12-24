@@ -210,7 +210,7 @@ struct AgentSpriteLatticeTests {
     short.originColumn = 100
     short.height = 300
     short.groundY = 300
-    short.viewport = .init(x: 0.5, y: 0.25, width: 0.5, height: 0.75)
+    short.viewport = .init(x: 0.5, y: 0, width: 0.5, height: 0.75)
     #expect(full.pixel == short.pixel, "unframed")
 
     // Framed, the feet stand on a whole row near the horizon: 0.6 of 29 rows

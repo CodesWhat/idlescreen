@@ -1989,6 +1989,8 @@ final class IdleScreenCompanionCameraClient {
       self.cameraAgentRepairState = .failed(
         "The camera-agent replacement did not finish within 12 seconds."
       )
+      // Windows that opened during the replacement were refused a session.
+      self.beginVisibleSessionIfNeeded()
     }
   }
 

@@ -598,11 +598,9 @@ struct IdleScreenCompanionCameraClientTests {
     client.openCameraPrivacySettings()
     client.mainWindowPresentationDidChange(isActive: false)
     client.mainWindowPresentationDidChange(isActive: true)
-    // The replacement deadline.
+    // The replacement deadline. The window that opened during the replacement
+    // connects without being closed and reopened.
     #expect(harness.scheduler.fireNext(delay: 12))
-
-    client.mainWindowPresentationDidChange(isActive: false)
-    client.mainWindowPresentationDidChange(isActive: true)
     let oldSession = try #require(harness.control.sessions.last)
     #expect(oldSession !== initialSession)
     oldSession.replyToNextHandshake(.authorized)

@@ -233,6 +233,7 @@ struct StudioView: View {
   @Environment(IdleScreenCompanionCameraClient.self) private var cameraClient
   @Environment(IdleScreenCompanionNavigation.self) private var navigation
   @Environment(DisplaySceneCoordinator.self) private var displayCoordinator
+  @State private var isOnScreen = false
   @State private var immersive = false
   @State private var enteredFullScreen = false
   @State private var isPixelAdvancedExpanded = false
@@ -311,6 +312,7 @@ struct StudioView: View {
     }
     .onAppear {
       studioClockStartedAt = Date()
+      isOnScreen = true
       reconcileCameraPreviewSurface()
     }
     .onChange(of: model.configuration.source) { _, _ in
@@ -332,6 +334,8 @@ struct StudioView: View {
     .onDisappear {
       isLoupeEnabled = false
       loupePointerLocation = nil
+      // A change callback can still run after this and must not reopen the camera.
+      isOnScreen = false
       navigation.cameraPreviewPaused = true
       cameraClient.studioCameraEditorDidChange(isPresented: false, wantsLivePreview: false)
     }
@@ -607,7 +611,8 @@ struct StudioView: View {
 
   private func reconcileCameraPreviewSurface() {
     cameraClient.studioCameraEditorDidChange(
-      isPresented: cameraSourceSelected, wantsLivePreview: previewUsesCamera)
+      isPresented: isOnScreen && cameraSourceSelected,
+      wantsLivePreview: isOnScreen && previewUsesCamera)
   }
 
   @ViewBuilder
