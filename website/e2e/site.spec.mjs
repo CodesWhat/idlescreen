@@ -96,7 +96,7 @@ test.describe('content', () => {
     await expect(page.locator('[data-placeholder]')).toHaveCount(0);
     await expect(page.locator('.shots')).not.toContainText('Capture to come');
     const shots = page.locator('.shot img');
-    await expect(shots).toHaveCount(3);
+    await expect(shots).toHaveCount(4);
     for (const image of await shots.all()) {
       await image.scrollIntoViewIfNeeded();
       await expect.poll(() => image.evaluate(node => node.complete && node.naturalWidth)).toBe(1600);
@@ -105,6 +105,7 @@ test.describe('content', () => {
       'Warp, Phosphor palette.',
       'Pixel Materials: sand and water.',
       'Pulse, Blueprint palette.',
+      'Aquarium: Dutch Garden layout.',
     ]);
     await expect(page.locator('.shots-note')).toHaveText("Real frames from IdleScreen's renderer, captured offscreen.");
   });

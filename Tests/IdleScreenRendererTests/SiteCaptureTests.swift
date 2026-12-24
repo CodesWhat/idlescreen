@@ -1,18 +1,23 @@
+import AppKit
 import CoreGraphics
 import Foundation
 import ImageIO
 import MetalKit
 import Testing
 import UniformTypeIdentifiers
+import WebKit
 
 @testable import IdleScreenRenderer
 
-/// Renders the marketing-site screenshots with the real Metal renderer, offscreen.
+/// Renders the marketing-site screenshots offscreen with the app's real renderers: Metal for the
+/// character scenes and `IdleScreenAquariumWebSurface` for the 3D planted tank.
 ///
 /// Gated by `IDLESCREEN_SITE_CAPTURE_DIR` (pass it through xcodebuild as
 /// `TEST_RUNNER_IDLESCREEN_SITE_CAPTURE_DIR`). Without it the test is a no-op, so
-/// normal test runs write nothing. Output is deterministic: per-shot configuration
-/// listed below, fixed scene seed, fixed timestamps. See `website/README.md`.
+/// normal test runs write nothing. The Metal shots are deterministic: per-shot configuration
+/// listed below, fixed scene seed, fixed timestamps. The tank is captured at rest (scene time 0,
+/// built-in seeds), but WebKit's WebGL output may differ between machines and OS versions.
+/// See `website/README.md`.
 @Suite("Site capture")
 struct SiteCaptureTests {
   private static let width = 1_600
@@ -101,6 +106,84 @@ struct SiteCaptureTests {
     }
   }
 
+  /// The 3D tank at rest: the bundled page loads paused, so its scene clock stays at 0 and every
+  /// animal and plant sits where the page's fixed seeds put it. Room lighting is set explicitly
+  /// because the automatic room follows the wall clock. Agent residents stay off.
+  @MainActor
+  @Test(
+    "writes the planted tank capture when IDLESCREEN_SITE_CAPTURE_DIR is set",
+    .timeLimit(.minutes(2)))
+  func writeAquariumCapture() async throws {
+    guard
+      let directory = ProcessInfo.processInfo.environment[
+        "IDLESCREEN_SITE_CAPTURE_DIR"]
+    else { return }
+    let outputURL = URL(fileURLWithPath: directory, isDirectory: true)
+    try FileManager.default.createDirectory(
+      at: outputURL, withIntermediateDirectories: true)
+
+    let surface = IdleScreenAquariumWebSurface()
+    defer { surface.releaseResources() }
+    surface.view.frame = NSRect(x: 0, y: 0, width: Self.width, height: Self.height)
+    let sceneURL = try #require(IdleScreenAquariumRuntime.sceneURL)
+    try await surface.loadRetryingTransientWebGLFailure(sceneURL: sceneURL)
+    _ = try await surface.loadLayout(id: "dutch-garden")
+    try await surface.present(
+      .init(lighting: "daylight", room: "studio", size: "fit", crab: "off", jelly: "off"))
+    // The page renders 864 rows by default. 1080 is the tank's own top resolution setting and
+    // covers the 1,000 rows of this frame without upscaling.
+    _ = try await surface.view.evaluateJavaScript(
+      """
+      window.dispatchEvent(new MessageEvent('message',
+        { data: { type: 'aquarium-resolution', height: 1080 }, source: window })); true
+      """)
+    try await surface.renderStillFrame()
+    // Let WebKit composite the drawn frame before the snapshot.
+    try await Task.sleep(for: .seconds(2))
+
+    let snapshot = WKSnapshotConfiguration()
+    snapshot.afterScreenUpdates = true
+    let image = try await surface.view.takeSnapshot(configuration: snapshot)
+    let bytes = try rgba(image)
+    try requireDrawnFrame(bytes)
+    try write(rgba: bytes, to: outputURL.appendingPathComponent("aquarium-dutch-garden.png"))
+    try await surface.shutdown()
+  }
+
+  private func rgba(_ image: NSImage) throws -> [UInt8] {
+    let source = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+    var bytes = [UInt8](repeating: 0, count: Self.width * Self.height * 4)
+    let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+    let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+      guard
+        let context = CGContext(
+          data: buffer.baseAddress, width: Self.width, height: Self.height,
+          bitsPerComponent: 8, bytesPerRow: Self.width * 4, space: colorSpace,
+          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+      else { return false }
+      context.interpolationQuality = .none
+      context.draw(source, in: CGRect(x: 0, y: 0, width: Self.width, height: Self.height))
+      return true
+    }
+    #expect(drawn)
+    return bytes
+  }
+
+  /// An offscreen web view can snapshot blank. A drawn tank has many colors and no single one
+  /// covering most of the frame.
+  private func requireDrawnFrame(_ bytes: [UInt8]) throws {
+    var counts: [Int: Int] = [:]
+    for index in stride(from: 0, to: bytes.count, by: 4) {
+      let key =
+        Int(bytes[index] >> 4) << 8 | Int(bytes[index + 1] >> 4) << 4 | Int(bytes[index + 2] >> 4)
+      counts[key, default: 0] += 1
+    }
+    let dominant = Double(counts.values.max() ?? 0) / Double(Self.width * Self.height)
+    try #require(
+      counts.count > 64 && dominant < 0.6,
+      "blank or flat frame: \(counts.count) colors, dominant share \(dominant)")
+  }
+
   @MainActor
   private func render(_ shot: Shot, to url: URL) throws {
     let view = MTKView(
@@ -153,6 +236,13 @@ struct SiteCaptureTests {
       bytes.swapAt(index, index + 2)
       bytes[index + 3] = 255
     }
+    try write(rgba: bytes, to: url)
+  }
+
+  private func write(rgba input: [UInt8], to url: URL) throws {
+    var bytes = input
+    let width = Self.width
+    let height = Self.height
     let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
     let image = try #require(
       bytes.withUnsafeMutableBytes { buffer in
