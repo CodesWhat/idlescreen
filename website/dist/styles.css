@@ -63,9 +63,11 @@ p { margin: 0 0 1rem; }
 .button.primary:hover { filter: brightness(1.08); }
 .cmd { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 10px; padding: 8px 8px 8px 16px; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; max-width: 520px; }
 .hero > *, .section > *, .footer-grid > * { min-width: 0; }
-.cmd code { min-width: 0; background: none; padding: 0; font-size: 0.85rem; overflow-x: auto; white-space: nowrap; }
+.cmd code { min-width: 0; background: none; padding: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
 .copy { flex: none; min-height: 44px; min-width: 64px; padding: 0 14px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; font: 500 0.85rem var(--sans); cursor: pointer; }
 .copy:hover { border-color: var(--accent); }
+.copy-error { margin: 0; font-size: 0.9rem; }
+.copy-error:not(:empty) { margin-bottom: 10px; }
 .fine { font-size: 0.9rem; color: var(--muted); }
 .hero-art { justify-self: center; width: min(320px, 70%); }
 .hero-art img { width: 100%; border-radius: 22%; }
@@ -88,7 +90,7 @@ p { margin: 0 0 1rem; }
 .defs dt { font: 400 1rem var(--mono); }
 .defs dd { margin: 0; color: var(--muted); }
 
-.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.shots { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
 .shot { margin: 0; }
 .shot img { width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 12px; display: block; background: #0a0804; }
 .shots-note { font-size: 0.88rem; color: var(--muted); margin: 18px 0 0; }
@@ -115,9 +117,6 @@ p { margin: 0 0 1rem; }
 .site-footer nav a:hover { color: var(--fg); }
 .label { font: 400 0.8rem var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--fg); padding-bottom: 6px; }
 
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: 0.9rem; opacity: 0; pointer-events: none; transition: opacity 0.15s; }
-.toast.show { opacity: 1; }
-
 @media (max-width: 860px) {
   .hero { grid-template-columns: 1fr; padding: 56px 0; gap: 40px; }
   .hero-art { order: -1; width: 160px; justify-self: start; }
@@ -128,4 +127,4 @@ p { margin: 0 0 1rem; }
   .site-header nav a:not(:nth-last-child(-n+2)) { display: none; }
   .defs > div { grid-template-columns: 1fr; gap: 2px; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .toast { transition: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

@@ -84,8 +84,9 @@
         </div>
         <div class="cmd" data-command>
           <code id="brew-command">brew install --cask codeswhat/tap/idlescreen</code>
-          <button type="button" class="copy" data-copy="#brew-command" data-cta="install_brew" data-cta-placement="hero" aria-label="Copy the Homebrew install command">Copy</button>
+          <button type="button" class="copy" hidden data-copy="#brew-command" data-cta="install_brew" data-cta-placement="hero" aria-label="Copy the Homebrew install command">Copy</button>
         </div>
+        <p class="copy-error" role="status"></p>
         <p class="fine">Signed and notarized. Gatekeeper and System Integrity Protection stay enabled.</p>
       </div>
       <div class="hero-art">
@@ -111,6 +112,10 @@
           <figure class="shot">
             <img src="./assets/shots/pulse-blueprint.webp" alt="Pulse pattern: concentric blue rings of characters on a dark blueprint background" width="1600" height="1000" loading="lazy">
             <figcaption>Pulse, Blueprint palette.</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="./assets/shots/aquarium-dutch-garden.webp" alt="Aquarium: the 3D planted tank in the Dutch Garden layout, Studio room, with driftwood, red and green plants and small fish" width="1600" height="1000" loading="lazy">
+            <figcaption>Aquarium: Dutch Garden layout.</figcaption>
           </figure>
         </div>
         <p class="shots-note">Real frames from IdleScreen's renderer, captured offscreen.</p>
@@ -191,10 +196,12 @@
           <p>Download the signed, notarized DMG from the latest release, or install the Homebrew cask:</p>
           <div class="cmd">
             <code id="brew-command-2">brew install --cask codeswhat/tap/idlescreen</code>
-            <button type="button" class="copy" data-copy="#brew-command-2" data-cta="install_brew" data-cta-placement="install" aria-label="Copy the Homebrew install command">Copy</button>
+            <button type="button" class="copy" hidden data-copy="#brew-command-2" data-cta="install_brew" data-cta-placement="install" aria-label="Copy the Homebrew install command">Copy</button>
           </div>
+          <p class="copy-error" role="status"></p>
           <p>Open IdleScreen and click <strong>Finish Mac Setup</strong> in the gallery. In <strong>General</strong>, click <strong>Finish Mac Setup</strong> again. Click <strong>Register IdleScreen</strong>, then <strong>Open Screen Saver settings</strong> and select IdleScreen in System Settings under Wallpaper and Screen Saver.</p>
-          <p>Upgrade with <code>brew upgrade --cask idlescreen</code> or remove it with <code>brew uninstall --cask idlescreen</code>.</p>
+          <p>Upgrade with <code>brew upgrade --cask idlescreen</code>.</p>
+          <p>If you installed Claude or Codex hooks, open <strong>Settings → Agent Overlays</strong> and click <strong>Uninstall hooks</strong> for each one before you remove IdleScreen. Homebrew leaves them in place. Then run <code>brew uninstall --cask idlescreen</code>.</p>
           <h3>Requirements</h3>
           <ul class="plain">
             <li>Apple silicon Mac (M1 or later).</li>
@@ -283,6 +290,5 @@
       </nav>
     </div>
   </footer>
-  <div class="toast" role="status" aria-live="polite" id="toast"></div>
 </body>
 </html>

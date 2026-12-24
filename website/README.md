@@ -21,11 +21,12 @@ where it is a literal identifier: the cask name, URLs, repo paths and `idlescree
 
 ## Screenshots
 
-The three images in `dist/assets/shots/` are real frames from IdleScreen's own
-Metal renderer, drawn offscreen at 1600x1000 with a fixed scene seed (7) and fixed
-timestamps. Nothing is composited or retouched. Contrast is 1 and the scene
-brightness is the default 1 for all three. Settings per image (everything else is
-`IdleScreenRendererConfiguration.default`):
+The four images in `dist/assets/shots/` are real frames from IdleScreen's own
+renderers, drawn offscreen at 1600x1000. Nothing is composited or retouched.
+
+Three come from the Metal renderer with a fixed scene seed (7) and fixed timestamps.
+Contrast is 1 and the scene brightness is the default 1 for all three. Settings per
+image (everything else is `IdleScreenRendererConfiguration.default`):
 
 | File | Pattern | Palette | Glyph scale | Other |
 | --- | --- | --- | --- | --- |
@@ -34,11 +35,16 @@ brightness is the default 1 for all three. Settings per image (everything else i
 | `pulse-blueprint.webp` | Pulse | Blueprint | 0.6 | procedural intensity 1, t = 20 s |
 
 Glyph scale is above the app default (0.38), so characters are larger and the frames
-stay readable at the card's ~360px width. The camera glyph path isn't captured: the
-synthetic portrait didn't read as a face at thumbnail size, so the camera section is
-text only.
+stay readable at card size. The camera glyph path isn't captured: the synthetic
+portrait didn't read as a face at thumbnail size, so the camera section is text only.
 
-Regenerate after a renderer or palette change (needs Xcode and `brew install webp`):
+`aquarium-dutch-garden.webp` is the 3D planted tank, drawn by the bundled WebKit scene
+through `IdleScreenAquariumWebSurface` and taken with `WKWebView.takeSnapshot`. Settings:
+Dutch Garden layout, Studio room, daylight tank light, "fit" tank size, rectangle shape,
+crab and jelly off, 1080-row render. The page is never animated, so scene time stays
+at 0 and plants and animals sit where its built-in seeds put them.
+
+Regenerate after a renderer, scene or palette change (needs Xcode and `brew install webp`):
 
 ```sh
 website/scripts/capture-site-images.sh
@@ -46,7 +52,10 @@ website/scripts/capture-site-images.sh
 
 It runs `SiteCaptureTests` (`Tests/IdleScreenRendererTests`), which is a no-op
 unless `TEST_RUNNER_IDLESCREEN_SITE_CAPTURE_DIR` is set, then converts the PNGs to
-lossless WebP. Two runs produce identical files.
+WebP (lossless for the Metal frames, quality 90 for the tank). The old images are
+replaced only after all four succeed; a blank or nearly one-color tank snapshot fails
+the run. Two runs on one Mac wrote identical files for all four. The tank frame depends
+on WebKit's WebGL output, so expect it to differ across macOS versions and GPUs.
 
 ## Headers
 

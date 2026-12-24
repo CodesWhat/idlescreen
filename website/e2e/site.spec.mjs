@@ -96,7 +96,7 @@ test.describe('content', () => {
     await expect(page.locator('[data-placeholder]')).toHaveCount(0);
     await expect(page.locator('.shots')).not.toContainText('Capture to come');
     const shots = page.locator('.shot img');
-    await expect(shots).toHaveCount(3);
+    await expect(shots).toHaveCount(4);
     for (const image of await shots.all()) {
       await image.scrollIntoViewIfNeeded();
       await expect.poll(() => image.evaluate(node => node.complete && node.naturalWidth)).toBe(1600);
@@ -105,6 +105,7 @@ test.describe('content', () => {
       'Warp, Phosphor palette.',
       'Pixel Materials: sand and water.',
       'Pulse, Blueprint palette.',
+      'Aquarium: Dutch Garden layout.',
     ]);
     await expect(page.locator('.shots-note')).toHaveText("Real frames from IdleScreen's renderer, captured offscreen.");
   });
@@ -129,14 +130,14 @@ test.describe('content', () => {
     await expect(first).not.toHaveAttribute('open', '');
   });
 
-  test('copy gives either the copied label or the fallback toast', async ({ page, context }) => {
+  test('copy gives either the copied label or the fallback message', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
     await page.goto('/');
     await page.locator('[data-copy="#brew-command"]').click();
     await expect.poll(async () => {
       const label = await page.locator('[data-copy="#brew-command"]').textContent();
-      const toast = await page.locator('#toast').textContent();
-      return label === 'Copied' || toast.length > 0;
+      const message = await page.locator('.hero .copy-error').textContent();
+      return label === 'Copied' || message.length > 0;
     }).toBe(true);
   });
 });

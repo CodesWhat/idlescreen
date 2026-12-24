@@ -20,9 +20,8 @@ less /tmp/qlty-install.sh
 sh /tmp/qlty-install.sh
 ```
 
-Homebrew installs whatever is current, which is not necessarily the version the
-gate expects. Check what you got against the versions listed above before
-relying on a local pass:
+Homebrew installs the latest version, and the gate may pin an older one. Check
+yours against the versions listed above before relying on a local pass:
 
 ```sh
 ./scripts/check-tool-versions.sh

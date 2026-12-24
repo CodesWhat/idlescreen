@@ -65,7 +65,8 @@ final class IdleScreenPlantedTankEditor {
 
   nonisolated private static let logger = Logger(
     subsystem: "com.idlescreen.app", category: "PlantedTank")
-  nonisolated static let unresponsiveMessage = "The tank didn't respond. Choose Reopen tank."
+  nonisolated static let somethingWentWrongMessage =
+    "Something went wrong in the tank. Choose Reopen tank."
 
   /// What the tank screen says about a failure. The store's errors, the tank's own refusals and file errors already say what
   /// happened. Anything else from the surface or its runtime is internal.
@@ -75,12 +76,13 @@ final class IdleScreenPlantedTankEditor {
       return reason
     }
     let failure = error as NSError
-    if failure.domain == NSCocoaErrorDomain,
-      (NSFileErrorMinimum...NSFileErrorMaximum).contains(failure.code)
+    if failure.domain == NSPOSIXErrorDomain
+      || failure.domain == NSCocoaErrorDomain
+        && (NSFileErrorMinimum...NSFileErrorMaximum).contains(failure.code)
     {
       return error.localizedDescription
     }
-    return unresponsiveMessage
+    return somethingWentWrongMessage
   }
 
   private func report(_ error: Error) {

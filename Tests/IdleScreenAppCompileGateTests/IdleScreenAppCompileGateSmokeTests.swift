@@ -938,13 +938,16 @@ struct ConfigurationLoadFailureTests {
 @MainActor
 @Suite("Companion save failures")
 struct SaveFailureTests {
-  private func scratchModel() throws -> (
+  private func scratchModel(
+    prepare: (IdleScreenSharedPaths) throws -> Void = { _ in }
+  ) throws -> (
     root: URL, paths: IdleScreenSharedPaths, model: IdleScreenAppModel
   ) {
     let root = FileManager.default.temporaryDirectory
       .appending(path: UUID().uuidString, directoryHint: .isDirectory)
     let paths = IdleScreenSharedPaths(
       rootURL: root.appending(path: "Shared", directoryHint: .isDirectory))
+    try prepare(paths)
     let model = IdleScreenAppModel(
       bundle: Bundle(for: TestBundleMarker.self),
       agentIntegrationDependencies: .init(
@@ -966,6 +969,36 @@ struct SaveFailureTests {
     try FileManager.default.removeItem(at: paths.configurationURL)
     try FileManager.default.createDirectory(
       at: paths.configurationURL.appending(path: "blocker"), withIntermediateDirectories: true)
+  }
+
+  @Test("a failed save at launch is reported until a save succeeds")
+  func launchSaveFailure() throws {
+    func setPermissions(_ mode: Int, _ url: URL) throws {
+      try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path)
+    }
+    let (root, paths, model) = try scratchModel { paths in
+      try FileManager.default.createDirectory(at: paths.rootURL, withIntermediateDirectories: true)
+      try setPermissions(0o500, paths.rootURL)
+    }
+    defer {
+      try? setPermissions(0o700, paths.rootURL)
+      try? FileManager.default.removeItem(at: root)
+    }
+    let failure = try #require(model.configurationSaveFailure)
+    #expect(model.saveFailedAtLaunch)
+    model.lastError = nil
+    #expect(model.reportedError == failure)
+    #expect(model.errorBeyondSaveNotice == nil)
+
+    model.updatePixelMaterial(.mixed)
+    #expect(model.configurationSaveFailure != nil)
+    #expect(!model.saveFailedAtLaunch)
+
+    try setPermissions(0o700, paths.rootURL)
+    model.updatePixelMaterial(.mixed)
+    #expect(model.configurationSaveFailure == nil)
+    #expect(!model.saveFailedAtLaunch)
+    #expect(model.reportedError == nil)
   }
 
   @Test("a failed save puts the last saved settings back")
@@ -1089,6 +1122,22 @@ struct SaveFailureTests {
     #expect(model.errorBeyondSaveNotice == failure)
   }
 
+  @Test("a failed save is still reported after a status check clears lastError")
+  func saveFailureOutlivesStatusCheck() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    try blockWrites(paths)
+    model.updatePixelMaterial(.mixed)
+    let failure = try #require(model.configurationSaveFailure)
+    model.lastError = nil
+    #expect(model.reportedError == failure)
+    #expect(model.errorBeyondSaveNotice == nil)
+    model.startScreenSaver()
+    let action = try #require(model.saverActionError)
+    model.lastError = nil
+    #expect(model.reportedError == action)
+  }
+
   @Test("the error under the save notice is only repeated when it's a different one")
   func errorBeyondSaveNotice() throws {
     let (root, paths, model) = try scratchModel()
@@ -1122,6 +1171,25 @@ struct SaveFailureTests {
     #expect(!fixed(true, true))
     #expect(!fixed(true, false))
     #expect(!fixed(false, false))
+  }
+
+  @Test("a failed status check doesn't make the screen saver look newly fixed")
+  func readinessSurvivesFailedCheck() {
+    func newlyReady(_ answers: [Bool?]) -> [Bool] {
+      var readiness = IdleScreenAppModel.ConfirmedSaverReadiness()
+      return answers.map { readiness.record($0) }
+    }
+    #expect(newlyReady([true, nil, true]) == [true, false, false])
+    #expect(newlyReady([false, nil, true]) == [false, false, true])
+  }
+
+  @Test("a check that finds the saver fixed clears only the failure it started with")
+  func newerActionFailureSurvivesCheck() {
+    let after = IdleScreenAppModel.actionErrorFromDuringCheck(current:atCheckStart:)
+    #expect(after("old", "old") == nil)
+    #expect(after("new", "old") == "new")
+    #expect(after("new", nil) == "new")
+    #expect(after(nil, "old") == nil)
   }
 
   @Test("a status check is pending until one has come back")
@@ -1188,6 +1256,14 @@ struct SaveFailureTests {
     #expect(
       unsaved?.message
         == "IdleScreen couldn't save that change. Your previous settings are still in place.")
+    let atLaunch = SettingsSaveProblem(loadFailure: nil, saveFailure: "b", atLaunch: true)
+    #expect(
+      atLaunch?.message
+        == "IdleScreen couldn't save your settings. Changes may not last after you quit.")
+    #expect(
+      SettingsSaveProblem(loadFailure: "a", saveFailure: "b", atLaunch: true) == .unreadableSettings
+    )
+    #expect(SettingsSaveProblem(loadFailure: nil, saveFailure: nil, atLaunch: true) == nil)
   }
 }
 
@@ -1231,7 +1307,7 @@ struct FailureWordingTests {
   func tankErrors() {
     typealias Surface = IdleScreenAquariumWebSurface
     let message = IdleScreenPlantedTankEditor.userMessage(for:)
-    let generic = "The tank didn't respond. Choose Reopen tank."
+    let generic = "Something went wrong in the tank. Choose Reopen tank."
     let internalErrors: [any Error] = [
       Surface.SurfaceError.invalidState, Surface.SurfaceError.stopped,
       Surface.SurfaceError.invalidLocalResource,
@@ -1249,6 +1325,11 @@ struct FailureWordingTests {
     #expect(
       message(IdleScreenPlantedTankStore.StoreError.tooLarge)
         == "This tank is too big to save. Remove some items and try again.")
+    #expect(
+      message(IdleScreenPlantedTankStore.StoreError.savedFileTooLarge)
+        == "The saved tank file is too big to open. IdleScreen left it unchanged.")
+    let denied = POSIXError(.EACCES)
+    #expect(message(denied) == denied.localizedDescription)
     let full = CocoaError(.fileWriteOutOfSpace)
     #expect(message(full) == full.localizedDescription)
   }
