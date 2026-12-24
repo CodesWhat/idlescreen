@@ -24,6 +24,7 @@ All notable changes to idlescreen are documented here. The project follows
 - Studio's list of Auto Cycle patterns no longer includes Pixel Materials, which Auto Cycle skips.
 - The `idlescreenctl` examples in the docs now include the `--app-group` option every command needs.
 - The menu bar menu no longer shows two divider lines above Quit when setup is finished.
+- Setup now keeps showing why registering or opening Screen Saver Settings failed after you switch back to the app.
 
 ## [0.7.0] - 2026-12-20
 

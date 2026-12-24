@@ -108,7 +108,7 @@ final class IdleScreenAppModel {
   private var processHealthRefreshPending = false
   private var processHealthLiveIdentifiers: Set<String> = []
   private var refreshGeneration: UInt64 = 0
-  @ObservationIgnored private var confirmedReadiness = ConfirmedSaverReadiness()
+  @ObservationIgnored private var saverChecks = SaverCheckHistory()
 
   let embeddedExtensionURL: URL?
   let embeddedExtensionBundleIdentifier: String?
@@ -308,22 +308,46 @@ final class IdleScreenAppModel {
     !wasReady && isReady
   }
 
-  /// The action failure that arrived while a check was running, if any. The check's result says nothing about it.
-  nonisolated static func actionErrorFromDuringCheck(current: String?, atCheckStart: String?)
-    -> String?
-  {
-    current == atCheckStart ? nil : current
-  }
+  /// What screen saver actions did while a status check ran, and the last readiness either one got an answer about.
+  struct SaverCheckHistory {
+    /// The counts as they stood when a check started.
+    struct Check {
+      fileprivate let actions: UInt64
+      fileprivate let answers: UInt64
+    }
 
-  /// The last readiness a status check or screen saver action actually got an answer about.
-  struct ConfirmedSaverReadiness {
+    struct CheckResult: Equatable {
+      /// False when an action answered during the check, so what the check found is out of date.
+      var appliesStatus: Bool
+      var clearsActionError: Bool
+    }
+
+    private var actions: UInt64 = 0
+    private var answers: UInt64 = 0
     private var isReady: Bool?
 
-    /// Records an answer, or nil for a check that failed and so says nothing. True when the screen saver is newly ready.
-    mutating func record(_ answer: Bool?) -> Bool {
-      guard let answer else { return false }
-      defer { isReady = answer }
-      return IdleScreenAppModel.isFixedElsewhere(wasReady: isReady ?? false, isReady: answer)
+    func checkStarted() -> Check { Check(actions: actions, answers: answers) }
+
+    /// Records an action that finished or failed, with the readiness it found, or nil when it found none.
+    mutating func actionFinished(isReady answer: Bool?) {
+      actions &+= 1
+      guard let answer else { return }
+      answers &+= 1
+      isReady = answer
+    }
+
+    /// Records a check's answer, or nil for a check that failed and so says nothing.
+    mutating func checkFinished(_ check: Check, isReady answer: Bool?) -> CheckResult {
+      guard check.answers == answers else {
+        return CheckResult(appliesStatus: false, clearsActionError: false)
+      }
+      guard let answer else { return CheckResult(appliesStatus: true, clearsActionError: false) }
+      // With no earlier answer there's nothing to show the failure was fixed.
+      let fixed = IdleScreenAppModel.isFixedElsewhere(
+        wasReady: isReady ?? true, isReady: answer)
+      isReady = answer
+      return CheckResult(
+        appliesStatus: true, clearsActionError: fixed && check.actions == actions)
     }
   }
 
@@ -410,7 +434,7 @@ final class IdleScreenAppModel {
     }
 
     isRefreshing = true
-    let actionErrorAtStart = saverActionError
+    let check = saverChecks.checkStarted()
     Task {
       let outcome = await Task.detached { () -> RefreshOutcome in
         do {
@@ -430,15 +454,16 @@ final class IdleScreenAppModel {
       guard generation == refreshGeneration else { return }
       switch outcome {
       case .refreshed(let registration, let selection):
+        let result = saverChecks.checkFinished(
+          check, isReady: registration.isCurrentBuild && selection.isSelectedEverywhere)
+        guard result.appliesStatus else { break }
         registrationAssessment = registration
         self.selection = selection
-        // Setup shows only `lastError`, so it keeps a failure that arrived during the check too.
-        let newerActionError = Self.actionErrorFromDuringCheck(
-          current: saverActionError, atCheckStart: actionErrorAtStart)
-        if confirmedReadiness.record(isSaverReady) { saverActionError = newerActionError }
+        if result.clearsActionError { saverActionError = nil }
         hasFreshSaverStatus = true
-        lastError = newerActionError
+        lastError = nil
       case .failed(let message):
+        guard saverChecks.checkFinished(check, isReady: nil).appliesStatus else { break }
         self.selection = nil
         hasFreshSaverStatus = false
         lastError = message
@@ -449,10 +474,15 @@ final class IdleScreenAppModel {
     }
   }
 
+  private func failMissingExtension() {
+    lastError = "The embedded screen saver extension is missing from this app build."
+    saverActionError = lastError
+    saverChecks.actionFinished(isReady: nil)
+  }
+
   func registerExtension() {
     guard let registrationClient, let selectionClient, let embeddedExtensionURL else {
-      lastError = "The embedded screen saver extension is missing from this app build."
-      saverActionError = lastError
+      failMissingExtension()
       return
     }
     let activationClient = self.activationClient
@@ -489,8 +519,7 @@ final class IdleScreenAppModel {
 
   func forceRepairExtension() {
     guard let registrationClient, let selectionClient, let embeddedExtensionURL else {
-      lastError = "The embedded screen saver extension is missing from this app build."
-      saverActionError = lastError
+      failMissingExtension()
       return
     }
     guard !isRegistering, !isStartingScreenSaver else { return }
@@ -520,8 +549,7 @@ final class IdleScreenAppModel {
 
   func startScreenSaver() {
     guard let registrationClient, let selectionClient, let embeddedExtensionURL else {
-      lastError = "The embedded screen saver extension is missing from this app build."
-      saverActionError = lastError
+      failMissingExtension()
       return
     }
     guard !isRegistering, !isStartingScreenSaver else { return }
@@ -966,8 +994,9 @@ final class IdleScreenAppModel {
     }
     // A failure or a bare settings open brought no answer about the saver.
     switch outcome {
-    case .saverSetup, .saverStarted, .saverRepaired: _ = confirmedReadiness.record(isSaverReady)
-    case .success, .failure: break
+    case .saverSetup, .saverStarted, .saverRepaired:
+      saverChecks.actionFinished(isReady: isSaverReady)
+    case .success, .failure: saverChecks.actionFinished(isReady: nil)
     }
     publishAppHealth(refreshAfter: true)
   }

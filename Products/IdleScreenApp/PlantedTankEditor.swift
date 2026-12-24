@@ -85,6 +85,14 @@ final class IdleScreenPlantedTankEditor {
     return somethingWentWrongMessage
   }
 
+  nonisolated static let followFailedMessage = "Couldn't change the view. Try again."
+
+  /// Following a shrimp or going back to the whole tank only moves the preview camera, so the tank screen offers no Reopen tank for it.
+  nonisolated static func followMessage(for error: Error) -> String {
+    let message = userMessage(for: error)
+    return message == somethingWentWrongMessage ? followFailedMessage : message
+  }
+
   private func report(_ error: Error) {
     // The raw text can name a file, so it stays private in the log.
     Self.logger.error("Tank error: \(String(describing: error), privacy: .private)")

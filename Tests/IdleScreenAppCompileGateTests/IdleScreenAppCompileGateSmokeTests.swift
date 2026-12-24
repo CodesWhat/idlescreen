@@ -1173,23 +1173,59 @@ struct SaveFailureTests {
     #expect(!fixed(false, false))
   }
 
-  @Test("a failed status check doesn't make the screen saver look newly fixed")
-  func readinessSurvivesFailedCheck() {
-    func newlyReady(_ answers: [Bool?]) -> [Bool] {
-      var readiness = IdleScreenAppModel.ConfirmedSaverReadiness()
-      return answers.map { readiness.record($0) }
-    }
-    #expect(newlyReady([true, nil, true]) == [true, false, false])
-    #expect(newlyReady([false, nil, true]) == [false, false, true])
+  /// What each check does when nothing else happens while it runs.
+  private func checks(_ answers: [Bool?]) -> [IdleScreenAppModel.SaverCheckHistory.CheckResult] {
+    var history = IdleScreenAppModel.SaverCheckHistory()
+    return answers.map { history.checkFinished(history.checkStarted(), isReady: $0) }
   }
 
-  @Test("a check that finds the saver fixed clears only the failure it started with")
+  @Test("the first ready answer keeps an action failure")
+  func firstReadyAnswerKeepsFailure() {
+    #expect(checks([true]).map(\.clearsActionError) == [false])
+  }
+
+  @Test("a confirmed change from not ready to ready clears an action failure")
+  func becomingReadyClearsFailure() {
+    #expect(checks([false, true]).map(\.clearsActionError) == [false, true])
+  }
+
+  @Test("a screen saver that was ready all along keeps an action failure")
+  func alwaysReadyKeepsFailure() {
+    #expect(checks([true, true]).map(\.clearsActionError) == [false, false])
+  }
+
+  @Test("a failed status check doesn't make the screen saver look newly fixed")
+  func readinessSurvivesFailedCheck() {
+    #expect(checks([true, nil, true]).map(\.clearsActionError) == [false, false, false])
+    #expect(checks([false, nil, true]).map(\.clearsActionError) == [false, false, true])
+    #expect(checks([nil]) == [.init(appliesStatus: true, clearsActionError: false)])
+  }
+
+  @Test("a failure during a check is kept, even with the same text as the one before it")
   func newerActionFailureSurvivesCheck() {
-    let after = IdleScreenAppModel.actionErrorFromDuringCheck(current:atCheckStart:)
-    #expect(after("old", "old") == nil)
-    #expect(after("new", "old") == "new")
-    #expect(after("new", nil) == "new")
-    #expect(after(nil, "old") == nil)
+    var history = IdleScreenAppModel.SaverCheckHistory()
+    _ = history.checkFinished(history.checkStarted(), isReady: false)
+    history.actionFinished(isReady: nil)
+    let check = history.checkStarted()
+    history.actionFinished(isReady: nil)
+    #expect(
+      history.checkFinished(check, isReady: true)
+        == .init(appliesStatus: true, clearsActionError: false))
+  }
+
+  @Test("a check that an action answered during is skipped and records nothing")
+  func overlappedCheckIsSkipped() {
+    for stale: Bool? in [false, true, nil] {
+      var history = IdleScreenAppModel.SaverCheckHistory()
+      let check = history.checkStarted()
+      history.actionFinished(isReady: true)
+      #expect(
+        history.checkFinished(check, isReady: stale)
+          == .init(appliesStatus: false, clearsActionError: false))
+      #expect(
+        history.checkFinished(history.checkStarted(), isReady: true)
+          == .init(appliesStatus: true, clearsActionError: false))
+    }
   }
 
   @Test("a status check is pending until one has come back")
@@ -1332,6 +1368,18 @@ struct FailureWordingTests {
     #expect(message(denied) == denied.localizedDescription)
     let full = CocoaError(.fileWriteOutOfSpace)
     #expect(message(full) == full.localizedDescription)
+  }
+
+  @Test("a failed shrimp follow never points at a Reopen tank button it doesn't have")
+  func followErrors() {
+    typealias Surface = IdleScreenAquariumWebSurface
+    let message = IdleScreenPlantedTankEditor.followMessage(for:)
+    #expect(message(Surface.SurfaceError.stopped) == "Couldn't change the view. Try again.")
+    #expect(
+      message(Surface.EditorError.invalidResponse) == "Couldn't change the view. Try again.")
+    #expect(
+      message(Surface.EditorError.rejected("Shrimp unavailable in this view."))
+        == "Shrimp unavailable in this view.")
   }
 
   @Test("finishing setup lands on the gallery")
