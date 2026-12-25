@@ -135,11 +135,31 @@ public struct IdleScreenAgentHookConfigurationManager: Sendable {
   }
 
   private var managedCommand: String {
-    [
-      shellQuote(executableURL.path),
+    guardedCommand(executablePath: executableURL.path, appGroupIdentifier: appGroupIdentifier)
+  }
+
+  /// Exits 0 and prints nothing once the app is deleted, and otherwise runs the hook with its
+  /// own input and exit status. Parses in sh, bash, zsh and fish.
+  private func guardedCommand(executablePath: String, appGroupIdentifier: String) -> String {
+    let executable = shellQuote(executablePath)
+    return [
+      "test", "!", "-x", executable, "||",
+      executable,
       "hook",
       "--provider", provider.rawValue,
       "--app-group", shellQuote(appGroupIdentifier),
+      "--installation", "idlescreen-v1",
+    ].joined(separator: " ")
+  }
+
+  /// The command written before the guard, byte for byte, so those installs still read as
+  /// installed. Reinstalling replaces it.
+  private var unguardedCommand: String {
+    [
+      posixQuote(executableURL.path),
+      "hook",
+      "--provider", provider.rawValue,
+      "--app-group", posixQuote(appGroupIdentifier),
       "--installation", "idlescreen-v1",
     ].joined(separator: " ")
   }
@@ -152,7 +172,7 @@ public struct IdleScreenAgentHookConfigurationManager: Sendable {
       guard let handler = handler as? [String: Any],
         let command = handler["command"] as? String
       else { return false }
-      return command == managedCommand
+      return command == managedCommand || command == unguardedCommand
     }
   }
 
@@ -172,9 +192,16 @@ public struct IdleScreenAgentHookConfigurationManager: Sendable {
   }
 
   private func isOwnedManagedCommand(_ command: String) -> Bool {
-    // Generated shape: <exe> hook --provider <p> [--app-group <g>] --installation idlescreen-v1.
-    // The executable path and app group vary across installs, so neither is pinned.
+    // Generated shapes, the executable path and app group vary across installs:
+    //   test ! -x <exe> || <exe> hook --provider <p> --app-group <g> --installation idlescreen-v1
+    //   <exe> hook --provider <p> [--app-group <g>] --installation idlescreen-v1
+    // The older format didn't escape an apostrophe before a combining mark, so it may not parse.
+    if command == unguardedCommand { return true }
     guard let words = Self.shellWords(command) else { return false }
+    // Rebuilding the guarded command and comparing all of it rejects any edit or addition.
+    if words.count == 13 {
+      return command == guardedCommand(executablePath: words[3], appGroupIdentifier: words[10])
+    }
     guard words.count == 6 || words.count == 8 else { return false }
     if words.count == 8, words[4] != "--app-group" { return false }
     return words[1] == "hook"
@@ -267,7 +294,20 @@ public struct IdleScreenAgentHookConfigurationManager: Sendable {
     return settingsURL.resolvingSymlinksInPath()
   }
 
+  /// Single quotes that also read the same in fish, where a backslash inside them escapes.
   private func shellQuote(_ value: String) -> String {
-    "'" + value.replacingOccurrences(of: "'", with: "'\\''", options: .literal) + "'"
+    var quoted = "'"
+    for scalar in value.unicodeScalars {
+      switch scalar {
+      case "'": quoted += #"'\''"#
+      case "\\": quoted += #"'\\'"#
+      default: quoted.unicodeScalars.append(scalar)
+      }
+    }
+    return quoted + "'"
+  }
+
+  private func posixQuote(_ value: String) -> String {
+    "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
   }
 }

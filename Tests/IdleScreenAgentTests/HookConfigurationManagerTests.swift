@@ -287,24 +287,32 @@ struct HookConfigurationManagerTests {
       "hooks": ["Stop": [["hooks": [["type": "command", "command": unrelated]]]]]
     ]
     try JSONSerialization.data(withJSONObject: original).write(to: settingsURL)
-    let manager = Self.manager(provider, settingsURL, "/Users/me/It'\u{301}s/idlescreenctl")
+    let path = "/Users/me/It'\u{301}s/idlescreenctl"
+    let manager = Self.manager(provider, settingsURL, path)
 
     try manager.install()
     try manager.install()
 
     #expect(try manager.isInstalled())
-    let quoted = "'/Users/me/It'\\''\u{301}s/idlescreenctl' hook "
+    let quoted = "'/Users/me/It'\\''\u{301}s/idlescreenctl'"
+    let expected = "test ! -x \(quoted) || \(quoted) hook "
     let installed = try Self.commands(settingsURL)
     #expect(!installed.isEmpty)
     for (_, list) in installed {
       let managed = list.filter { $0 != unrelated }
       #expect(managed.count == 1)
-      #expect(managed.allSatisfy { $0.utf8.starts(with: quoted.utf8) })
+      #expect(managed.allSatisfy { $0.utf8.starts(with: expected.utf8) })
     }
 
     try manager.uninstall()
 
     #expect(!(try manager.isInstalled()))
+    #expect(try Self.commands(settingsURL) == ["Stop": [unrelated]])
+
+    // The older format left that apostrophe unescaped.
+    try Self.write(
+      [Self.unguarded(path, provider.rawValue), unrelated], events: ["Stop"], to: settingsURL)
+    try manager.uninstall()
     #expect(try Self.commands(settingsURL) == ["Stop": [unrelated]])
   }
 
@@ -425,5 +433,235 @@ struct HookConfigurationManagerTests {
 
     let commands = try Self.commands(settingsURL)
     #expect(Set(commands["Stop"] ?? []) == [embedded, longerMarker, wrongProvider])
+  }
+
+  private static func guarded(
+    _ path: String, _ provider: String = "codex", group: String = "'g'"
+  ) -> String {
+    "test ! -x '\(path)' || '\(path)' hook --provider \(provider) --app-group \(group) --installation idlescreen-v1"
+  }
+
+  private static func unguarded(_ path: String, _ provider: String) -> String {
+    "'\(path)' hook --provider \(provider) --app-group 'group.com.idlescreen.shared' --installation idlescreen-v1"
+  }
+
+  private static func write(_ commands: [String], events: [String], to settingsURL: URL) throws {
+    let entry = ["hooks": commands.map { ["type": "command", "command": $0] }]
+    let hooks = Dictionary(uniqueKeysWithValues: events.map { ($0, [entry]) })
+    try JSONSerialization.data(withJSONObject: ["hooks": hooks]).write(to: settingsURL)
+  }
+
+  private static func events(_ provider: IdleScreenAgentProvider) -> [String] {
+    let shared = ["SessionStart", "UserPromptSubmit", "PermissionRequest", "Stop", "SessionEnd"]
+    return provider == .claude ? shared + ["Notification", "StopFailure"] : shared
+  }
+
+  @Test("uninstall removes the guarded command at any path and app group")
+  func uninstallRemovesGuardedCommands() throws {
+    let root = try Self.scratchDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let settingsURL = root.appending(path: "settings.json")
+    let quotedPath = #"/Users/me/It'\''s $HOME/a'\\'b/idlescreenctl"#
+    try Self.write(
+      [
+        Self.guarded(Self.downloadsPath),
+        Self.guarded(Self.applicationsPath, group: "'group.com.idlescreen.stale'"),
+        Self.guarded(quotedPath, group: #"'it'\''s $g'"#),
+        "/usr/local/bin/mine",
+      ],
+      events: ["Stop"], to: settingsURL)
+
+    try Self.manager(.codex, settingsURL, Self.applicationsPath).uninstall()
+
+    #expect(try Self.commands(settingsURL)["Stop"] == ["/usr/local/bin/mine"])
+  }
+
+  @Test("uninstall keeps commands that only resemble the guarded one")
+  func ownershipKeepsGuardedLookalikes() throws {
+    let root = try Self.scratchDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let settingsURL = root.appending(path: "settings.json")
+    let path = Self.applicationsPath
+    let owned = Self.guarded(path)
+    let tail = "hook --provider codex --app-group 'g' --installation idlescreen-v1"
+    let lookalikes = [
+      "test ! -x '\(path)' || /usr/local/bin/mine",
+      "test ! -x '\(path)' || /usr/local/bin/mine \(tail)",
+      "test ! -x '\(Self.downloadsPath)' || '\(path)' \(tail)",
+      "test ! -x '\(path)' || '\(path)' \(tail) || /usr/local/bin/mine",
+      "test ! -x '\(path)' || '\(path)' \(tail); /usr/local/bin/mine",
+      "\(owned) && /usr/local/bin/mine",
+      "\(owned)\n/usr/local/bin/mine",
+      "test -x '\(path)' || '\(path)' \(tail)",
+      "test ! -x '\(path)' && '\(path)' \(tail)",
+      "test ! -x '\(path)' '||' '\(path)' \(tail)",
+      "test ! -x \"$(mine)\" || \"$(mine)\" \(tail)",
+      Self.guarded(path, "claude"),
+      "\(owned)0",
+    ]
+    try Self.write(lookalikes + [owned], events: ["Stop"], to: settingsURL)
+
+    try Self.manager(.codex, settingsURL, path).uninstall()
+
+    #expect(try Self.commands(settingsURL)["Stop"] == lookalikes)
+  }
+
+  @Test(
+    "an unguarded install for this executable still reads as installed and is left alone",
+    arguments: [IdleScreenAgentProvider.codex, .claude])
+  func unguardedInstallReadsAsInstalled(provider: IdleScreenAgentProvider) throws {
+    let root = try Self.scratchDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let settingsURL = root.appending(path: "settings.json")
+    try Self.write(
+      [Self.unguarded(Self.applicationsPath, provider.rawValue)],
+      events: Self.events(provider), to: settingsURL)
+    let original = try Data(contentsOf: settingsURL)
+
+    #expect(try Self.manager(provider, settingsURL, Self.applicationsPath).isInstalled())
+    #expect(!(try Self.manager(provider, settingsURL, Self.downloadsPath).isInstalled()))
+    #expect(try Data(contentsOf: settingsURL) == original)
+  }
+
+  @Test(
+    "reinstall upgrades unguarded hooks without duplicates and keeps other hooks",
+    arguments: [IdleScreenAgentProvider.codex, .claude])
+  func reinstallUpgradesUnguardedHooks(provider: IdleScreenAgentProvider) throws {
+    let root = try Self.scratchDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let settingsURL = root.appending(path: "settings.json")
+    try Self.write(
+      ["/usr/local/bin/mine", Self.unguarded(Self.applicationsPath, provider.rawValue)],
+      events: Self.events(provider), to: settingsURL)
+    let manager = Self.manager(provider, settingsURL, Self.applicationsPath)
+
+    try manager.install()
+    let once = try Data(contentsOf: settingsURL)
+    try manager.install()
+
+    #expect(try Data(contentsOf: settingsURL) == once)
+    #expect(try manager.isInstalled())
+    let expected = Self.guarded(
+      Self.applicationsPath, provider.rawValue, group: "'group.com.idlescreen.shared'")
+    let commands = try Self.commands(settingsURL)
+    #expect(Set(commands.keys) == Set(Self.events(provider)))
+    for (_, list) in commands {
+      #expect(list == ["/usr/local/bin/mine", expected])
+    }
+  }
+
+  @Test("the preview shows the guarded command")
+  func previewShowsGuardedCommand() throws {
+    let preview = try IdleScreenAgentHookConfigurationManager.preview(
+      provider: .codex,
+      executableURL: URL(fileURLWithPath: Self.applicationsPath),
+      appGroupIdentifier: "group.com.idlescreen.shared"
+    )
+
+    #expect(
+      preview.contains(
+        Self.guarded(Self.applicationsPath, group: "'group.com.idlescreen.shared'")))
+  }
+
+  /// The shells the tools use: Claude runs `sh -c`, Codex runs `$SHELL -lc`.
+  private static let shells: [[String]] =
+    [["/bin/sh", "-c"], ["/bin/zsh", "-lc"]]
+    + ["/opt/homebrew/bin/fish", "/usr/local/bin/fish"]
+    .filter { FileManager.default.isExecutableFile(atPath: $0) }
+    .map { [$0, "-lc"] }
+
+  private static let awkwardDirectory = #"It's $HOME a\b c\\d \' e"#
+  private static let awkwardGroup = #"group.it's $HOME a\b c\\d"#
+
+  /// Installs hooks for an executable under an awkward path and returns the written command.
+  private static func installedCommand(root: URL, executableURL: URL) throws -> String {
+    let settingsURL = root.appending(path: "settings.json")
+    let manager = IdleScreenAgentHookConfigurationManager(
+      provider: .codex,
+      settingsURL: settingsURL,
+      executableURL: executableURL,
+      appGroupIdentifier: awkwardGroup
+    )
+    try manager.install()
+    #expect(try manager.isInstalled())
+    return try #require(commands(settingsURL)["Stop"]?.first)
+  }
+
+  private static func run(
+    _ shell: [String], _ command: String, input: String, root: URL
+  ) throws -> (status: Int32, output: String, error: String) {
+    let inputURL = root.appending(path: "input")
+    let outputURL = root.appending(path: "output")
+    let errorURL = root.appending(path: "error")
+    try Data(input.utf8).write(to: inputURL)
+    try Data().write(to: outputURL)
+    try Data().write(to: errorURL)
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: shell[0])
+    process.arguments = Array(shell.dropFirst()) + [command]
+    process.environment = ["HOME": root.path, "ZDOTDIR": root.path, "PATH": "/usr/bin:/bin"]
+    process.standardInput = try FileHandle(forReadingFrom: inputURL)
+    process.standardOutput = try FileHandle(forWritingTo: outputURL)
+    process.standardError = try FileHandle(forWritingTo: errorURL)
+    try process.run()
+    process.waitUntilExit()
+    return (
+      process.terminationStatus,
+      try String(contentsOf: outputURL, encoding: .utf8),
+      try String(contentsOf: errorURL, encoding: .utf8)
+    )
+  }
+
+  @Test("a missing executable exits 0 and prints nothing", arguments: shells)
+  func missingExecutableIsQuiet(shell: [String]) throws {
+    let root = try Self.scratchDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let executableURL = root.appending(path: Self.awkwardDirectory)
+      .appending(path: "idlescreenctl")
+    let command = try Self.installedCommand(root: root, executableURL: executableURL)
+
+    let result = try Self.run(shell, command, input: "{}", root: root)
+
+    #expect(result.status == 0)
+    #expect(result.output.isEmpty)
+    #expect(result.error.isEmpty)
+  }
+
+  @Test("a present executable gets the arguments, input and exit status", arguments: shells)
+  func presentExecutableRunsUnchanged(shell: [String]) throws {
+    let root = try Self.scratchDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let directory = root.appending(path: Self.awkwardDirectory, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let executableURL = directory.appending(path: "idlescreenctl")
+    let stub = """
+      #!/bin/sh
+      printf '%s\\n' "$@" > "$0.args"
+      cat > "$0.stdin"
+      printf out
+      printf err >&2
+      exit 7
+      """
+    try Data(stub.utf8).write(to: executableURL)
+    try FileManager.default.setAttributes(
+      [.posixPermissions: 0o700], ofItemAtPath: executableURL.path)
+    let command = try Self.installedCommand(root: root, executableURL: executableURL)
+    let input = "{\"hook_event_name\":\"Stop\"}\nsecond line\n"
+
+    let result = try Self.run(shell, command, input: input, root: root)
+
+    #expect(result.status == 7)
+    #expect(result.output == "out")
+    #expect(result.error == "err")
+    let arguments = try String(
+      contentsOf: URL(fileURLWithPath: executableURL.path + ".args"), encoding: .utf8)
+    #expect(
+      arguments.split(separator: "\n").map(String.init) == [
+        "hook", "--provider", "codex", "--app-group", Self.awkwardGroup,
+        "--installation", "idlescreen-v1",
+      ])
+    let received = try String(
+      contentsOf: URL(fileURLWithPath: executableURL.path + ".stdin"), encoding: .utf8)
+    #expect(received == input)
   }
 }
