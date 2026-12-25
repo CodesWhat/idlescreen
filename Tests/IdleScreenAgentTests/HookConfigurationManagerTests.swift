@@ -273,6 +273,49 @@ struct HookConfigurationManagerTests {
     #expect(Set(commands["Stop"] ?? []) == ["/usr/local/bin/mine", lookalike])
   }
 
+  @Test(
+    "an apostrophe followed by a combining mark stays quoted and owned",
+    arguments: [
+      IdleScreenAgentProvider.codex, .claude,
+    ])
+  func combiningMarkAfterApostrophe(provider: IdleScreenAgentProvider) throws {
+    let root = try Self.scratchDirectory()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let settingsURL = root.appending(path: "settings.json")
+    let unrelated = "/usr/local/bin/mine"
+    let original: [String: Any] = [
+      "hooks": ["Stop": [["hooks": [["type": "command", "command": unrelated]]]]]
+    ]
+    try JSONSerialization.data(withJSONObject: original).write(to: settingsURL)
+    let path = "/Users/me/It'\u{301}s/idlescreenctl"
+    let manager = Self.manager(provider, settingsURL, path)
+
+    try manager.install()
+    try manager.install()
+
+    #expect(try manager.isInstalled())
+    let quoted = "'/Users/me/It'\\''\u{301}s/idlescreenctl'"
+    let expected = "test ! -x \(quoted) || \(quoted) hook "
+    let installed = try Self.commands(settingsURL)
+    #expect(!installed.isEmpty)
+    for (_, list) in installed {
+      let managed = list.filter { $0 != unrelated }
+      #expect(managed.count == 1)
+      #expect(managed.allSatisfy { $0.utf8.starts(with: expected.utf8) })
+    }
+
+    try manager.uninstall()
+
+    #expect(!(try manager.isInstalled()))
+    #expect(try Self.commands(settingsURL) == ["Stop": [unrelated]])
+
+    // The older format left that apostrophe unescaped.
+    try Self.write(
+      [Self.unguarded(path, provider.rawValue), unrelated], events: ["Stop"], to: settingsURL)
+    try manager.uninstall()
+    #expect(try Self.commands(settingsURL) == ["Stop": [unrelated]])
+  }
+
   @Test("symlinked settings are edited in place and the link survives")
   func symlinkedSettingsFollowLinks() throws {
     let fm = FileManager.default

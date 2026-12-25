@@ -68,7 +68,8 @@ struct SetupFlowView: View {
           isDevelopmentBuild: !StatusSummary.sharedContainerAvailable(
             hasSharedContainer: model.hasSharedContainer, bootstrap: cameraClient.bootstrapStatus),
           statusMessage: model.saverActionStatus,
-          errorMessage: model.lastError.map(UserFacingIssue.message(for:)),
+          errorMessage: (model.lastError ?? model.saverActionError).map(
+            UserFacingIssue.message(for:)),
           actions: SetupFlowActions(
             register: {
               navigation.setupSession.engage()

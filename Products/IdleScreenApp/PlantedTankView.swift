@@ -34,7 +34,7 @@ struct IdleScreenAquariumWorkspaceView: View {
         viewError = nil
       } catch {
         if target === editor.surface {
-          viewError = IdleScreenPlantedTankEditor.userMessage(for: error)
+          viewError = IdleScreenPlantedTankEditor.followMessage(for: error)
         }
       }
     }
@@ -179,9 +179,11 @@ struct IdleScreenAquariumWorkspaceView: View {
           HStack {
             Text(error).font(.callout).foregroundStyle(DesignPalette.danger)
             Spacer()
-            Button("Reopen tank") { Task { await editor.reloadCheckpoint() } }
-              .disabled(!editor.canReopen)
-              .help("Reloads the saved tank so changes can save again.")
+            if editor.errorMessage != nil {
+              Button("Reopen tank") { Task { await editor.reloadCheckpoint() } }
+                .disabled(!editor.canReopen)
+                .help("Reloads the saved tank so changes can save again.")
+            }
           }
           .padding()
         }

@@ -195,6 +195,8 @@ public struct IdleScreenAgentHookConfigurationManager: Sendable {
     // Generated shapes, the executable path and app group vary across installs:
     //   test ! -x <exe> || <exe> hook --provider <p> --app-group <g> --installation idlescreen-v1
     //   <exe> hook --provider <p> [--app-group <g>] --installation idlescreen-v1
+    // The older format didn't escape an apostrophe before a combining mark, so it may not parse.
+    if command == unguardedCommand { return true }
     guard let words = Self.shellWords(command) else { return false }
     // Rebuilding the guarded command and comparing all of it rejects any edit or addition.
     if words.count == 13 {
@@ -213,32 +215,32 @@ public struct IdleScreenAgentHookConfigurationManager: Sendable {
     var words: [String] = []
     var current = ""
     var inWord = false
-    var quote: Character?
+    var quote: Unicode.Scalar?
     var escaped = false
-    for character in command {
+    for scalar in command.unicodeScalars {
       if escaped {
-        current.append(character)
+        current.unicodeScalars.append(scalar)
         escaped = false
       } else if let open = quote {
-        if character == open {
+        if scalar == open {
           quote = nil
-        } else if character == "\\", open == "\"" {
+        } else if scalar == "\\", open == "\"" {
           escaped = true
         } else {
-          current.append(character)
+          current.unicodeScalars.append(scalar)
         }
-      } else if character == "'" || character == "\"" {
-        quote = character
+      } else if scalar == "'" || scalar == "\"" {
+        quote = scalar
         inWord = true
-      } else if character == "\\" {
+      } else if scalar == "\\" {
         escaped = true
         inWord = true
-      } else if character.isWhitespace {
+      } else if scalar.properties.isWhitespace {
         if inWord { words.append(current) }
         current = ""
         inWord = false
       } else {
-        current.append(character)
+        current.unicodeScalars.append(scalar)
         inWord = true
       }
     }
