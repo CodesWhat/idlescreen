@@ -188,32 +188,32 @@ public struct IdleScreenAgentHookConfigurationManager: Sendable {
     var words: [String] = []
     var current = ""
     var inWord = false
-    var quote: Character?
+    var quote: Unicode.Scalar?
     var escaped = false
-    for character in command {
+    for scalar in command.unicodeScalars {
       if escaped {
-        current.append(character)
+        current.unicodeScalars.append(scalar)
         escaped = false
       } else if let open = quote {
-        if character == open {
+        if scalar == open {
           quote = nil
-        } else if character == "\\", open == "\"" {
+        } else if scalar == "\\", open == "\"" {
           escaped = true
         } else {
-          current.append(character)
+          current.unicodeScalars.append(scalar)
         }
-      } else if character == "'" || character == "\"" {
-        quote = character
+      } else if scalar == "'" || scalar == "\"" {
+        quote = scalar
         inWord = true
-      } else if character == "\\" {
+      } else if scalar == "\\" {
         escaped = true
         inWord = true
-      } else if character.isWhitespace {
+      } else if scalar.properties.isWhitespace {
         if inWord { words.append(current) }
         current = ""
         inWord = false
       } else {
-        current.append(character)
+        current.unicodeScalars.append(scalar)
         inWord = true
       }
     }
@@ -268,6 +268,6 @@ public struct IdleScreenAgentHookConfigurationManager: Sendable {
   }
 
   private func shellQuote(_ value: String) -> String {
-    "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    "'" + value.replacingOccurrences(of: "'", with: "'\\''", options: .literal) + "'"
   }
 }
