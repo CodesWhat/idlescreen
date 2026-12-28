@@ -156,7 +156,7 @@ fi
 # Changes gate and tree receipt wiring. The gate must fail open, push runs
 # must always verify in full and record a receipt, and the required
 # build-and-test aggregate must keep reporting when the macOS job is skipped.
-reviewed_gate_sha="684a6b931e7802f1985e2cb4f6ea0c95861988e3"
+reviewed_gate_sha="9b49f002479b945204b61cc62c184f318b5de40c"
 ci_changes_block="$(sed -n '/^  changes:$/,/^  receipt-check:$/p' "$ci_workflow")"
 ci_receipt_check_block="$(sed -n '/^  receipt-check:$/,/^  macos-verify:$/p' "$ci_workflow")"
 ci_build_block="$(sed -n '/^  macos-verify:$/,/^    steps:$/p' "$ci_workflow")"

@@ -55,7 +55,7 @@ jobs:
       - name: Gate pull requests on Swift, project and dependency inputs
         id: native
         if: github.event_name == 'pull_request'
-        uses: CodesWhat/.github/actions/changes-gate@684a6b931e7802f1985e2cb4f6ea0c95861988e3
+        uses: CodesWhat/.github/actions/changes-gate@9b49f002479b945204b61cc62c184f318b5de40c
         with:
           patterns: |
             **
@@ -69,7 +69,7 @@ jobs:
       - name: Gate pull requests on website and docs inputs
         id: web
         if: github.event_name == 'pull_request'
-        uses: CodesWhat/.github/actions/changes-gate@684a6b931e7802f1985e2cb4f6ea0c95861988e3
+        uses: CodesWhat/.github/actions/changes-gate@9b49f002479b945204b61cc62c184f318b5de40c
         with:
           patterns: |
             website/**
@@ -111,7 +111,7 @@ jobs:
       - name: Look for a verified receipt for this tree
         id: receipt
         if: github.event_name == 'pull_request'
-        uses: CodesWhat/.github/actions/tree-receipt/verify@684a6b931e7802f1985e2cb4f6ea0c95861988e3
+        uses: CodesWhat/.github/actions/tree-receipt/verify@9b49f002479b945204b61cc62c184f318b5de40c
 
   macos-verify:
     name: macos-verify
@@ -572,4 +572,4 @@ jobs:
           persist-credentials: false
 
       - name: Record the tree receipt
-        uses: CodesWhat/.github/actions/tree-receipt/record@684a6b931e7802f1985e2cb4f6ea0c95861988e3
+        uses: CodesWhat/.github/actions/tree-receipt/record@9b49f002479b945204b61cc62c184f318b5de40c
