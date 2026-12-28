@@ -49,7 +49,7 @@ p { margin: 0 0 1rem; }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font: 400 1.1rem var(--mono); }
 .brand img { border-radius: 7px; }
 .site-header nav { display: flex; flex-wrap: wrap; gap: 4px 20px; }
-.site-header nav a { color: var(--muted); text-decoration: none; font-size: 0.95rem; padding: 10px 0; }
+.site-header nav a { color: var(--muted); text-decoration: none; font-size: 0.95rem; padding: 10px 0; white-space: nowrap; }
 .site-header nav a:hover { color: var(--fg); }
 
 .hero { display: grid; grid-template-columns: 1.4fr 1fr; gap: 56px; align-items: center; padding: 88px 0 80px; }
@@ -63,7 +63,8 @@ p { margin: 0 0 1rem; }
 .button.primary:hover { filter: brightness(1.08); }
 .cmd { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 10px; padding: 8px 8px 8px 16px; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; max-width: 520px; }
 .hero > *, .section > *, .footer-grid > * { min-width: 0; }
-.cmd code { min-width: 0; background: none; padding: 0; font-size: 0.85rem; overflow-wrap: anywhere; }
+.cmd code { min-width: 0; background: none; padding: 0; font-size: 0.85rem; overflow-x: auto; }
+.cmd code span, .nowrap { white-space: nowrap; }
 .copy { flex: none; min-height: 44px; min-width: 64px; padding: 0 14px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; font: 500 0.85rem var(--sans); cursor: pointer; }
 .copy:hover { border-color: var(--accent); }
 .copy-error { margin: 0; font-size: 0.9rem; }
@@ -127,4 +128,16 @@ p { margin: 0 0 1rem; }
   .site-header nav a:not(:nth-last-child(-n+2)) { display: none; }
   .defs > div { grid-template-columns: 1fr; gap: 2px; }
 }
+@media (max-width: 440px) {
+  .cmd { flex-direction: column; align-items: stretch; padding: 14px 8px 8px; }
+  .cmd code { padding-inline: 8px; }
+}
+@media (max-width: 360px) {
+  .header-row { gap: 8px; }
+  .header-row .brand { gap: 8px; }
+  .site-header nav { flex-wrap: nowrap; gap: 10px; }
+  .site-header nav a { font-size: 0.9rem; }
+}
+.not-found { padding-block: 72px 96px; }
+.not-found h1 { font-size: clamp(2rem, 5vw, 3rem); }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

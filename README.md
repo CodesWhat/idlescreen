@@ -209,11 +209,6 @@ and security design are in the [security assurance case](docs/SECURITY_ASSURANCE
 
 - [dilated](https://dilated.app) keeps your Mac awake from the menu bar.
 - [mouthtype](https://mouthtype.app) is local dictation for Mac.
-- [drydock](https://github.com/CodesWhat/drydock) manages containerized app
-  updates.
-- [sockguard](https://github.com/CodesWhat/sockguard) protects Docker sockets.
-- [portwing](https://github.com/CodesWhat/portwing) exposes local services
-  through secure tunnels.
 
 [CodesWhat](https://codeswhat.com): small, sharp tools from one developer and
 a lot of agents.

@@ -127,6 +127,21 @@ test.describe('search', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
+  for (const term of ['camera', 'uninstall', 'hooks']) {
+    test(`"${term}" finds guides and never the changelog`, async ({ page }) => {
+      await page.goto('/docs');
+      await page.locator('#nd-sidebar').getByRole('button', { name: /search/i }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('combobox').fill(term);
+      await expect(dialog.getByRole('option').first()).toBeVisible();
+      await expect(dialog.getByRole('option').filter({ hasText: /changelog/i })).toHaveCount(0);
+      const index = await (await page.request.get('/docs/api/search')).text();
+      expect(index).not.toContain('"/changelog');
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#nd-sidebar a[href="/docs/changelog"]')).toBeVisible();
+    });
+  }
+
   test('closes on Escape', async ({ page }) => {
     await page.goto('/docs');
     await page.locator('#nd-sidebar').getByRole('button', { name: /search/i }).click();

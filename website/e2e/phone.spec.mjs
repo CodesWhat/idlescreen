@@ -71,7 +71,56 @@ for (const width of [390, 320]) {
         const frame = node.closest('.cmd').getBoundingClientRect();
         return node.scrollWidth <= node.clientWidth + 1 && box.right <= frame.right && box.left >= frame.left;
       })).toBe(true);
+      // Every word is in one piece: the command only wraps at spaces.
+      expect(await code.evaluate(node => {
+        const text = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+        const split = [];
+        while (text.nextNode()) {
+          for (const match of text.currentNode.data.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(text.currentNode, match.index);
+            range.setEnd(text.currentNode, match.index + match[0].length);
+            if (range.getClientRects().length !== 1) split.push(match[0]);
+          }
+        }
+        return split;
+      })).toEqual([]);
     }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
+for (const path of ['/', '/docs', '/no-such-page']) {
+  test(`the header links of ${path} stay on one line at 320px`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 780 });
+    await page.goto(path);
+    await page.evaluate(() => document.fonts.ready);
+    const links = await page.locator('header nav a:visible').evaluateAll(nodes => nodes.map(node => {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const lines = new Set([...range.getClientRects()].map(rect => Math.round(rect.y)));
+      const box = node.getBoundingClientRect();
+      return { lines: lines.size, top: Math.round(box.y), right: box.right };
+    }));
+    expect(links).toHaveLength(2);
+    expect(links.map(link => link.lines)).toEqual([1, 1]);
+    expect(links[0].top).toBe(links[1].top);
+    expect(links[1].right).toBeLessThanOrEqual(320);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
+for (const scheme of ['light', 'dark']) {
+  test(`the site 404 page fits a phone and links home and to the docs in ${scheme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 320, height: 780 });
+    const response = await page.goto('/no/such/page');
+    expect(response.status()).toBe(404);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+    await expect(page.getByRole('link', { name: 'Read the docs' })).toHaveAttribute('href', '/docs');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await page.getByRole('link', { name: 'Go to the home page' }).click();
+    await expect(page).toHaveURL(/\/$/);
   });
 }
 
