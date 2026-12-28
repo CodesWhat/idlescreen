@@ -233,3 +233,19 @@ test.describe('analytics', () => {
     expect(new Set(pairs.map(pair => pair.join(':'))).size).toBe(pairs.length);
   });
 });
+
+for (const width of [390, 1360]) {
+  for (const colorScheme of ['light', 'dark']) {
+    test(`the footer analytics notice fits at ${width}px in ${colorScheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme });
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/');
+      const note = page.locator('.site-footer .analytics-note');
+      await expect(note).toBeVisible();
+      await expect(note).toContainText('Do Not Track or Global Privacy Control');
+      const box = await note.boundingBox();
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+    });
+  }
+}
