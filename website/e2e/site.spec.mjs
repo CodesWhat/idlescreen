@@ -243,6 +243,8 @@ for (const width of [390, 1360]) {
       const note = page.locator('.site-footer .analytics-note');
       await expect(note).toBeVisible();
       await expect(note).toContainText('Do Not Track or Global Privacy Control');
+      await expect(note).toContainText('cookieless PostHog analytics');
+      await expect(note).toContainText('PostHog hashes your IP address');
       const box = await note.boundingBox();
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
