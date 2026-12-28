@@ -27,6 +27,13 @@ export function Footer() {
             Free software under the <a href={GITHUB_LICENSE_URL}>MIT License</a>. © {YEAR}{" "}
             CodesWhat.
           </p>
+          <p className="fnote analytics-note">
+            This site uses cookieless PostHog analytics to record page views and exits and page
+            performance, with the referring domain and any campaign labels in the address. It's off if
+            your browser sends Do Not Track or Global Privacy Control. To count daily visitors,
+            PostHog hashes your IP address and browser's user agent with a salt that changes every
+            day, and doesn't keep either one with the event.
+          </p>
         </div>
         <nav aria-label="Project links">
           <p className="fh">Project</p>
