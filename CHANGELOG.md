@@ -27,6 +27,7 @@ All notable changes to idlescreen are documented here. The project follows
 - Coming back from Camera Privacy with Settings open no longer cuts the camera helper's restart short.
 - Studio's list of Auto Cycle patterns no longer includes Pixel Materials, which Auto Cycle skips.
 - The `idlescreenctl` examples in the docs now include the `--app-group` option every command needs.
+- The docs and website fit 320px phones, docs search leaves out the changelog, missing pages have a 404 page and the build guide includes SwiftLint.
 - The menu bar menu no longer shows two divider lines above Quit when setup is finished.
 - First-run setup no longer gets stuck on "Checking camera…". The camera step offers Allow camera, or says when Login Items or Diagnostics is needed.
 - The screen saver no longer shows an "IdleScreen / modern extension" label on your displays.
