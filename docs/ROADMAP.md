@@ -8,6 +8,16 @@ Pixel Materials, Saved Looks, and optional local agent signals are implemented.
 This roadmap tracks the current release and the compatibility work that remains
 useful after it ships.
 
+## Next release
+
+Merged on the development branch and not released yet. The
+[changelog](../CHANGELOG.md#unreleased) has the full list.
+
+- Settings says when a change couldn't be saved, and undoes it. When the screen saver can't be started, set up or repaired, the app says so and links to Diagnostics.
+- Choose a camera from the sample preview without turning one on.
+- `idlescreenctl` has `--help` and explains failures in one line, and Claude and Codex hooks installed from now on do nothing if IdleScreen is deleted.
+- Settings no longer offers Off-world. A saved Off-world setting shows as Drain.
+
 ## v0.7.0
 
 Build 73 shipped on December 20, 2026. See the

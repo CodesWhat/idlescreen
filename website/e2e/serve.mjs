@@ -57,7 +57,10 @@ const server = createServer(async (request, response) => {
     if (docsNotFound && new URL(request.url, 'http://127.0.0.1').pathname.startsWith('/docs/')) {
       send(404, docsNotFound, types['.html'], docsHeaders);
     } else {
-      send(404, 'Not found');
+      // Vercel serves the output directory's 404.html for a missing page.
+      const siteNotFound = await readFile(join(distRoot, '404.html')).catch(() => null);
+      if (siteNotFound) send(404, siteNotFound, types['.html']);
+      else send(404, 'Not found');
     }
   }
 });
