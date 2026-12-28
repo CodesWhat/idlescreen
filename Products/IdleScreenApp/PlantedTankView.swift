@@ -175,18 +175,9 @@ struct IdleScreenAquariumWorkspaceView: View {
             .background(DesignPalette.surface)
           }
         }
-        if let error = editor.errorMessage ?? viewError {
-          HStack {
-            Text(error).font(.callout).foregroundStyle(DesignPalette.danger)
-            Spacer()
-            if editor.errorMessage != nil {
-              Button("Reopen tank") { Task { await editor.reloadCheckpoint() } }
-                .disabled(!editor.canReopen)
-                .help("Reloads the saved tank so changes can save again.")
-            }
-          }
-          .padding()
-        }
+        PlantedTankErrorBar(
+          editorError: editor.errorMessage, viewError: viewError, canReopen: editor.canReopen,
+          reopen: { Task { await editor.reloadCheckpoint() } })
       }
     }
     .onChange(of: ObjectIdentifier(editor.surface)) {
@@ -202,6 +193,31 @@ struct IdleScreenAquariumWorkspaceView: View {
     }
     .task { await editor.activate() }
     .onDisappear { Task { await editor.deactivate() } }
+  }
+}
+
+struct PlantedTankErrorBar: View {
+  let editorError: String?
+  let viewError: String?
+  let canReopen: Bool
+  let reopen: () -> Void
+
+  var message: String? { editorError ?? viewError }
+  var offersReopen: Bool { editorError != nil }
+
+  var body: some View {
+    if let message {
+      HStack {
+        Text(message).font(.callout).foregroundStyle(DesignPalette.danger)
+        Spacer()
+        if offersReopen {
+          Button("Reopen tank", action: reopen)
+            .disabled(!canReopen)
+            .help("Reloads the saved tank so changes can save again.")
+        }
+      }
+      .padding()
+    }
   }
 }
 

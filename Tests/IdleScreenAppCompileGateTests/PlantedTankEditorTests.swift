@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import IdleScreenRenderer
+import SwiftUI
 import Testing
 import WebKit
 
@@ -1041,6 +1042,52 @@ struct PlantedTankEditorTests {
         try await first.surface.exportTank(id: "planted-tank", name: "Planted tank") == retained)
       #expect(first.surface.state == .running)
     }
+  }
+}
+
+@Suite("Planted tank error bar")
+@MainActor
+struct PlantedTankErrorBarTests {
+  private static func bar(
+    editor: String?, view: String?, canReopen: Bool = true
+  ) -> PlantedTankErrorBar {
+    PlantedTankErrorBar(editorError: editor, viewError: view, canReopen: canReopen, reopen: {})
+  }
+
+  private static func pixels(_ bar: PlantedTankErrorBar) throws -> Data {
+    let view = NSHostingView(rootView: bar)
+    view.appearance = NSAppearance(named: .aqua)
+    view.setFrameSize(NSSize(width: 600, height: 80))
+    view.layoutSubtreeIfNeeded()
+    let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+    view.cacheDisplay(in: view.bounds, to: bitmap)
+    return try #require(bitmap.tiffRepresentation)
+  }
+
+  @Test func anEditorErrorWinsAndOffersReopen() {
+    let bar = Self.bar(editor: "Save failed.", view: "Follow failed.")
+    #expect(bar.message == "Save failed.")
+    #expect(bar.offersReopen)
+  }
+
+  @Test func aFailedFollowNeverOffersReopen() {
+    let bar = Self.bar(editor: nil, view: "Follow failed.")
+    #expect(bar.message == "Follow failed.")
+    #expect(!bar.offersReopen)
+  }
+
+  @Test func noErrorShowsNoBar() {
+    let bar = Self.bar(editor: nil, view: nil)
+    #expect(bar.message == nil)
+    #expect(!bar.offersReopen)
+    #expect(NSHostingView(rootView: bar).fittingSize.height == 0)
+  }
+
+  @Test func aTankThatCannotReopenShowsADisabledButton() throws {
+    let enabled = try Self.pixels(Self.bar(editor: "Save failed.", view: nil))
+    let disabled = try Self.pixels(Self.bar(editor: "Save failed.", view: nil, canReopen: false))
+    #expect(try Self.pixels(Self.bar(editor: "Save failed.", view: nil)) == enabled)
+    #expect(disabled != enabled)
   }
 }
 

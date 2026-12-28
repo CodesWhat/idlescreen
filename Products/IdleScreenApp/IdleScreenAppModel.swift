@@ -292,6 +292,9 @@ final class IdleScreenAppModel {
   /// saver action that failed stands in until the next one, and a failed save until one succeeds.
   var reportedError: String? { lastError ?? saverActionError ?? configurationSaveFailure }
 
+  /// What Setup shows. Its own status checks clear `lastError`, so a failed action stands in. Save failures aren't part of Setup.
+  var setupError: String? { lastError ?? saverActionError }
+
   /// The first of those failures that the save notice in Settings doesn't already state.
   var errorBeyondSaveNotice: String? {
     let stated = [configurationLoadFailure, configurationSaveFailure]
