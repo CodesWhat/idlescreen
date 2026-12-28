@@ -31,6 +31,13 @@ All notable changes to idlescreen are documented here. The project follows
 - Studio's list of Auto Cycle patterns no longer includes Pixel Materials, which Auto Cycle skips.
 - The `idlescreenctl` examples in the docs now include the `--app-group` option every command needs.
 - The menu bar menu no longer shows two divider lines above Quit when setup is finished.
+- First-run setup no longer gets stuck on "Checking camera…". The camera step offers Allow camera, or says when Login Items or Diagnostics is needed.
+- The screen saver no longer shows an "IdleScreen / modern extension" label on your displays.
+- A preview that can't start is readable in light mode and says what to do.
+- Settings and the gallery no longer say setup is unfinished while the check is running or after it fails, and Finish Mac Setup in the gallery opens setup directly.
+- A saved tank that can't be read or is too big now offers Show in Finder and says how to start a new one.
+- The menu bar menu offers Choose IdleScreen in Settings when another screen saver is selected.
+- VoiceOver now names the animal on the tank's buttons, and the camera card says Open Diagnostics.
 - Setup now keeps showing why registering or opening Screen Saver Settings failed after you switch back to the app.
 - Claude and Codex hooks installed from now on do nothing, instead of failing on every event, if IdleScreen is deleted. Hooks you already have need Uninstall hooks, then Install hooks.
 

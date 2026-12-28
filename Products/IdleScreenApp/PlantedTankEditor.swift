@@ -24,7 +24,11 @@ final class IdleScreenPlantedTankEditor {
   }
   private(set) var surface = IdleScreenAquariumWebSurface()
   private(set) var snapshot: IdleScreenAquariumWebSurface.EditorSnapshot?
-  private(set) var errorMessage: String?
+  private(set) var errorMessage: String? {
+    didSet { if errorMessage == nil { damagedFileURL = nil } }
+  }
+  /// The saved tank file, while the current error says it can't be read. The tank screen offers to show it in Finder.
+  private(set) var damagedFileURL: URL?
   private(set) var isBusy = false
   private(set) var savedAt: Date?
   @ObservationIgnored private let store: IdleScreenPlantedTankStore?
@@ -97,6 +101,8 @@ final class IdleScreenPlantedTankEditor {
     // The raw text can name a file, so it stays private in the log.
     Self.logger.error("Tank error: \(String(describing: error), privacy: .private)")
     errorMessage = Self.userMessage(for: error)
+    let damaged = (error as? IdleScreenPlantedTankStore.StoreError)?.isDamagedFile == true
+    damagedFileURL = damaged ? store?.fileURL : nil
   }
 
   /// Starts a paused surface animating, or with Reduce Motion on, draws one frame and leaves
@@ -268,6 +274,8 @@ final class IdleScreenPlantedTankEditor {
         }
         snapshot = try await surface.beginEditing()
       }
+      // A damaged file left nothing to edit. Keep saying so instead of replacing it with a generic error.
+      if snapshot == nil, damagedFileURL != nil { return }
       guard snapshot != nil else { throw IdleScreenAquariumWebSurface.SurfaceError.invalidState }
       guard wantsVisible else { return }
       try await startMotion(surface)

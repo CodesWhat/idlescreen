@@ -7,7 +7,10 @@ import IdleScreenCore
 import IdleScreenDisplay
 import IdleScreenRenderer
 import MetalKit
+import OSLog
 import SwiftUI
+
+private let previewLogger = Logger(subsystem: "com.idlescreen.app", category: "Preview")
 
 #if !IDLESCREEN_APP_COMPILE_GATE
   @main
@@ -2173,17 +2176,17 @@ struct IdleScreenMetalPreview: View {
 
       switch status.state {
       case .initializing:
-        rendererStatusView(
+        IdleScreenRendererStatusView(
           title: "Starting renderer…",
           message: nil,
           systemImage: "hourglass"
         )
       case .live:
         EmptyView()
-      case .failed(let message):
-        rendererStatusView(
+      case .failed:
+        IdleScreenRendererStatusView(
           title: "Metal preview unavailable",
-          message: message,
+          message: IdleScreenRendererStatusView.failedMessage,
           systemImage: "exclamationmark.triangle.fill"
         )
       }
@@ -2196,11 +2199,18 @@ struct IdleScreenMetalPreview: View {
     }
   }
 
-  private func rendererStatusView(
-    title: String,
-    message: String?,
-    systemImage: String
-  ) -> some View {
+}
+
+/// What the preview shows while the renderer is starting or after it failed. The ground is dark in both appearances, so the
+/// inks on it resolve dark too.
+struct IdleScreenRendererStatusView: View {
+  static let failedMessage = "Quit IdleScreen and open it again."
+
+  let title: String
+  let message: String?
+  let systemImage: String
+
+  var body: some View {
     VStack(spacing: 9) {
       Image(systemName: systemImage)
         .font(.title2)
@@ -2220,6 +2230,7 @@ struct IdleScreenMetalPreview: View {
     .padding(20)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(DesignPalette.previewGround)
+    .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .combine)
   }
 }
@@ -2315,6 +2326,8 @@ private struct IdleScreenMetalViewHost: NSViewRepresentable {
     } catch {
       context.coordinator.renderer = nil
       metalView.isPaused = true
+      previewLogger.error(
+        "Renderer failed to start: \(error.localizedDescription, privacy: .public)")
       status.publish(.failed(error.localizedDescription))
     }
     return metalView

@@ -1,4 +1,5 @@
 import AppKit
+import IdleScreenCamera
 import SwiftUI
 import Testing
 
@@ -16,6 +17,8 @@ struct SetupFlowRenderTests {
     let primary: String
     var offersSkip = false
     var developmentBuild = false
+    var cameraCheck = SetupCameraCheck.idle
+    var primaryEnabled = true
   }
 
   private static func inputs(
@@ -42,6 +45,25 @@ struct SetupFlowRenderTests {
       name: "3-camera-blocked", inputs: inputs(registered: true, selected: true, camera: .blocked),
       current: .camera, primary: "Open camera privacy", offersSkip: true),
     Scene(
+      name: "3-camera-checking",
+      inputs: inputs(registered: true, selected: true, camera: .unknown),
+      current: .camera, primary: "Checking camera…", offersSkip: true, cameraCheck: .pending,
+      primaryEnabled: false),
+    Scene(
+      name: "3-camera-unchecked",
+      inputs: inputs(registered: true, selected: true, camera: .unknown),
+      current: .camera, primary: "Allow camera", offersSkip: true),
+    Scene(
+      name: "3-camera-login-items",
+      inputs: inputs(registered: true, selected: true, camera: .unknown),
+      current: .camera, primary: "Open Login Items", offersSkip: true,
+      cameraCheck: .needsLoginItemApproval),
+    Scene(
+      name: "3-camera-diagnostics",
+      inputs: inputs(registered: true, selected: true, camera: .unknown),
+      current: .camera, primary: "Open Diagnostics", offersSkip: true,
+      cameraCheck: .needsDiagnostics),
+    Scene(
       name: "4-done", inputs: inputs(registered: true, selected: true, camera: .authorized),
       current: nil, primary: "Choose Screen Saver"),
     Scene(
@@ -51,7 +73,8 @@ struct SetupFlowRenderTests {
     Scene(
       name: "1-register-dev-build",
       inputs: inputs(registered: false, selected: false, camera: .unknown),
-      current: .register, primary: "Register IdleScreen", developmentBuild: true),
+      current: .register, primary: "Register IdleScreen", developmentBuild: true,
+      primaryEnabled: false),
     Scene(
       name: "error-registration",
       inputs: inputs(registered: false, selected: false, camera: .unknown),
@@ -77,23 +100,68 @@ struct SetupFlowRenderTests {
       let progress = SetupProgress(scene.inputs)
       let card = SetupCardModel(
         progress: progress, cameraAccess: scene.inputs.cameraAccess, isRegistering: false,
-        isDevelopmentBuild: scene.developmentBuild)
+        cameraCheck: scene.cameraCheck, isDevelopmentBuild: scene.developmentBuild)
       #expect(progress.current == scene.current, "\(scene.name) current step")
       #expect(card.primaryTitle == scene.primary, "\(scene.name) primary action")
-      #expect(card.primaryEnabled == !scene.developmentBuild, "\(scene.name) primary enabled")
+      #expect(card.primaryEnabled == scene.primaryEnabled, "\(scene.name) primary enabled")
       #expect((card.notice != nil) == scene.developmentBuild, "\(scene.name) dev notice")
       #expect(card.offersSkip == scene.offersSkip, "\(scene.name) skip")
       #expect(card.offersLater == (scene.current != nil), "\(scene.name) later")
     }
   }
 
-  @Test("the camera step waits for macOS to report access before offering Allow")
-  func cameraUnknownDisablesAllow() {
-    let progress = SetupProgress(Self.inputs(registered: true, selected: true, camera: .unknown))
-    let card = SetupCardModel(progress: progress, cameraAccess: .unknown, isRegistering: false)
-    #expect(progress.current == .camera)
+  private static func unknownCameraCard(_ check: SetupCameraCheck) -> SetupCardModel {
+    SetupCardModel(
+      progress: SetupProgress(inputs(registered: true, selected: true, camera: .unknown)),
+      cameraAccess: .unknown, isRegistering: false, cameraCheck: check)
+  }
+
+  @Test("the camera step waits, disabled, only while a check can answer")
+  func pendingCameraCheckDisablesAllow() {
+    let card = Self.unknownCameraCard(.pending)
     #expect(card.primaryTitle == "Checking camera…")
     #expect(!card.primaryEnabled)
+    #expect(card.offersSkip)
+  }
+
+  @Test("with nothing checking, the camera step offers Allow camera")
+  func idleCameraCheckOffersAllow() {
+    let card = Self.unknownCameraCard(.idle)
+    #expect(card.primaryTitle == "Allow camera")
+    #expect(card.primaryEnabled)
+    #expect(card.detail.hasPrefix("Optional."))
+  }
+
+  @Test("a helper waiting on approval says so and names Login Items")
+  func approvalNamesLoginItems() {
+    let card = Self.unknownCameraCard(.needsLoginItemApproval)
+    #expect(card.primaryTitle == "Open Login Items")
+    #expect(card.primaryEnabled)
+    #expect(card.detail.contains("Turn on IdleScreen in Login Items"))
+  }
+
+  @Test("a check only Diagnostics can fix names Diagnostics")
+  func brokenHelperNamesDiagnostics() {
+    let card = Self.unknownCameraCard(.needsDiagnostics)
+    #expect(card.primaryTitle == "Open Diagnostics")
+    #expect(card.primaryEnabled)
+  }
+
+  @Test("the camera check follows the pending request and the recommended repair")
+  func cameraCheckMapping() {
+    let check = SetupFlowView.cameraCheck(isPending:repair:replacesHelper:)
+    let diagnostics = CameraAgentReadinessRepair.openRepairSurface(.cameraAgentDiagnostics)
+    #expect(check(true, .registerAgent, false) == .pending)
+    #expect(check(false, .registerAgent, false) == .idle)
+    // A check that failed or timed out leaves a retry, never a disabled button.
+    #expect(check(false, .refresh(.identity), true) == .idle)
+    #expect(check(false, .refresh(.control), false) == .idle)
+    #expect(check(false, nil, false) == .idle)
+    #expect(
+      check(false, .openRepairSurface(.backgroundItemsSettings), false) == .needsLoginItemApproval)
+    #expect(check(false, diagnostics, false) == .needsDiagnostics)
+    // The click replaces a stale helper itself, so it still just asks.
+    #expect(check(false, diagnostics, true) == .idle)
   }
 
   @Test("denied camera is fixable in Privacy, restricted is a policy block with no primary action")
@@ -176,6 +244,7 @@ struct SetupFlowRenderTests {
         SetupFlowContent(
           progress: SetupProgress(scene.inputs),
           cameraAccess: scene.inputs.cameraAccess,
+          cameraCheck: scene.cameraCheck,
           isDevelopmentBuild: scene.developmentBuild,
           statusMessage: scene.status,
           errorMessage: scene.error

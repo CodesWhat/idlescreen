@@ -197,7 +197,6 @@ final class IdleScreenSaverView: ScreenSaverView {
   private var hasScheduledInitialLayoutRecoveryDraw = false
   private let gradientLayer = CAGradientLayer()
   private let glyphLayer = CATextLayer()
-  private let titleLayer = CATextLayer()
   private let agentFallbackLayer = CATextLayer()
   private let isPreviewMode: Bool
   #if IDLESCREEN_SYNTHETIC_HOSTED_GATE
@@ -744,12 +743,6 @@ final class IdleScreenSaverView: ScreenSaverView {
       dx: bounds.width * 0.06,
       dy: bounds.height * 0.08
     )
-    titleLayer.frame = NSRect(
-      x: 24,
-      y: 20,
-      width: max(0, bounds.width - 48),
-      height: 28
-    )
     agentFallbackLayer.frame = NSRect(
       x: 24,
       y: 48,
@@ -782,14 +775,6 @@ final class IdleScreenSaverView: ScreenSaverView {
     glyphLayer.opacity = 0.72
     glyphLayer.zPosition = 11
     layer.addSublayer(glyphLayer)
-
-    titleLayer.string = "IdleScreen  /  modern extension"
-    titleLayer.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .semibold)
-    titleLayer.fontSize = 12
-    titleLayer.foregroundColor = NSColor.white.withAlphaComponent(0.72).cgColor
-    titleLayer.alignmentMode = .left
-    titleLayer.zPosition = 12
-    layer.addSublayer(titleLayer)
 
     agentFallbackLayer.font = NSFont.monospacedSystemFont(ofSize: 12, weight: .semibold)
     agentFallbackLayer.fontSize = 12
@@ -1243,7 +1228,6 @@ final class IdleScreenSaverView: ScreenSaverView {
   private func refreshLayerContentsScale() {
     let scale = backingScaleProvider(window)
     glyphLayer.contentsScale = scale
-    titleLayer.contentsScale = scale
     agentFallbackLayer.contentsScale = scale
   }
 

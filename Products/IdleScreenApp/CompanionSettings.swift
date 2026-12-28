@@ -49,6 +49,12 @@ struct CompanionSettings: View {
   @Environment(IdleScreenCompanionNavigation.self) private var navigation
   @Environment(IdleScreenAppModel.self) private var model
   @AppStorage(IdleScreenSetupStore.completedKey) private var setupCompleted = false
+  /// Lets a render show a setup state without a status check.
+  private let setupStateOverride: SaverSetupState?
+
+  init(setupStateOverride: SaverSetupState? = nil) {
+    self.setupStateOverride = setupStateOverride
+  }
 
   var body: some View {
     @Bindable var navigation = navigation
@@ -105,9 +111,14 @@ struct CompanionSettings: View {
   }
 
   private var general: some View {
-    let registered = model.registrationAssessment.isCurrentBuild
-    let selected = model.selection?.isSelectedEverywhere == true
-    let ready = selected && registered
+    let setup = setupStateOverride ?? SaverSetupState(model: model)
+    let description =
+      switch setup {
+      case .checking, .unavailable: setup.statusText ?? ""
+      case .ready: "IdleScreen is your Mac’s screen saver."
+      case .notSelected: "Choose IdleScreen in macOS Screen Saver settings."
+      case .notRegistered: "Connect IdleScreen to macOS to finish setup."
+      }
     return VStack(alignment: .leading, spacing: 20) {
       Text("General").font(DesignFont.display())
       HStack(spacing: 18) {
@@ -115,20 +126,12 @@ struct CompanionSettings: View {
           width: 160, height: 80)
         VStack(alignment: .leading, spacing: 6) {
           Text(model.configuration.saver.title).font(DesignFont.sans(18, .semibold))
-          Text(
-            ready
-              ? "IdleScreen is your Mac’s screen saver."
-              : registered
-                ? "Choose IdleScreen in macOS Screen Saver settings."
-                : "Connect IdleScreen to macOS to finish setup."
-          )
-          .foregroundStyle(DesignPalette.ink2)
+          Text(description)
+            .foregroundStyle(DesignPalette.ink2)
         }
       }
-      if !ready {
-        Button("Finish Mac Setup") {
-          navigation.showSetup()
-        }.buttonStyle(.designPrimary)
+      if let title = setup.actionTitle {
+        Button(title) { setup.perform(in: navigation) }.buttonStyle(.designPrimary)
       }
       if let error = model.errorBeyondSaveNotice {
         DesignNotice(kind: .attention, text: UserFacingIssue.message(for: error))

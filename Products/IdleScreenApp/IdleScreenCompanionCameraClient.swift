@@ -701,6 +701,14 @@ final class IdleScreenCompanionCameraClient {
     return stateMachine.snapshot.recommendedRepair
   }
 
+  /// True while something that can report camera access is on its way: a request to the enabled helper, or a helper
+  /// replacement. Setup says "Checking camera…" only then.
+  var isCameraAccessCheckPending: Bool {
+    cameraAgentRepairState.isInProgress
+      || stateMachine.snapshot.serviceRegistration == .enabled
+        && (controlRequestIsPending || diagnosticRequestIsPending)
+  }
+
   var isCameraAgentReplacementRecommended: Bool {
     guard stateMachine.snapshot.serviceRegistration == .enabled else {
       return false

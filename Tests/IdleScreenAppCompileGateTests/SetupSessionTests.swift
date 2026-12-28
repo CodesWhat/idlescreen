@@ -242,13 +242,14 @@ struct CameraCardGuidanceTests {
     }
   }
 
-  @Test("a runtime fault with access granted or unknown opens Settings")
+  @Test("a runtime fault with access granted or unknown opens Diagnostics")
   func runtimeFault() {
     for authorization in [CameraAgentAuthorizationObservation.unknown, .observed(.authorized)] {
       let card = CameraCardGuidance.make(authorization: authorization, setupCompleted: true)
       #expect(card.title == "The camera isn't working")
       #expect(card.action == .openStatus)
-      #expect(card.actionTitle == "Open Settings")
+      #expect(card.actionTitle == "Open Diagnostics")
+      #expect(card.detail == "Open Diagnostics to check it.")
     }
   }
 

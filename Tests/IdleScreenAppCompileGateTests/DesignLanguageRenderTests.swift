@@ -327,6 +327,144 @@ struct DesignLanguageRenderTests {
     }
   }
 
+  @Test("the renderer status reads on its dark ground in a light appearance")
+  func rendererStatusStaysDark() throws {
+    let size = NSSize(width: 480, height: 270)
+    var bitmaps: [Bool: NSBitmapImageRep] = [:]
+    for dark in [false, true] {
+      let view = NSHostingView(
+        rootView: IdleScreenRendererStatusView(
+          title: "Metal preview unavailable",
+          message: IdleScreenRendererStatusView.failedMessage,
+          systemImage: "exclamationmark.triangle.fill"
+        )
+        .frame(width: size.width, height: size.height)
+        .environment(\.colorScheme, dark ? .dark : .light))
+      let window = NSWindow(
+        contentRect: NSRect(origin: .zero, size: size), styleMask: [], backing: .buffered,
+        defer: false)
+      window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      window.contentView = view
+      view.setFrameSize(size)
+      view.layoutSubtreeIfNeeded()
+      let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+      view.cacheDisplay(in: view.bounds, to: bitmap)
+      try Self.save(bitmap, name: "renderer-failed-\(dark ? "dark" : "light")")
+      bitmaps[dark] = bitmap
+    }
+    let light = try #require(bitmaps[false])
+    #expect(Self.differingFraction(light, try #require(bitmaps[true])) == 0)
+    // The title is near white on a near black ground; light-mode ink would leave nothing bright.
+    var brightest = 0.0
+    for y in 0..<light.pixelsHigh {
+      for x in 0..<light.pixelsWide {
+        guard let color = light.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+        brightest = max(brightest, Double(color.greenComponent))
+      }
+    }
+    #expect(brightest > 0.85)
+    #expect(Self.averageLuma(light) < 0.25)
+  }
+
+  @Test("setup is only called unfinished when a check says so")
+  func saverSetupStates() {
+    func state(_ fresh: Bool, _ pending: Bool, _ current: Bool, _ selected: Bool?)
+      -> SaverSetupState
+    {
+      SaverSetupState(
+        hasFreshStatus: fresh, isCheckPending: pending, isCurrentBuild: current,
+        isSelectedEverywhere: selected)
+    }
+    #expect(state(false, true, false, nil) == .checking)
+    #expect(state(false, false, false, nil) == .unavailable)
+    #expect(state(true, false, true, true) == .ready)
+    #expect(state(true, false, true, false) == .notSelected)
+    #expect(state(true, false, false, false) == .notRegistered)
+    // A later check keeps the last answer on screen instead of flickering to Checking.
+    #expect(state(false, true, true, true) == .ready)
+    #expect(state(false, true, true, false) == .notSelected)
+    #expect(state(false, true, false, false) == .notRegistered)
+    // A failed one doesn't.
+    #expect(state(false, false, true, true) == .unavailable)
+  }
+
+  @Test("the setup state reads the model's check")
+  func saverSetupStateFromModel() throws {
+    let harness = try RenderHarness()
+    defer { harness.removeScratchDirectory() }
+    let model = harness.model
+    // The test bundle embeds no screen saver, so the launch check finishes without an answer.
+    #expect(SaverSetupState(model: model) == .unavailable)
+    model.isRefreshing = true
+    #expect(SaverSetupState(model: model) == .checking)
+    model.isRefreshing = false
+    model.hasFreshSaverStatus = true
+    model.selection = .init(expectedBundleIdentifier: "saver", providers: ["other"])
+    #expect(SaverSetupState(model: model) == .notRegistered)
+    model.hasFreshSaverStatus = false
+    model.isRefreshing = true
+    #expect(SaverSetupState(model: model) == .notRegistered)
+  }
+
+  @Test("the setup button opens setup itself, or Diagnostics when the check failed")
+  func saverSetupActions() {
+    #expect(SaverSetupState.checking.actionTitle == nil)
+    #expect(SaverSetupState.checking.statusText == "Checking…")
+    #expect(SaverSetupState.unavailable.statusText == "Couldn't check")
+    #expect(SaverSetupState.unavailable.actionTitle == "Open Diagnostics")
+    #expect(SaverSetupState.ready.actionTitle == nil)
+    for state in [SaverSetupState.notSelected, .notRegistered] {
+      #expect(state.actionTitle == "Finish Mac Setup")
+      let navigation = IdleScreenCompanionNavigation()
+      var opened = 0
+      navigation.openPreferences = { opened += 1 }
+      navigation.settingsTab = .diagnostics
+      state.perform(in: navigation)
+      // The sheet hangs off General in Settings, so that has to be open with it.
+      #expect(navigation.showingSetup)
+      #expect(navigation.settingsTab == .general && opened == 1)
+    }
+    let navigation = IdleScreenCompanionNavigation()
+    SaverSetupState.unavailable.perform(in: navigation)
+    #expect(navigation.settingsTab == .diagnostics && !navigation.showingSetup)
+  }
+
+  @Test("General and the gallery render each setup state in light and dark")
+  func saverSetupStatesRender() throws {
+    let harness = try RenderHarness()
+    defer { harness.removeScratchDirectory() }
+    let states: [SaverSetupState] = [
+      .checking, .unavailable, .notRegistered, .notSelected, .ready,
+    ]
+    for dark in [false, true] {
+      var general: Set<Data> = []
+      var gallery: Set<Data> = []
+      for state in states {
+        let settings = try harness.render(
+          AnyView(CompanionSettings(setupStateOverride: state)), dark: dark,
+          size: NSSize(width: 980, height: 660))
+        // Tall and wide enough for the gallery's full current-saver card.
+        let tiles = try harness.render(
+          AnyView(SaverGallery(setupStateOverride: state)), dark: dark,
+          size: NSSize(width: 1_100, height: 760))
+        let suffix = "\(state)-\(dark ? "dark" : "light")"
+        try Self.save(settings, name: "general-\(suffix)")
+        try Self.save(tiles, name: "gallery-\(suffix)")
+        general.insert(try #require(settings.tiffRepresentation))
+        gallery.insert(try #require(tiles.tiffRepresentation))
+      }
+      #expect(general.count == states.count, "two General states look the same")
+      // The gallery words "not registered" and "not selected" the same way.
+      #expect(gallery.count == states.count - 1, "two gallery states look the same")
+    }
+  }
+
+  @Test("one saved look is singular")
+  func savedLooksValue() {
+    #expect(SaverGallery.savedLooksValue(1) == "1 saved look")
+    #expect(SaverGallery.savedLooksValue(2) == "2 saved looks")
+  }
+
   private static func hasVisibleContent(_ bitmap: NSBitmapImageRep) -> Bool {
     guard let first = bitmap.colorAt(x: 0, y: 0) else { return false }
     let stepX = max(1, bitmap.pixelsWide / 40)
@@ -530,6 +668,31 @@ struct DesignLanguageRenderTests {
         content = AnyView(IntegrationsView(detailsInitiallyExpanded: detailsExpanded))
       case .status: content = AnyView(StatusView(detailsInitiallyExpanded: detailsExpanded))
       }
+      let view = NSHostingView(
+        rootView: AnyView(
+          content
+            .environment(model)
+            .environment(cameraClient)
+            .environment(navigation)
+            .environment(coordinator)
+            .frame(width: size.width, height: size.height)
+            .environment(\.colorScheme, dark ? .dark : .light)
+        )
+      )
+      let window = NSWindow(
+        contentRect: NSRect(origin: .zero, size: size), styleMask: [], backing: .buffered,
+        defer: false)
+      window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      window.contentView = view
+      view.setFrameSize(size)
+      view.layoutSubtreeIfNeeded()
+      let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+      view.cacheDisplay(in: view.bounds, to: bitmap)
+      #expect(!window.isVisible)
+      return bitmap
+    }
+
+    func render(_ content: AnyView, dark: Bool, size: NSSize) throws -> NSBitmapImageRep {
       let view = NSHostingView(
         rootView: AnyView(
           content

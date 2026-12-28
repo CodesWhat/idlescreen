@@ -20,7 +20,7 @@ struct CameraCardGuidance: Equatable {
     case .openSetup: "Open setup"
     case .allowAccess: "Allow camera access"
     case .openCameraPrivacy: "Open camera privacy"
-    case .openStatus: "Open Settings"
+    case .openStatus: "Open Diagnostics"
     case .none: nil
     }
   }
@@ -48,7 +48,7 @@ struct CameraCardGuidance: Equatable {
     case .unknown, .observed(.authorized):
       return CameraCardGuidance(
         title: setupCompleted ? "The camera isn't working" : "Finish camera setup",
-        detail: setupCompleted ? "Open Settings to check it." : finishSetup,
+        detail: setupCompleted ? "Open Diagnostics to check it." : finishSetup,
         action: setupCompleted ? .openStatus : .openSetup)
     }
   }

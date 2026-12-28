@@ -39,13 +39,24 @@ struct PlantedTankStoreTests {
     let url = directory.appendingPathComponent("tank.json")
     let store = IdleScreenPlantedTankStore(fileURL: url)
     let revision = try await store.write(checkpoint(1), expectedRevision: nil)
-    for bad in [
-      Data("{".utf8), Data("{\"schemaVersion\":99}".utf8), Data(repeating: 32, count: 4_194_305),
-    ] {
-      await #expect(throws: (any Error).self) {
+    typealias Failure = IdleScreenPlantedTankStore.StoreError
+    let rejected: [(Data, Failure)] = [
+      (Data("{".utf8), .invalidExport), (Data("{\"schemaVersion\":99}".utf8), .invalidExport),
+      (Data(repeating: 32, count: 4_194_305), .tooLarge),
+    ]
+    for (bad, failure) in rejected {
+      await #expect(throws: failure) {
         try await store.write(bad, expectedRevision: revision)
       }
       #expect(try await store.read().data == checkpoint(1))
+    }
+    // A damaged saved file is still reported as one, on read and before a save replaces it.
+    try Data("{".utf8).write(to: url)
+    await #expect(throws: Failure.invalidDocument) {
+      try await store.read()
+    }
+    await #expect(throws: Failure.invalidDocument) {
+      try await store.write(checkpoint(2), expectedRevision: revision)
     }
     try Data(repeating: 32, count: 4_194_305).write(to: url)
     await #expect(throws: IdleScreenPlantedTankStore.StoreError.savedFileTooLarge) {
@@ -58,6 +69,32 @@ struct PlantedTankStoreTests {
       try await store.write(Data(repeating: 32, count: 4_194_305), expectedRevision: revision)
     }
   }
+  @Test func aMissingFileReadsAsNoSavedTank() async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let store = IdleScreenPlantedTankStore(fileURL: directory.appendingPathComponent("tank.json"))
+    let saved = try await store.read()
+    #expect(saved.data == nil)
+    #expect(saved.revision == nil)
+  }
+
+  @Test func onlyAnUnreadableFileCountsAsDamagedAndSaysHowToStartOver() {
+    typealias Failure = IdleScreenPlantedTankStore.StoreError
+    for failure in [Failure.invalidDocument, .savedFileTooLarge] {
+      #expect(failure.isDamagedFile)
+      #expect(failure.errorDescription?.contains("left the file alone") == true)
+      #expect(
+        failure.errorDescription?.hasSuffix(
+          "Move it somewhere else, then choose Reopen tank to start a new tank.") == true)
+    }
+    for failure in [Failure.staleRevision, .busy, .tooLarge, .invalidExport] {
+      #expect(!failure.isDamagedFile)
+    }
+    #expect(
+      Failure.invalidExport.errorDescription
+        == "This change couldn't be saved. The saved tank is unchanged, and Reopen tank goes back to it."
+    )
+  }
+
   @Test func anotherProcessesActiveSaveDoesNotGetOverwritten() async throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

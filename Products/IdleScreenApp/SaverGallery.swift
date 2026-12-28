@@ -10,6 +10,65 @@ extension IdleScreenSceneLibraryEntry {
   }
 }
 
+/// What the gallery and General may say about screen saver setup. A check that hasn't answered, or couldn't, never reads as
+/// unfinished setup.
+enum SaverSetupState: Equatable {
+  case checking
+  case unavailable
+  case ready
+  case notSelected
+  case notRegistered
+
+  /// `isSelectedEverywhere` is nil until a check has answered. While a later check runs, the last answer stands.
+  init(
+    hasFreshStatus: Bool, isCheckPending: Bool, isCurrentBuild: Bool, isSelectedEverywhere: Bool?
+  ) {
+    if !hasFreshStatus, !isCheckPending {
+      self = .unavailable
+    } else if !hasFreshStatus, isSelectedEverywhere == nil {
+      self = .checking
+    } else if !isCurrentBuild {
+      self = .notRegistered
+    } else {
+      self = isSelectedEverywhere == true ? .ready : .notSelected
+    }
+  }
+
+  @MainActor
+  init(model: IdleScreenAppModel) {
+    self.init(
+      hasFreshStatus: model.hasFreshSaverStatus, isCheckPending: model.isSaverCheckPending,
+      isCurrentBuild: model.registrationAssessment.isCurrentBuild,
+      isSelectedEverywhere: model.selection?.isSelectedEverywhere)
+  }
+
+  /// What stands in for the setup prompt while there is no answer.
+  var statusText: String? {
+    switch self {
+    case .checking: "Checking…"
+    case .unavailable: "Couldn't check"
+    case .ready, .notSelected, .notRegistered: nil
+    }
+  }
+
+  var actionTitle: String? {
+    switch self {
+    case .checking, .ready: nil
+    case .unavailable: "Open Diagnostics"
+    case .notSelected, .notRegistered: "Finish Mac Setup"
+    }
+  }
+
+  @MainActor
+  func perform(in navigation: IdleScreenCompanionNavigation) {
+    switch self {
+    case .checking, .ready: break
+    case .unavailable: navigation.settings(.diagnostics)
+    case .notSelected, .notRegistered: navigation.showSetup()
+    }
+  }
+}
+
 struct SaverGallery: View {
   typealias Entry = IdleScreenSceneLibraryEntry
   @Environment(IdleScreenAppModel.self) private var model
@@ -18,6 +77,16 @@ struct SaverGallery: View {
   @State private var previousTile: String?
   private var workspace: SaverWorkspace { navigation.workspace }
   private var active: Entry { model.configuration.saver }
+  /// Lets a render show a setup state without a status check.
+  private let setupStateOverride: SaverSetupState?
+
+  init(setupStateOverride: SaverSetupState? = nil) {
+    self.setupStateOverride = setupStateOverride
+  }
+
+  static func savedLooksValue(_ count: Int) -> String {
+    count == 1 ? "1 saved look" : "\(count) saved looks"
+  }
 
   static let scenes: [Entry] = [.pattern(.aquarium), .camera, .pattern(.pixelMaterials)]
   static let special: [Entry] = [.pattern(.demoScroller), .pattern(.autoCycle)]
@@ -84,8 +153,8 @@ struct SaverGallery: View {
   }
 
   private func current(compact: Bool) -> some View {
-    let ready =
-      model.registrationAssessment.isCurrentBuild && model.selection?.isSelectedEverywhere == true
+    let setup = setupStateOverride ?? SaverSetupState(model: model)
+    let ready = setup == .ready
     return VStack(alignment: .leading, spacing: 10) {
       HStack(spacing: 18) {
         SaverTile(art: active.artwork, cornerRadius: 8)
@@ -93,7 +162,7 @@ struct SaverGallery: View {
         VStack(alignment: .leading, spacing: 4) {
           Text(ready ? "Current screen saver" : "Your choice").designEyebrow()
           Text(active.title).font(DesignFont.display(compact ? 28 : 38)).lineLimit(1)
-          if !compact, !ready {
+          if !compact, setup == .notSelected || setup == .notRegistered {
             Text("Select IdleScreen in macOS to start it automatically.").font(.callout)
           }
         }
@@ -106,7 +175,12 @@ struct SaverGallery: View {
               !model.hasFreshSaverStatus || model.isStartingScreenSaver || model.isRegistering
                 || !model.isExtensionEmbedded)
         } else {
-          Button("Finish Mac Setup") { navigation.settings(.general) }.buttonStyle(.designPrimary)
+          if let status = setup.statusText {
+            Text(status).font(.callout).foregroundStyle(DesignPalette.ink2)
+          }
+          if let title = setup.actionTitle {
+            Button(title) { setup.perform(in: navigation) }.buttonStyle(.designPrimary)
+          }
         }
       }
       if let error = model.saverActionError {
@@ -167,7 +241,7 @@ struct SaverGallery: View {
           .accessibilityValue(
             [
               selected ? "Current" : nil, draft ? "Draft" : nil,
-              count > 0 ? "\(count) saved looks" : nil,
+              count > 0 ? Self.savedLooksValue(count) : nil,
             ].compactMap { $0 }.joined(separator: ", ")
           )
           .accessibilityAddTraits(selected ? .isSelected : [])

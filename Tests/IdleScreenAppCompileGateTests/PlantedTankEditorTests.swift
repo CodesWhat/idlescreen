@@ -987,6 +987,78 @@ struct PlantedTankEditorTests {
     try await editor.surface.shutdown()
   }
 
+  @Test(arguments: [1, 4_194_305])
+  func aDamagedTankIsLeftAloneUntilMovedThenReopensAsANewTank(bytes: Int) async throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let url = directory.appendingPathComponent("tank.json")
+    let damaged = Data(repeating: 32, count: bytes)
+    try damaged.write(to: url)
+    let failure: IdleScreenPlantedTankStore.StoreError =
+      bytes > 1 ? .savedFileTooLarge : .invalidDocument
+    let editor = IdleScreenPlantedTankEditor(
+      store: IdleScreenPlantedTankStore(fileURL: url), reduceMotion: { false },
+      observeReduceMotion: { _ in {} })
+    try await editor.activateSkippingOnWebGLLoss()
+    #expect(editor.errorMessage == failure.errorDescription)
+    #expect(editor.damagedFileURL == url)
+
+    // Leaving the tank screen and coming back keeps saying what is wrong.
+    await editor.deactivate()
+    try await editor.activateSkippingOnWebGLLoss()
+    #expect(editor.errorMessage == failure.errorDescription)
+    #expect(editor.damagedFileURL == url)
+
+    await editor.reloadCheckpoint()
+    #expect(editor.damagedFileURL == url)
+    #expect(try Data(contentsOf: url) == damaged)
+
+    let moved = directory.appendingPathComponent("moved.json")
+    try FileManager.default.moveItem(at: url, to: moved)
+    await editor.reloadCheckpoint()
+    #expect(editor.errorMessage == nil)
+    #expect(editor.damagedFileURL == nil)
+    #expect(editor.snapshot != nil)
+    await editor.save()
+    #expect(FileManager.default.fileExists(atPath: url.path))
+    #expect(try Data(contentsOf: moved) == damaged)
+    await editor.deactivate()
+    try await editor.surface.shutdown()
+  }
+
+  @Test func aRejectedExportLeavesTheSavedTankAloneAndReopensIt() async throws {
+    try await withCheckpointHarness { harness in
+      let editor = harness.makeEditor()
+      try await editor.activateSkippingOnWebGLLoss()
+      var rock = try #require(editor.snapshot?.objects.first { $0.id == "base-rock" })
+      rock.positionCm.z += 3
+      await editor.update(rock)
+      #expect(editor.errorMessage == nil)
+      let url = harness.directory.appendingPathComponent("tank.json")
+      let saved = try Data(contentsOf: url)
+      let savedDepth = rock.positionCm.z
+
+      // The scene now hands back something the store won't accept.
+      _ = try await editor.surface.view.evaluateJavaScript(
+        "window.idleScreenScene = Object.assign({}, window.idleScreenScene, "
+          + "{ exportTank: () => ({}) }); true")
+      rock.positionCm.z -= 1
+      await editor.update(rock)
+      #expect(
+        editor.errorMessage
+          == IdleScreenPlantedTankStore.StoreError.invalidExport.errorDescription)
+      #expect(editor.damagedFileURL == nil)
+      #expect(try Data(contentsOf: url) == saved)
+
+      await editor.reloadCheckpoint()
+      #expect(editor.errorMessage == nil)
+      let reopened = try #require(editor.snapshot?.objects.first { $0.id == rock.id })
+      #expect(abs(reopened.positionCm.z - savedDepth) < 1e-9)
+      #expect(try Data(contentsOf: url) == saved)
+    }
+  }
+
   @Test func theCompileGateWorkspaceCannotWriteTheUsersDevelopmentTank() async throws {
     let editor = IdleScreenPlantedTankEditor.makeWorkspaceEditor()
     #expect(editor !== IdleScreenPlantedTankEditor.shared)
@@ -1010,6 +1082,8 @@ struct PlantedTankEditorTests {
       #expect(second.errorMessage == nil)
       await first.save()
       #expect(first.errorMessage != nil)
+      // A newer save from elsewhere isn't a damaged file.
+      #expect(first.damagedFileURL == nil)
       let oldSurface = first.surface
       let reopening = Task { await first.reloadCheckpoint() }
       while !first.isBusy { await Task.yield() }
@@ -1081,6 +1155,59 @@ struct PlantedTankErrorBarTests {
     #expect(bar.message == nil)
     #expect(!bar.offersReopen)
     #expect(NSHostingView(rootView: bar).fittingSize.height == 0)
+  }
+
+  @Test func onlyADamagedFileErrorOffersShowInFinder() throws {
+    let url = URL(fileURLWithPath: "/tmp/idlescreen-test/planted-tank-v1.json")
+    func bar(editor: String?, view: String?, file: URL?) -> PlantedTankErrorBar {
+      PlantedTankErrorBar(
+        editorError: editor, viewError: view, canReopen: true, savedFileURL: file, reopen: {})
+    }
+    let damaged = bar(editor: "Can't read.", view: nil, file: url)
+    #expect(damaged.fileToShow == url)
+    #expect(damaged.offersReopen)
+    #expect(bar(editor: "Save failed.", view: nil, file: nil).fileToShow == nil)
+    #expect(bar(editor: nil, view: "Follow failed.", file: url).fileToShow == nil)
+    #expect(
+      try Self.pixels(damaged)
+        != Self.pixels(bar(editor: "Can't read.", view: nil, file: nil)))
+  }
+
+  @Test(
+    "the damaged tank bar renders in light and dark",
+    arguments: [
+      IdleScreenPlantedTankStore.StoreError.invalidDocument, .savedFileTooLarge,
+    ])
+  func damagedBarRenders(failure: IdleScreenPlantedTankStore.StoreError) throws {
+    for dark in [false, true] {
+      let size = NSSize(width: 900, height: 80)
+      let view = NSHostingView(
+        rootView: PlantedTankErrorBar(
+          editorError: failure.errorDescription, viewError: nil, canReopen: true,
+          savedFileURL: URL(fileURLWithPath: "/tmp/tank.json"), reopen: {}
+        )
+        .frame(width: size.width, height: size.height)
+        .background(DesignPalette.surface))
+      view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+      view.setFrameSize(size)
+      view.layoutSubtreeIfNeeded()
+      let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+      view.cacheDisplay(in: view.bounds, to: bitmap)
+      if let directory = ProcessInfo.processInfo.environment["IDLESCREEN_RENDER_DIR"] {
+        let url = URL(fileURLWithPath: directory, isDirectory: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try #require(bitmap.representation(using: .png, properties: [:])).write(
+          to: url.appending(
+            path: "tank-bar-\(String(describing: failure))-\(dark ? "dark" : "light").png"))
+      }
+    }
+  }
+
+  @Test func rowsThatShareANameAreToldApartByPosition() {
+    let names = ["Blue Dream Shrimp", "Otocinclus", "Blue Dream Shrimp"]
+    #expect(
+      names.indices.map { IdleScreenAquariumWorkspaceView.spokenName(at: $0, in: names) }
+        == ["Blue Dream Shrimp, row 1", "Otocinclus", "Blue Dream Shrimp, row 3"])
   }
 
   @Test func aTankThatCannotReopenShowsADisabledButton() throws {

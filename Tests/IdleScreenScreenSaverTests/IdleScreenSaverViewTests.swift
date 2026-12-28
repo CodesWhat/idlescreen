@@ -35,6 +35,16 @@ struct IdleScreenSaverViewTests {
     )
   }
 
+  @Test("the saver draws no product label over the scene")
+  func noProductLabel() throws {
+    let view = try #require(
+      IdleScreenSaverView(frame: NSRect(x: 0, y: 0, width: 640, height: 360), isPreview: false))
+    view.layoutSubtreeIfNeeded()
+    let texts = (view.layer?.sublayers ?? []).compactMap { $0 as? CATextLayer }
+    #expect(!texts.isEmpty)
+    #expect(!texts.contains { ($0.string as? String)?.contains("IdleScreen") == true })
+  }
+
   @Test("concurrent hosted views have independent diagnostic identities")
   func concurrentViewIdentity() throws {
     let first = try #require(
