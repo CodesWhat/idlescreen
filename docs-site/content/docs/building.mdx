@@ -12,6 +12,7 @@ This page follows [docs/BUILDING.md](https://github.com/CodesWhat/idlescreen/blo
 - XcodeGen 2.46.0
 - Python 3 for the deterministic fixture tests
 - Lefthook 2.1.12, Qlty 0.618.0, actionlint 1.7.12 and zizmor 1.29.0 for the repository gates
+- SwiftLint 0.65.1, the strict lint gate the pre-commit hook runs
 
 Install the Homebrew tools and Qlty's signed release CLI. Download the Qlty installer and read it before running it, rather than piping it into a shell:
 
@@ -27,6 +28,14 @@ Homebrew installs whatever is current, which isn't necessarily the version the g
 ```sh
 ./scripts/check-tool-versions.sh
 ```
+
+Install the pinned SwiftLint release:
+
+```sh
+./scripts/install-swiftlint.sh 0.65.1 c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0 ~/.local/bin
+```
+
+Any version-matched binary on `PATH` works too. The installer puts the binary in `~/.local/bin`, so that directory must be on `PATH`: add `export PATH="$HOME/.local/bin:$PATH"` to your shell profile.
 
 CI installs the checksum-pinned XcodeGen 2.46.0 release with `scripts/install-xcodegen.sh` (not Homebrew), asserts `xcodegen --version` exactly and installs Qlty from a pinned commit, so a local mismatch shows up as a disagreement with CI rather than a silent pass.
 
@@ -44,6 +53,7 @@ Open `IdleScreen.xcodeproj` and run the `IdleScreenApp` scheme for normal local 
 ```sh
 lefthook install
 ./scripts/check-swift-format.sh changed
+./scripts/check-swiftlint.sh changed
 ./scripts/qlty-check-gate.sh all
 ./scripts/verify-workflows.sh
 ./scripts/test-modern-schemes.sh

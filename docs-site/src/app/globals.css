@@ -158,10 +158,19 @@
   text-decoration: none;
   font-size: 0.95rem;
   padding: 10px 0;
+  white-space: nowrap;
 }
 .nav a:hover,
 .nav a[aria-current="page"] {
   color: var(--is-fg);
+}
+@media (max-width: 360px) {
+  .top .wrap {
+    gap: 12px;
+  }
+  .nav {
+    gap: 4px 12px;
+  }
 }
 
 /* ------------------------------------------------------------------ sidebar and sub-header */
