@@ -131,7 +131,7 @@ every pull request and push, docs-only ones included. It runs
 `test-check-promotion-codeql.sh`. The macOS `macos-verify` job keeps
 `test-project-contracts.sh` and the Xcode-dependent fixtures, and the `receipt`
 job waits on `script-checks` too. So a docs-only pull request runs `changes`,
-`receipt-check`, `script-checks` and `qlty`; the macOS jobs report skipped.
+`receipt-check`, `script-checks` and `qlty`; the gated jobs report skipped.
 
 The WebGL-dependent renderer suites (the aquarium runtime, web surface and
 context lifecycle suites) start with a one-time per-process probe that loads the
@@ -231,11 +231,13 @@ The `IdleScreenAppUITests` scheme launches the companion app with XCUITest and
 checks that the main window appears with the gallery first (Aquarium, Camera and
 Pixel Materials), that Camera shows its preview and treatment controls, that Aquarium
 opens the tank manager, that the Displays, Agent Overlays and Diagnostics
-settings pages load, and that going back returns to the gallery. The `ui-smoke` job in `ci-verify.yml` runs
-it on `macos-26` as part of the required `build-and-test` check. It uses the
-same gate as `macos-verify`, so it is skipped for changes that don't touch
-native code and for pull requests with a verified receipt for the same tree. To
-rerun it by hand, start the `UI Smoke` workflow with `workflow_dispatch`. The app is launched with `-IdleScreenUITesting YES`, which points window
+settings pages load, and that going back returns to the gallery. In
+`ci-verify.yml` it runs as the last step of `macos-verify`, so the required
+`build-and-test` check covers it and a run needs only one Mac runner. It is
+skipped along with the rest of that job for changes that don't touch native
+code and for pull requests with a verified receipt for the same tree. To rerun
+it by hand, start the `UI Smoke` workflow with `workflow_dispatch`. The app is
+launched with `-IdleScreenUITesting YES`, which points window
 preferences at a throwaway defaults suite, and setup is marked complete so the
 tests never reach the install, camera or screen-recording prompts.
 

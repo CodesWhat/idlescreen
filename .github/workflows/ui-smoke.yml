@@ -1,5 +1,6 @@
-# CI runs the UI smoke inside ci-verify.yml's build-and-test, so it is a
-# required check. This workflow is only for a manual rerun.
+# CI runs the UI smoke as the last step of ci-verify.yml's macos-verify, so the
+# required build-and-test check covers it. This workflow is only for a manual
+# rerun.
 name: UI Smoke
 
 on:
