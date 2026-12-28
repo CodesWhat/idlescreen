@@ -3,6 +3,7 @@ import Foundation
 import IdleScreenCore
 import IdleScreenDisplay
 import IdleScreenRenderer
+import IdleScreenSystem
 import SwiftUI
 import Testing
 
@@ -1147,8 +1148,16 @@ struct SaveFailureTests {
     #expect(model.setupError == nil)
     model.registerExtension()
     let failure = try #require(model.saverActionError)
-    model.refresh()
-    model.lastError = nil
+    // The model has no clients here, so hand it the answer a ready check would bring back.
+    let url = root.appending(path: "IdleScreenScreenSaver.appex")
+    model.finishRefresh(
+      .refreshed(
+        registration: .init(
+          registration: .init(isRegistered: true, version: nil, path: url.path), extensionAt: url),
+        selection: .init(expectedBundleIdentifier: "saver", providers: ["saver"])),
+      check: model.saverChecks.checkStarted())
+    #expect(model.lastError == nil)
+    #expect(model.hasFreshSaverStatus)
     #expect(model.setupError == failure)
     model.lastError = "something newer"
     #expect(model.setupError == "something newer")

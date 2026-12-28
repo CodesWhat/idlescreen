@@ -66,7 +66,7 @@ final class IdleScreenAppModel {
   private static let cameraColorPalette = "Camera Color"
   private static let generativePaletteFallback = "Phosphor"
 
-  private enum RefreshOutcome: Sendable {
+  enum RefreshOutcome: Sendable {
     case refreshed(
       registration: ScreenSaverRegistrationAssessment,
       selection: ScreenSaverSelectionReport
@@ -108,7 +108,7 @@ final class IdleScreenAppModel {
   private var processHealthRefreshPending = false
   private var processHealthLiveIdentifiers: Set<String> = []
   private var refreshGeneration: UInt64 = 0
-  @ObservationIgnored private var saverChecks = SaverCheckHistory()
+  @ObservationIgnored private(set) var saverChecks = SaverCheckHistory()
 
   let embeddedExtensionURL: URL?
   let embeddedExtensionBundleIdentifier: String?
@@ -455,26 +455,31 @@ final class IdleScreenAppModel {
       }.value
 
       guard generation == refreshGeneration else { return }
-      switch outcome {
-      case .refreshed(let registration, let selection):
-        let result = saverChecks.checkFinished(
-          check, isReady: registration.isCurrentBuild && selection.isSelectedEverywhere)
-        guard result.appliesStatus else { break }
-        registrationAssessment = registration
-        self.selection = selection
-        if result.clearsActionError { saverActionError = nil }
-        hasFreshSaverStatus = true
-        lastError = nil
-      case .failed(let message):
-        guard saverChecks.checkFinished(check, isReady: nil).appliesStatus else { break }
-        self.selection = nil
-        hasFreshSaverStatus = false
-        lastError = message
-      }
-      isRefreshing = false
-      hasFinishedRefresh = true
-      publishAppHealth(refreshAfter: true)
+      finishRefresh(outcome, check: check)
     }
+  }
+
+  /// Applies what a status check found, unless an action answered while it ran.
+  func finishRefresh(_ outcome: RefreshOutcome, check: SaverCheckHistory.Check) {
+    switch outcome {
+    case .refreshed(let registration, let selection):
+      let result = saverChecks.checkFinished(
+        check, isReady: registration.isCurrentBuild && selection.isSelectedEverywhere)
+      guard result.appliesStatus else { break }
+      registrationAssessment = registration
+      self.selection = selection
+      if result.clearsActionError { saverActionError = nil }
+      hasFreshSaverStatus = true
+      lastError = nil
+    case .failed(let message):
+      guard saverChecks.checkFinished(check, isReady: nil).appliesStatus else { break }
+      self.selection = nil
+      hasFreshSaverStatus = false
+      lastError = message
+    }
+    isRefreshing = false
+    hasFinishedRefresh = true
+    publishAppHealth(refreshAfter: true)
   }
 
   private func failMissingExtension() {

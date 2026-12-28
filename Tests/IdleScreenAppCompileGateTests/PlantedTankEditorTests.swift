@@ -1088,6 +1088,9 @@ struct PlantedTankErrorBarTests {
     let disabled = try Self.pixels(Self.bar(editor: "Save failed.", view: nil, canReopen: false))
     #expect(try Self.pixels(Self.bar(editor: "Save failed.", view: nil)) == enabled)
     #expect(disabled != enabled)
+    // The same message with no button, so a disabled button that vanished would match it.
+    let noButton = try Self.pixels(Self.bar(editor: nil, view: "Save failed."))
+    #expect(disabled != noButton)
   }
 }
 
