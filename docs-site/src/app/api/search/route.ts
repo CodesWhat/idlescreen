@@ -6,4 +6,8 @@ import { source } from "@/lib/source";
 export const revalidate = false;
 export const dynamic = "force-static";
 
-export const { staticGET: GET } = createFromSource(source);
+// The changelog repeats most feature words, so it outranked the guides. It stays in the sidebar.
+export const { staticGET: GET } = createFromSource({
+  ...source,
+  getPages: () => source.getPages().filter((page) => page.url !== "/changelog"),
+});
