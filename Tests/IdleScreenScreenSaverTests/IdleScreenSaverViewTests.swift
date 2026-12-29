@@ -944,6 +944,51 @@ struct IdleScreenSaverDimTests {
     #expect(fade(view) == nil)
   }
 
+  @Test(
+    "a display that turns quiet as the window closes, or during the fade after it, clears at once",
+    arguments: [true, false])
+  func turningQuietEndsTheFade(sameTick: Bool) throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = IdleScreenConfigurationStore(fileURL: root.appending(path: "configuration.json"))
+    var configuration = IdleScreenConfiguration.default
+    configuration.revision = 1
+    configuration.dimWindow = Self.night
+    configuration.display = Self.focusing("here", .subdued)
+    try store.write(configuration)
+    let topology = try DisplayTopology(displays: [
+      Self.display("other", x: 0, primary: true), Self.display("here", x: 640, primary: false),
+    ])
+    let clock = Clock()
+    clock.now = Clock.at(6, 59)
+    let view = try makeView(
+      clock,
+      configure: { $0 = configuration },
+      coordinator: Self.coordinator(topology),
+      hostFrame: .init(x: 640, y: 0, width: 640, height: 360))
+    view.configurationMonitor = IdleScreenConfigurationMonitor(store: store, pollingInterval: 0)
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    view.animateOneFrame()
+    #expect(view.dimLayer.opacity == 0.6)
+
+    clock.now = Clock.at(7, 0)
+    if !sameTick {
+      view.animateOneFrame()
+      #expect(fade(view)?.duration == 2)
+      view.animateOneFrame()
+      #expect(fade(view) != nil)
+    }
+    configuration.revision = 2
+    configuration.display = Self.focusing("other", .subdued)
+    try store.write(configuration)
+    view.animateOneFrame()
+    #expect(view.diagnosticState.sceneRole == "quiet-subdued")
+    #expect(view.dimLayer.opacity == 0)
+    #expect(fade(view) == nil)
+  }
+
   @Test("a display that stops being quiet inside the window dims at once, and the edge still fades")
   func roleChangeSwitchesWithoutAFade() throws {
     let root = FileManager.default.temporaryDirectory
