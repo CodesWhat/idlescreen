@@ -40,9 +40,8 @@ The companion app's Aquarium workspace embeds this runtime. It offers the
 built-in layouts below and animal add/remove, and saves every change to the
 planted-tank checkpoint the screen saver restores. The saver loads the same
 runtime from its bundle and caps it at 30 fps, or 20 on battery or in Low Power
-Mode. The flat pixel tank is a single fixed scene that remains for the System
-Settings preview, quiet displays and as the fallback when the 3D tank can't
-start. The earlier pixel aquarium editor, window and desktop aquarium are gone.
+Mode. The flat pixel tank is a single fixed scene that remains for quiet
+displays set to Subdued and as the fallback when the 3D tank can't start. The earlier pixel aquarium editor, window and desktop aquarium are gone.
 Signed host integration remains unverified.
 
 ## Built-in layouts

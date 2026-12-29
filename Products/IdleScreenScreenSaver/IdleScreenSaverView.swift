@@ -180,6 +180,7 @@ final class IdleScreenSaverView: ScreenSaverView {
   typealias HostActivityReader = () -> IdleScreenSaverGlobalHostActivity
   typealias HostActivityClock = () -> CFTimeInterval
   typealias AgentClock = () -> Date
+  typealias WallClock = () -> TimeInterval
   typealias BackingScaleProvider = (NSWindow?) -> CGFloat
 
   private static let hostActivityObservationInterval: CFTimeInterval = 0.5
@@ -187,6 +188,11 @@ final class IdleScreenSaverView: ScreenSaverView {
 
   private var lifecycle = IdleScreenLifecycleMachine()
   private var animationStartedAt: CFTimeInterval?
+  /// The wall time animation started at. Added to the elapsed time it gives the
+  /// wall clock, so Auto Cycle follows the time of day and displays agree.
+  private var autoCycleOffset: TimeInterval = 0 {
+    didSet { renderer?.autoCycleOffset = autoCycleOffset }
+  }
   private let rendererView = MTKView(frame: .zero)
   private var renderer: IdleScreenRenderer?
   private var hasSubmittedRendererFrame = false
@@ -212,6 +218,7 @@ final class IdleScreenSaverView: ScreenSaverView {
   private let hostActivityReader: HostActivityReader
   private let hostActivityClock: HostActivityClock
   private let agentClock: AgentClock
+  private let wallClock: WallClock
   private let backingScaleProvider: BackingScaleProvider
   private var globalHostActivity: IdleScreenSaverGlobalHostActivity
   private var lastHostActivityObservationAt: CFTimeInterval?
@@ -290,6 +297,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     hostActivityReader = IdleScreenSaverGlobalHostActivityReader.read
     hostActivityClock = { CACurrentMediaTime() }
     agentClock = Date.init
+    wallClock = { Date.timeIntervalSinceReferenceDate }
     backingScaleProvider = { $0?.backingScaleFactor ?? 2 }
     globalHostActivity = hostActivityReader()
     let cameraClient = IdleScreenSaverCameraProcess.shared.client
@@ -325,6 +333,7 @@ final class IdleScreenSaverView: ScreenSaverView {
       pixelMaterialsCoordinator: IdleScreenPixelMaterialsSceneCoordinator = .shared,
       agentSignalStore: IdleScreenAgentSignalStore? = nil,
       agentClock: @escaping AgentClock = Date.init,
+      wallClock: @escaping WallClock = { Date.timeIntervalSinceReferenceDate },
       backingScaleProvider: @escaping BackingScaleProvider = {
         $0?.backingScaleFactor ?? 2
       },
@@ -348,6 +357,7 @@ final class IdleScreenSaverView: ScreenSaverView {
       self.hostActivityReader = hostActivityReader
       self.hostActivityClock = hostActivityClock
       self.agentClock = agentClock
+      self.wallClock = wallClock
       self.backingScaleProvider = backingScaleProvider
       agentSignalMonitor = agentSignalStore.map {
         IdleScreenAgentSignalMonitor(store: $0)
@@ -389,6 +399,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     hostActivityReader = IdleScreenSaverGlobalHostActivityReader.read
     hostActivityClock = { CACurrentMediaTime() }
     agentClock = Date.init
+    wallClock = { Date.timeIntervalSinceReferenceDate }
     backingScaleProvider = { $0?.backingScaleFactor ?? 2 }
     globalHostActivity = hostActivityReader()
     let cameraClient = IdleScreenSaverCameraProcess.shared.client
@@ -451,6 +462,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     lifecycle.apply(.startAnimating)
     reconcileCameraDemand()
     animationStartedAt = CACurrentMediaTime()
+    autoCycleOffset = wallClock()
     publishHealth()
     viewLogger.info(
       "Animation started preview=\(self.isPreviewMode, privacy: .public) instance=\(self.instanceIdentifier, privacy: .public) display=\(self.displayLogValue, privacy: .public)"
@@ -521,9 +533,10 @@ final class IdleScreenSaverView: ScreenSaverView {
     }
   }
 
-  /// The 3D planted tank is the aquarium in the full-screen saver. The preview thumbnail
-  /// keeps the pixel tank (a WebGL view per thumbnail redraw is not worth the process churn),
-  /// quiet displays stay blank or subdued, and each panorama display shows its own tank.
+  /// The 3D planted tank is the aquarium in the saver. macOS 26 gives the System Settings
+  /// preview a full-size frame, so `isPreview` is false there and it shows the 3D tank too.
+  /// Quiet displays stay blank or subdued, the latter with the pixel tank, which is also the
+  /// fallback. Each panorama display shows its own tank.
   /// Returns true while the web scene owns the view.
   private func reconcileAquarium3D() -> Bool {
     let wants = Self.shouldPresentAquarium3D(
@@ -944,12 +957,22 @@ final class IdleScreenSaverView: ScreenSaverView {
         automaticallyDraws: false,
         pixelMaterialsCoordinator: pixelMaterialsCoordinator
       )
+      renderer?.autoCycleOffset = autoCycleOffset
     } catch {
       viewLogger.error(
         "Metal renderer unavailable; retaining procedural layer fallback: \(error.localizedDescription, privacy: .public)"
       )
     }
   }
+
+  #if IDLESCREEN_SYNTHETIC_HOSTED_GATE
+    var rendererAutoCycleOffset: TimeInterval? { renderer?.autoCycleOffset }
+
+    func recreateRendererForTest() {
+      shutdownRenderer()
+      ensureRenderer()
+    }
+  #endif
 
   private func shutdownRenderer() {
     renderer?.shutdown()
@@ -1293,7 +1316,8 @@ final class IdleScreenSaverView: ScreenSaverView {
           time: elapsed,
           viewport: rendererConfiguration.viewport,
           sceneSeed: rendererConfiguration.sceneSeed,
-          sceneBrightness: rendererConfiguration.sceneBrightness
+          sceneBrightness: rendererConfiguration.sceneBrightness,
+          autoCycleOffset: autoCycleOffset
         )
         return String(Self.fallbackGlyphRamp[sample.glyphIndex])
       }.joined(separator: " ")

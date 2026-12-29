@@ -185,6 +185,63 @@ struct IdleScreenSaverViewTests {
     #expect(view.diagnosticState.lifecycle == .animating)
   }
 
+  private func animatingView(wallTime: TimeInterval) throws -> IdleScreenSaverView {
+    let view = try #require(
+      IdleScreenSaverView(
+        frame: NSRect(x: 0, y: 0, width: 640, height: 360),
+        isPreview: false,
+        cameraClient: nil,
+        wallClock: { wallTime }
+      ))
+    view.startAnimation()
+    return view
+  }
+
+  private func cycleState(
+    _ view: IdleScreenSaverView, elapsed: TimeInterval
+  ) throws -> IdleScreenProceduralPatterns.AutoCycleState {
+    let offset = try #require(view.rendererAutoCycleOffset)
+    return IdleScreenProceduralPatterns.autoCycleState(at: elapsed + offset)
+  }
+
+  @Test("the time of day picks where Auto Cycle starts")
+  func autoCycleStartFollowsWallClock() throws {
+    let first = try animatingView(wallTime: 800_000_010)
+    let later = try animatingView(wallTime: 800_000_040)
+    defer {
+      first.stopAnimation()
+      later.stopAnimation()
+    }
+    #expect(
+      try cycleState(first, elapsed: 0).current != cycleState(later, elapsed: 0).current)
+  }
+
+  @Test("displays that start seconds apart show the same Auto Cycle slot")
+  func autoCycleAgreesAcrossDisplays() throws {
+    let start: TimeInterval = 800_000_000
+    let first = try animatingView(wallTime: start)
+    let second = try animatingView(wallTime: start + 7)
+    defer {
+      first.stopAnimation()
+      second.stopAnimation()
+    }
+    // 800_000_000 is 20 s into a slot, so 8 s later is inside the crossfade.
+    for moment: TimeInterval in [8, 40, 100] {
+      let a = try cycleState(first, elapsed: moment)
+      let b = try cycleState(second, elapsed: moment - 7)
+      #expect(a == b)
+    }
+    #expect(try cycleState(first, elapsed: 8).blend > 0)
+  }
+
+  @Test("a recreated renderer keeps the Auto Cycle offset")
+  func autoCycleOffsetSurvivesRendererRecreation() throws {
+    let view = try animatingView(wallTime: 800_000_000)
+    defer { view.stopAnimation() }
+    view.recreateRendererForTest()
+    #expect(view.rendererAutoCycleOffset == 800_000_000)
+  }
+
   @Test("layout fills the host bounds without implicit layer animation")
   func layoutMatchesHostBounds() throws {
     let view = try #require(

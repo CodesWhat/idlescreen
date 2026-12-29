@@ -494,6 +494,14 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
   private var didReportCameraComputeFailure = false
   private var nextPerformanceFrameID: UInt64 = 1
   private var isShutdown = false
+  /// Seconds added to the elapsed time when picking the Auto Cycle slot, so a
+  /// host can start partway through the cycle. Pattern motion ignores it.
+  /// Non-finite or negative values count as 0.
+  public var autoCycleOffset: TimeInterval = 0 {
+    didSet {
+      if !autoCycleOffset.isFinite || autoCycleOffset < 0 { autoCycleOffset = 0 }
+    }
+  }
   public private(set) var pixelMaterialsDebugState: IdleScreenPixelMaterialsRendererDebugState?
   public private(set) var proceduralDebugState: IdleScreenProceduralRendererDebugState?
 
@@ -820,7 +828,7 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     if mode == .camera, cameraFrame != nil { return 30 }
     let patternRate = IdleScreenProceduralPatterns.framesPerSecond(
       patternRawValue: configuration.patternRawValue,
-      at: elapsedTime,
+      at: elapsedTime + autoCycleOffset,
       autoCycleInterval: configuration.proceduralSettings.normalized
         .autoCycleInterval
     )
@@ -1357,14 +1365,14 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       logicalSize: logicalSize, viewport: configuration.viewport,
       worldWidth: IdleScreenAquarium.width)
     let isScroller = configuration.patternRawValue == "demoScroller" && mode != .camera
+    let scrollerText =
+      isScroller
+      ? configuration.demoScrollerPhrase ?? IdleScreenDemoScroller.clockText(at: Date()) : ""
     let scrollerLayout = IdleScreenDemoScroller.sceneLayout(
       for: logicalSize, viewport: configuration.viewport,
       minimumSceneColumns: isScroller && configuration.reduceMotion
         ? IdleScreenDemoScroller.stillTextCells(
-          characterCount: min(
-            IdleScreenDemoScroller.maximumTextLength,
-            configuration.demoScrollerPhrase?.count
-              ?? IdleScreenDemoScroller.clockText(at: Date()).count))
+          characterCount: min(IdleScreenDemoScroller.maximumTextLength, scrollerText.count))
         : 0,
       backingScale: backingScale, backingScaleY: backingScaleY)
     let columns =
@@ -1485,7 +1493,7 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     if isScroller {
       proceduralDebugState = .init(usesComputePipeline: false, instanceCount: count)
       fillScrollerInstances(
-        instances, layout: scrollerLayout, elapsed: TimeInterval(elapsed))
+        instances, layout: scrollerLayout, elapsed: TimeInterval(elapsed), text: scrollerText)
       // Each cell is a whole number of device pixels, so its share of the
       // view is the cell over the view's device size, not 1 / columns.
       let backing = backingScale > 0 ? backingScale : 1
@@ -1555,7 +1563,8 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
           time: TimeInterval(elapsed),
           viewport: configuration.viewport,
           sceneSeed: configuration.sceneSeed,
-          sceneBrightness: 1
+          sceneBrightness: 1,
+          autoCycleOffset: autoCycleOffset
         )
         brightness = proceduralSample.brightness
         glyphIndex = proceduralSample.glyphIndex
@@ -1613,13 +1622,10 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
   /// every display of a multi-display scene shows the same pixels.
   private func fillScrollerInstances(
     _ instances: UnsafeMutablePointer<GlyphInstance>,
-    layout: IdleScreenDemoScroller.SceneLayout, elapsed: TimeInterval
+    layout: IdleScreenDemoScroller.SceneLayout, elapsed: TimeInterval, text: String
   ) {
     let configuration = self.configuration
     let speed = configuration.proceduralSettings.normalized.speed
-    let text =
-      configuration.demoScrollerPhrase
-      ?? IdleScreenDemoScroller.clockText(at: Date())
     let frame = IdleScreenDemoScroller.frame(
       columns: layout.sceneColumns, rows: layout.sceneRows, time: elapsed * speed, text: text,
       reduceMotion: configuration.reduceMotion)
@@ -1670,8 +1676,9 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     let nextPattern: String
     let blend: Float
     if configuration.patternRawValue == "autoCycle" {
+      // Added in Double: `elapsed` is a Float and can't hold a wall-clock offset.
       let state = IdleScreenProceduralPatterns.autoCycleState(
-        at: TimeInterval(elapsed),
+        at: TimeInterval(elapsed) + autoCycleOffset,
         autoCycleInterval: settings.autoCycleInterval
       )
       resolvedPattern = state.current

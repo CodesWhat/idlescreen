@@ -111,8 +111,8 @@ represents Claude and a moon jelly represents Codex.
 
 The aquarium is now a 3D planted tank on a table. The tank editor has four
 built-in layouts and lets you add and remove animals, and the screen saver
-restores your tank. The flat pixel tank is only the System Settings preview, the
-quiet displays and the fallback when the 3D tank can't start. The screen saver
+restores your tank. The flat pixel tank is only for quiet displays set to
+Subdued and the fallback when the 3D tank can't start. The screen saver
 extension now carries the sandbox outgoing-connections entitlement because
 WebKit's GPU process won't start without it. Nothing connects out: the
 aquarium page loads from the app bundle and its Content-Security-Policy blocks
