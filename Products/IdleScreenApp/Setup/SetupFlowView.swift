@@ -104,8 +104,6 @@ struct SetupFlowView: View {
                 navigation.settings(.diagnostics)
                 return
               }
-              // Diagnostics ends the camera session when it closes. Start it again so the click can be answered.
-              cameraClient.cameraDiagnosticsDidAppear()
               cameraClient.performSetupCameraAction()
             },
             skipCamera: {
@@ -132,12 +130,12 @@ struct SetupFlowView: View {
     .onChange(of: liveInputs) { settleSession() }
     .onChange(of: progress.current, initial: true) { _, current in
       if current == .camera {
-        cameraClient.cameraDiagnosticsDidAppear()
+        cameraClient.cameraDiagnosticsDidAppear(for: .setup)
       } else {
-        cameraClient.cameraDiagnosticsDidDisappear()
+        cameraClient.cameraDiagnosticsDidDisappear(for: .setup)
       }
     }
-    .onDisappear { cameraClient.cameraDiagnosticsDidDisappear() }
+    .onDisappear { cameraClient.cameraDiagnosticsDidDisappear(for: .setup) }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
     { _ in
       model.refresh()

@@ -58,6 +58,47 @@ struct IdleScreenCompanionCameraClientTests {
     #expect(session.authorizationRequestCount == 1)
   }
 
+  @Test("closing setup leaves Diagnostics its camera session, and the other way round")
+  func setupAndDiagnosticsHandOver() throws {
+    typealias Owner = IdleScreenCompanionCameraClient.DiagnosticsSessionOwner
+    for (closing, staying) in [(Owner.setup, Owner.diagnostics), (.diagnostics, .setup)] {
+      let harness = Harness(registration: .enabled)
+      let client = harness.makeClient()
+      client.mainWindowDidOpen()
+      client.mainWindowPresentationDidChange(isActive: true)
+      client.cameraDiagnosticsDidAppear(for: closing)
+      #expect(harness.control.sessions.count == 1)
+
+      // The next screen appears before the old one has finished going away.
+      client.cameraDiagnosticsDidAppear(for: staying)
+      client.cameraDiagnosticsDidDisappear(for: closing)
+
+      #expect(harness.control.sessions.count == 1)
+      #expect(client.cameraAgentDiagnosticState == .loading)
+
+      client.cameraDiagnosticsDidDisappear(for: staying)
+      #expect(client.cameraAgentDiagnosticState == .notRequested)
+    }
+  }
+
+  @Test("setup lets go of the camera session after the main window closes")
+  func setupReleasesAfterMainWindowCloses() {
+    let harness = Harness(registration: .enabled)
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+    client.cameraDiagnosticsDidAppear(for: .setup)
+    client.mainWindowWillClose()
+    client.cameraDiagnosticsDidDisappear(for: .setup)
+
+    let sessions = harness.control.sessions.count
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+
+    #expect(harness.control.sessions.count == sessions)
+    #expect(client.cameraAgentDiagnosticState == .notRequested)
+  }
+
   @Test("a camera check that times out stops being pending")
   func timedOutCameraCheckIsNotPending() async throws {
     let harness = Harness(registration: .enabled)
