@@ -249,6 +249,7 @@ final class IdleScreenSaverView: ScreenSaverView {
   /// The black layer over everything the view shows while the Dim at night window is on.
   let dimLayer = CALayer()
   private var isDimmed = false
+  private var wasInDimWindow = false
   /// Test seam for the fade, which Reduce Motion turns into a switch.
   var reduceMotionProvider: () -> Bool = {
     NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -726,10 +727,14 @@ final class IdleScreenSaverView: ScreenSaverView {
     )
   }
 
+  /// Attaches once, but resolves the display every time: the first call comes before there
+  /// is a window.
   private func attachDisplayCoordinationIfNeeded() {
-    guard let displayCoordinator, displayHostToken == nil else { return }
-    displayHostToken = displayCoordinator.attach(
-      settings: configuration.display, configurationRevision: configuration.revision)
+    guard let displayCoordinator else { return }
+    if displayHostToken == nil {
+      displayHostToken = displayCoordinator.attach(
+        settings: configuration.display, configurationRevision: configuration.revision)
+    }
     resolvePersistentDisplayIdentity(
       frame: injectedDisplayHostFrame
         ?? window.map { Self.topologyFrame($0.screen?.frame ?? $0.frame) }
@@ -823,18 +828,22 @@ final class IdleScreenSaverView: ScreenSaverView {
     needsLayout = true
   }
 
-  /// Quiet displays are already black or subdued, so they aren't dimmed again.
-  private var shouldDim: Bool {
+  private var isInDimWindow: Bool {
     guard let window = configuration.dimWindow else { return false }
-    if case .quiet = displayAssignment?.role { return false }
     let components = Calendar.current.dateComponents([.hour, .minute], from: agentClock())
     return window.contains(
       minuteOfDay: (components.hour ?? 0) * 60 + (components.minute ?? 0))
   }
 
-  /// Runs on every tick and only touches the layer when the answer changes.
+  /// Runs on every tick and only touches the layer when the answer changes. It fades when the
+  /// time window's answer changed, and switches when only the display's role did.
   private func updateDimming(fading: Bool) {
-    let dims = shouldDim
+    let inWindow = isInDimWindow
+    let windowChanged = inWindow != wasInDimWindow
+    wasInDimWindow = inWindow
+    // Quiet displays are already black or subdued, so they aren't dimmed again.
+    var dims = inWindow
+    if case .quiet = displayAssignment?.role { dims = false }
     guard dims != isDimmed else { return }
     isDimmed = dims
     let shown = dimLayer.presentation()?.opacity ?? dimLayer.opacity
@@ -842,7 +851,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     CATransaction.setDisableActions(true)
     dimLayer.opacity = dims ? Self.dimOpacity : 0
     dimLayer.removeAnimation(forKey: Self.dimFadeKey)
-    if fading && !reduceMotionProvider() {
+    if fading && windowChanged && !reduceMotionProvider() {
       let fade = CABasicAnimation(keyPath: "opacity")
       fade.fromValue = shown
       fade.toValue = dimLayer.opacity
