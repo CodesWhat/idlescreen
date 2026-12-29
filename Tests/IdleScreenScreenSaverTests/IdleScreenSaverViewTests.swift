@@ -1310,6 +1310,14 @@ struct IdleScreenSaverClockTests {
       $0.source = source
     }
     #expect(time.clockLayer.isHidden)
+    // Without Metal the fallback draws a different pattern, so nothing else shows the time.
+    time.startAnimation()
+    defer { time.stopAnimation() }
+    time.animateOneFrame()
+    #expect(time.clockLayer.isHidden)
+    time.dropRendererForTest()
+    time.animateOneFrame()
+    #expect(text(time) == "10:00")
     let phrase = try makeView(Clock()) {
       $0.creative.pattern = .demoScroller
       $0.creative.settings.scrollerPhrase = "HELLO"

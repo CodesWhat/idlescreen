@@ -945,13 +945,15 @@ final class IdleScreenSaverView: ScreenSaverView {
     CATransaction.commit()
   }
 
-  /// Hidden on quiet displays, and while the Scroller is already showing the time.
+  /// Hidden on quiet displays, and while the Scroller is already showing the time. Without
+  /// Metal the fallback draws another pattern in the Scroller's place, so the clock stays.
   private var shouldShowClock: Bool {
     guard configuration.showsClock else { return false }
     if case .quiet = displayAssignment?.role { return false }
     let presented = rendererConfiguration
     let scrollerShowsTime =
-      presented.patternRawValue == "demoScroller" && presented.demoScrollerPhrase == nil
+      renderer != nil && presented.patternRawValue == "demoScroller"
+      && presented.demoScrollerPhrase == nil
       && rendererMode(hasCameraFrame: lastCameraSample != nil) != .camera
     return !scrollerShowsTime
   }
@@ -1157,6 +1159,8 @@ final class IdleScreenSaverView: ScreenSaverView {
 
   #if IDLESCREEN_SYNTHETIC_HOSTED_GATE
     var rendererAutoCycleOffset: TimeInterval? { renderer?.autoCycleOffset }
+
+    func dropRendererForTest() { shutdownRenderer() }
 
     func recreateRendererForTest() {
       shutdownRenderer()
