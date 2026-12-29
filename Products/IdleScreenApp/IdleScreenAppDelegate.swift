@@ -758,7 +758,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
     )
   }
 
-  private static func cameraRegistration(
+  static func cameraRegistration(
     from outcome: CameraAgentRegistrationOutcome
   ) -> CameraAgentServiceRegistration {
     switch outcome {
@@ -772,7 +772,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
     }
   }
 
-  private static func cameraRegistrationState(
+  static func cameraRegistrationState(
     from outcome: CameraAgentRegistrationOutcome
   ) -> CameraAgentRegistrationState {
     switch outcome {
@@ -785,7 +785,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
     }
   }
 
-  private static func cameraReplacement(
+  static func cameraReplacement(
     from outcome: CameraAgentRegistrationOutcome
   ) -> IdleScreenCompanionCameraAgentReplacementOutcome {
     switch outcome {
@@ -815,7 +815,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
     }
   }
 
-  private static func cameraRegistration(
+  static func cameraRegistration(
     from state: CameraAgentRegistrationState
   ) -> CameraAgentServiceRegistration {
     switch state {
@@ -826,7 +826,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
     }
   }
 
-  private static func cameraIdentityObservation(
+  static func cameraIdentityObservation(
     from classification: CameraAgentIdentityHealthClassification
   ) -> CameraAgentHelperIdentityObservation {
     switch classification {
@@ -838,7 +838,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
     }
   }
 
-  private static func cameraAgentGenerationIdentifier(
+  static func cameraAgentGenerationIdentifier(
     _ identity: IdleScreenCameraAgentIdentity
   ) -> String {
     let helperPath = (identity.sourceAppPath as NSString).appendingPathComponent(
