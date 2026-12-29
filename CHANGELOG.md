@@ -13,6 +13,7 @@ All notable changes to idlescreen are documented here. The project follows
 ### Removed
 
 - Settings → Displays no longer offers Off-world, which did the same thing as Drain. A saved Off-world setting shows as Drain.
+- The source no longer includes the fuzzing harnesses, their workflow or their scripts. The unit tests stay.
 
 ### Changed
 

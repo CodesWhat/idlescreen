@@ -9,12 +9,9 @@ included:
   - Tests
   - UITests
   - Support
-  - Fuzz/Sources
-  - Fuzz/Package.swift
   - scripts
 
 excluded:
-  - Fuzz/.build
   - "**/.build"
   - "**/DerivedData"
   - IdleScreen.xcodeproj
