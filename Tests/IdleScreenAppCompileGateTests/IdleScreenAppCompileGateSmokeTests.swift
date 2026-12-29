@@ -3,6 +3,7 @@ import Foundation
 import IdleScreenCore
 import IdleScreenDisplay
 import IdleScreenRenderer
+import IdleScreenSystem
 import SwiftUI
 import Testing
 
@@ -1136,6 +1137,41 @@ struct SaveFailureTests {
     let action = try #require(model.saverActionError)
     model.lastError = nil
     #expect(model.reportedError == action)
+  }
+
+  @Test("Setup still shows a failed register action after a status check")
+  func setupKeepsActionFailure() throws {
+    let (root, _, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    // The test bundle embeds no screen saver, so registering stops at its guard.
+    try #require(!model.isExtensionEmbedded)
+    #expect(model.setupError == nil)
+    model.registerExtension()
+    let failure = try #require(model.saverActionError)
+    // The model has no clients here, so hand it the answer a ready check would bring back.
+    let url = root.appending(path: "IdleScreenScreenSaver.appex")
+    model.finishRefresh(
+      .refreshed(
+        registration: .init(
+          registration: .init(isRegistered: true, version: nil, path: url.path), extensionAt: url),
+        selection: .init(expectedBundleIdentifier: "saver", providers: ["saver"])),
+      check: model.saverChecks.checkStarted())
+    #expect(model.lastError == nil)
+    #expect(model.hasFreshSaverStatus)
+    #expect(model.setupError == failure)
+    model.lastError = "something newer"
+    #expect(model.setupError == "something newer")
+  }
+
+  @Test("Setup doesn't show a failed save once lastError clears")
+  func setupLeavesOutSaveFailure() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    try blockWrites(paths)
+    model.updatePixelMaterial(.mixed)
+    try #require(model.configurationSaveFailure != nil)
+    model.lastError = nil
+    #expect(model.setupError == nil)
   }
 
   @Test("the error under the save notice is only repeated when it's a different one")
