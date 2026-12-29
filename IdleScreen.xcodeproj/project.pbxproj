@@ -444,6 +444,7 @@
 		B9004935699406EAF66043F8 /* DesignWindowAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15F5BE5D812A37C5D0EE4F45 /* DesignWindowAppearance.swift */; };
 		B9F37A1AAB569AE70438B6A0 /* CameraAgentDiagnosticsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E66DB7AB0D0CA5D79300E76D /* CameraAgentDiagnosticsTests.swift */; };
 		BAB299C4BD1AE0F7FB1E2A17 /* IdleScreenPreviewWindowGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B6BD214FB3A162EC5BA6280 /* IdleScreenPreviewWindowGeometry.swift */; };
+		BB45B40422E4EC810A39C2C2 /* SaverActionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81339BF41C705D744AC76072 /* SaverActionTests.swift */; };
 		BB602E9547C07B344B775A9D /* IdleScreenCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 36B2E35EB7EC8E7688BC3B4B /* IdleScreenCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		BB617DFDA49DBA063056AC2F /* AquariumProductBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73EAEF7F16DB2D0773B2F79F /* AquariumProductBridge.swift */; };
 		BC12E1F701B64235CFC780DF /* IdleScreenMenuBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC9AEB64E61C99DCDD266C61 /* IdleScreenMenuBar.swift */; };
@@ -1656,6 +1657,7 @@
 		7EE85391BE8A694AB764F34B /* CoreVideo.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreVideo.framework; path = System/Library/Frameworks/CoreVideo.framework; sourceTree = SDKROOT; };
 		802DC4553E0162FDC96FF4AF /* GlyphToneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlyphToneTests.swift; sourceTree = "<group>"; };
 		81165C0F8ADE820C9AD3C48A /* AquariumTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AquariumTests.swift; sourceTree = "<group>"; };
+		81339BF41C705D744AC76072 /* SaverActionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaverActionTests.swift; sourceTree = "<group>"; };
 		81883BD30C2BB45BC4C0FF6F /* WebGLProcessLoss.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebGLProcessLoss.swift; sourceTree = "<group>"; };
 		859F1411CDD66BC3F13DE199 /* PlantedTankEditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlantedTankEditorTests.swift; sourceTree = "<group>"; };
 		85A8C7F822271CE02D6C9C5D /* CameraAgentSystemSourcesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraAgentSystemSourcesTests.swift; sourceTree = "<group>"; };
@@ -2364,6 +2366,7 @@
 				4AC2B7D9226B58BF35BC0035 /* IdleScreenMenuBarStateTests.swift */,
 				859F1411CDD66BC3F13DE199 /* PlantedTankEditorTests.swift */,
 				000DA127F658D647E6A246B1 /* PlantedTankStoreTests.swift */,
+				81339BF41C705D744AC76072 /* SaverActionTests.swift */,
 				0DAEDCAA1A5E3CAE327D4D75 /* SaverTileArtTests.swift */,
 				77B5FFCFD30080BB90EF8505 /* SceneLibraryTests.swift */,
 				07ED3F6B0BA30EA432BCBD1E /* SetupFlowRenderTests.swift */,
@@ -4333,6 +4336,7 @@
 				291289BB7F86689CC1CAC298 /* PlantedTankStoreTests.swift in Sources */,
 				D233B7FA021BA650ED4191AD /* PlantedTankView.swift in Sources */,
 				781218D82F6B0884C7D964F9 /* RendererConfigurationBridge.swift in Sources */,
+				BB45B40422E4EC810A39C2C2 /* SaverActionTests.swift in Sources */,
 				B8F5F168B664ABA5171E79AE /* SaverGallery.swift in Sources */,
 				950E51B8D082A1DE97108C0C /* SaverTileArtTests.swift in Sources */,
 				78E04FA777D9CB7A72AA12A9 /* SaverWorkspace.swift in Sources */,
