@@ -724,7 +724,8 @@ struct IdleScreenSaverDimTests {
     window: IdleScreenDailyWindow? = night,
     configure: (inout IdleScreenConfiguration) -> Void = { _ in },
     coordinator: DisplaySceneCoordinator? = nil,
-    hostFrame: DisplayTopology.Rect? = nil
+    hostFrame: DisplayTopology.Rect? = nil,
+    backingScale: @escaping (NSWindow?) -> CGFloat = { _ in 2 }
   ) throws -> IdleScreenSaverView {
     var configuration = IdleScreenConfiguration.default
     configuration.dimWindow = window
@@ -737,10 +738,42 @@ struct IdleScreenSaverDimTests {
         configuration: configuration,
         displayCoordinator: coordinator,
         displayHostFrame: hostFrame,
-        agentClock: { clock.now }
+        agentClock: { clock.now },
+        backingScaleProvider: backingScale
       ))
     view.reduceMotionProvider = { false }
     return view
+  }
+
+  private static func display(
+    _ id: String, x: Double, y: Double = 0, width: Double = 640, height: Double = 360,
+    primary: Bool
+  ) -> DisplayTopology.Display {
+    .init(
+      persistentIdentifier: .init(rawValue: id),
+      logicalFrame: .init(x: x, y: y, width: width, height: height),
+      nativePixelSize: .init(width: Int(width), height: Int(height)),
+      backingScale: 1,
+      rotationDegrees: 0,
+      refreshRateRange: .init(minimumHz: 60, maximumHz: 60, currentHz: 60),
+      safeAreaInsets: .zero,
+      isPrimary: primary,
+      mirrorTargetIdentifier: nil)
+  }
+
+  private static func coordinator(_ topology: DisplayTopology) -> DisplaySceneCoordinator {
+    DisplaySceneCoordinator(
+      notificationCenter: NotificationCenter(),
+      notificationName: .init("idlescreen-dim-test"),
+      readTopology: { topology })
+  }
+
+  private static func focusing(
+    _ identifier: String, _ treatment: DisplayQuietTreatment
+  ) -> DisplaySceneSettings {
+    .init(
+      policy: .focusDisplay, focalDisplayIdentifier: .init(rawValue: identifier),
+      quietTreatment: treatment)
   }
 
   private func fade(_ view: IdleScreenSaverView) -> CAAnimation? {
@@ -856,35 +889,16 @@ struct IdleScreenSaverDimTests {
     "quiet displays aren't dimmed again, and the focus display still is",
     arguments: [DisplayQuietTreatment.black, .subdued])
   func quietDisplaysStayAsTheyAre(treatment: DisplayQuietTreatment) throws {
-    func display(_ id: String, x: Double, primary: Bool) -> DisplayTopology.Display {
-      .init(
-        persistentIdentifier: .init(rawValue: id),
-        logicalFrame: .init(x: x, y: 0, width: 640, height: 360),
-        nativePixelSize: .init(width: 640, height: 360),
-        backingScale: 1,
-        rotationDegrees: 0,
-        refreshRateRange: .init(minimumHz: 60, maximumHz: 60, currentHz: 60),
-        safeAreaInsets: .zero,
-        isPrimary: primary,
-        mirrorTargetIdentifier: nil)
-    }
     let topology = try DisplayTopology(displays: [
-      display("focus", x: 0, primary: true), display("quiet", x: 640, primary: false),
+      Self.display("focus", x: 0, primary: true), Self.display("quiet", x: 640, primary: false),
     ])
     let clock = Clock()
     clock.now = Clock.at(23, 0)
     for (x, expected) in [(0.0, Float(0.6)), (640.0, Float(0))] {
-      let coordinator = DisplaySceneCoordinator(
-        notificationCenter: NotificationCenter(),
-        notificationName: .init("idlescreen-dim-test"),
-        readTopology: { topology })
+      let coordinator = Self.coordinator(topology)
       let view = try makeView(
         clock,
-        configure: {
-          $0.display = .init(
-            policy: .focusDisplay, focalDisplayIdentifier: .init(rawValue: "focus"),
-            quietTreatment: treatment)
-        },
+        configure: { $0.display = Self.focusing("focus", treatment) },
         coordinator: coordinator,
         hostFrame: .init(x: x, y: 0, width: 640, height: 360))
       view.startAnimation()
@@ -892,6 +906,82 @@ struct IdleScreenSaverDimTests {
       #expect(view.dimLayer.opacity == expected)
       view.stopAnimation()
     }
+  }
+
+  @Test("a quiet display is never dimmed once its window says which display it is on")
+  func quietDisplayInAWindowStartsUndimmed() throws {
+    let clock = Clock()
+    clock.now = Clock.at(23, 0)
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 640, height: 360),
+      styleMask: .borderless,
+      backing: .buffered,
+      defer: false
+    )
+    // The view reads the screen the window is on, or the window itself on a Mac with none.
+    // The topology is built from the same answer, so this doesn't depend on real displays.
+    let frame = window.screen?.frame ?? window.frame
+    let topology = try DisplayTopology(displays: [
+      Self.display("focus", x: frame.maxX + 10_000, primary: true),
+      Self.display(
+        "quiet", x: frame.minX, y: frame.minY, width: frame.width, height: frame.height,
+        primary: false),
+    ])
+    let view = try makeView(
+      clock,
+      configure: { $0.display = Self.focusing("focus", .subdued) },
+      coordinator: Self.coordinator(topology))
+
+    window.contentView = view
+    view.viewDidMoveToWindow()
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    #expect(view.diagnosticState.sceneRole == "quiet-subdued")
+    #expect(view.dimLayer.opacity == 0)
+
+    view.animateOneFrame()
+    #expect(view.dimLayer.opacity == 0)
+    #expect(fade(view) == nil)
+  }
+
+  @Test("a display that stops being quiet inside the window dims at once, and the edge still fades")
+  func roleChangeSwitchesWithoutAFade() throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = IdleScreenConfigurationStore(fileURL: root.appending(path: "configuration.json"))
+    var configuration = IdleScreenConfiguration.default
+    configuration.revision = 1
+    configuration.dimWindow = Self.night
+    configuration.display = Self.focusing("focus", .subdued)
+    try store.write(configuration)
+    let topology = try DisplayTopology(displays: [
+      Self.display("focus", x: 0, primary: true), Self.display("quiet", x: 640, primary: false),
+    ])
+    let clock = Clock()
+    clock.now = Clock.at(23, 0)
+    let view = try makeView(
+      clock,
+      configure: { $0 = configuration },
+      coordinator: Self.coordinator(topology),
+      hostFrame: .init(x: 640, y: 0, width: 640, height: 360))
+    view.configurationMonitor = IdleScreenConfigurationMonitor(store: store, pollingInterval: 0)
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    view.animateOneFrame()
+    #expect(view.dimLayer.opacity == 0)
+
+    configuration.revision = 2
+    configuration.display = Self.focusing("quiet", .subdued)
+    try store.write(configuration)
+    view.animateOneFrame()
+    #expect(view.dimLayer.opacity == 0.6)
+    #expect(fade(view) == nil)
+
+    clock.now = Clock.at(7, 0)
+    view.animateOneFrame()
+    #expect(view.dimLayer.opacity == 0)
+    #expect(fade(view)?.duration == 2)
   }
 
   @Test("turning the setting on and off applies with the configuration refresh")
@@ -928,10 +1018,13 @@ struct IdleScreenSaverDimTests {
   @Test("the layer follows resizes and backing scale")
   func followsResizeAndScale() throws {
     let clock = Clock()
-    let view = try makeView(clock)
+    var scale: CGFloat = 1
+    let view = try makeView(clock, backingScale: { _ in scale })
     view.setFrameSize(NSSize(width: 900, height: 500))
     view.layout()
     #expect(view.dimLayer.frame == view.bounds)
+    #expect(view.dimLayer.contentsScale == 1)
+    scale = 2
     view.viewDidChangeBackingProperties()
     #expect(view.dimLayer.contentsScale == 2)
   }
