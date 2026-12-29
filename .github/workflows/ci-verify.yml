@@ -473,6 +473,7 @@ jobs:
           ./scripts/test-coverage-floor.sh
           ./scripts/test-release-reproducibility-fixtures.sh
           ./scripts/test-check-promotion-codeql.sh
+          ./scripts/test-rerun-unassigned-mac.sh
 
   # The required check. Branch rulesets require the name build-and-test, so
   # this job always runs and reports the combined result of the gated verify

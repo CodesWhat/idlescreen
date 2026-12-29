@@ -86,7 +86,8 @@ release_fixtures() {
     ./scripts/test-shared-state-verifier.sh &&
     ./scripts/test-synthetic-gate-contracts.sh &&
     ./scripts/test-synthetic-gate-transaction.sh &&
-    ./scripts/test-check-promotion-codeql.sh
+    ./scripts/test-check-promotion-codeql.sh &&
+    ./scripts/test-rerun-unassigned-mac.sh
 }
 
 release_build() {
