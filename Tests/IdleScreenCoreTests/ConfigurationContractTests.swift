@@ -237,3 +237,67 @@ struct DimWindowConfigurationTests {
     #expect(try saved.applyingSavedLook(id: id).dimWindow == nil)
   }
 }
+
+@Suite("Screen saver clock setting")
+struct ShowsClockConfigurationTests {
+  @Test("off by default, with no key in the JSON")
+  func offByDefault() throws {
+    #expect(!IdleScreenConfiguration.default.showsClock)
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    let data = try encoder.encode(IdleScreenConfiguration.default)
+    #expect(try #require(String(data: data, encoding: .utf8)).contains("showsClock") == false)
+    var toggled = IdleScreenConfiguration.default
+    toggled.showsClock = true
+    toggled.showsClock = false
+    #expect(toggled == .default)
+    #expect(try encoder.encode(toggled) == data)
+    let decoded = try JSONDecoder().decode(IdleScreenConfiguration.self, from: data)
+    #expect(!decoded.showsClock)
+    #expect(decoded == .default)
+  }
+
+  @Test("an explicit false loads as off")
+  func explicitFalse() throws {
+    let data = try JSONEncoder().encode(IdleScreenConfiguration.default)
+    var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    object["showsClock"] = false
+    let decoded = try JSONDecoder().decode(
+      IdleScreenConfiguration.self, from: JSONSerialization.data(withJSONObject: object))
+    #expect(decoded == .default)
+  }
+
+  @Test("on survives a store round-trip on the same schema")
+  func storeRoundTrip() throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = IdleScreenConfigurationStore(fileURL: root.appending(path: "configuration.json"))
+    var configuration = IdleScreenConfiguration.default
+    configuration.showsClock = true
+    try store.write(configuration)
+    var read = try #require(try store.read())
+    #expect(read.showsClock)
+    #expect(read.schemaVersion == 10)
+    read.appearance.contrast = 0.9
+    try store.write(read)
+    #expect(try store.read()?.showsClock == true)
+    let payload = try #require(String(data: Data(contentsOf: store.fileURL), encoding: .utf8))
+    #expect(payload.contains(#""showsClock" : true"#))
+  }
+
+  @Test("a Saved Look neither stores nor changes it")
+  func savedLooksLeaveItAlone() throws {
+    let id = UUID()
+    var configuration = IdleScreenConfiguration.default
+    configuration.showsClock = true
+    var saved = try configuration.savingCurrentLook(id: id, named: "Desk")
+    #expect(saved.showsClock)
+    let snapshot = try JSONEncoder().encode(try #require(saved.savedLooks.first))
+    #expect(try #require(String(data: snapshot, encoding: .utf8)).contains("showsClock") == false)
+    #expect(try saved.applyingSavedLook(id: id).showsClock)
+    #expect(try saved.replacingSavedLook(id: id).showsClock)
+    saved.showsClock = false
+    #expect(try !saved.applyingSavedLook(id: id).showsClock)
+  }
+}

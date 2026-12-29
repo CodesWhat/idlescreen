@@ -57,6 +57,13 @@ public struct IdleScreenConfiguration: Codable, Equatable, Sendable {
   public var display: DisplaySceneSettings
   /// When the screen saver is darkened each day. Nil is off. A device setting, so Saved Looks leave it alone.
   public var dimWindow: IdleScreenDailyWindow?
+  /// Whether the screen saver draws a clock over the scene. A device setting, so Saved Looks leave it alone.
+  public var showsClock: Bool {
+    get { storedShowsClock ?? false }
+    set { storedShowsClock = newValue ? true : nil }
+  }
+  /// Nil while the clock is off, which keeps the key out of the JSON.
+  private var storedShowsClock: Bool?
   public var materials: IdleScreenPixelMaterialsConfiguration
   public var agentIntegration: IdleScreenAgentIntegrationConfiguration
   public fileprivate(set) var savedLooks: [IdleScreenSavedLook]
@@ -71,6 +78,7 @@ public struct IdleScreenConfiguration: Codable, Equatable, Sendable {
     camera: IdleScreenCameraConfiguration = .default,
     display: DisplaySceneSettings = .default,
     dimWindow: IdleScreenDailyWindow? = nil,
+    showsClock: Bool = false,
     materials: IdleScreenPixelMaterialsConfiguration = .default,
     agentIntegration: IdleScreenAgentIntegrationConfiguration = .default,
     savedLooks: [IdleScreenSavedLook] = []
@@ -84,6 +92,7 @@ public struct IdleScreenConfiguration: Codable, Equatable, Sendable {
     self.camera = camera
     self.display = display
     self.dimWindow = dimWindow
+    self.storedShowsClock = showsClock ? true : nil
     self.materials = materials.normalized
     self.agentIntegration = agentIntegration.normalized
     self.savedLooks = IdleScreenSavedLook.normalizedCollection(savedLooks)
@@ -117,6 +126,7 @@ public struct IdleScreenConfiguration: Codable, Equatable, Sendable {
     case camera
     case display
     case dimWindow
+    case storedShowsClock = "showsClock"
     case materials
     case agentIntegration
     case savedLooks
@@ -158,6 +168,7 @@ public struct IdleScreenConfiguration: Codable, Equatable, Sendable {
         IdleScreenDailyWindow.self,
         forKey: .dimWindow
       ),
+      showsClock: try values.decodeIfPresent(Bool.self, forKey: .storedShowsClock) ?? false,
       materials: try values.decodeIfPresent(
         IdleScreenPixelMaterialsConfiguration.self,
         forKey: .materials

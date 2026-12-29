@@ -19,6 +19,7 @@ Merged on the development branch and not released yet. The
 - Settings no longer offers Off-world. A saved Off-world setting shows as Drain.
 - Dim at night darkens the screen saver during a daily window. It darkens the picture and doesn't change the display's brightness.
 - Choose which patterns Auto Cycle steps through. All of them are on unless you turn some off.
+- Show clock draws the time over the scene in the screen saver, and moves it every minute. It's off by default.
 
 ## v0.7.0
 

@@ -2,6 +2,7 @@ import AppKit
 import IdleScreenCore
 import IdleScreenDisplay
 import IdleScreenRenderer
+import MetalKit
 import QuartzCore
 import Testing
 
@@ -703,7 +704,7 @@ struct IdleScreenSaverDimTests {
     }
   }
 
-  private final class FakeSurface: IdleScreenSaverAquarium3DSurface {
+  fileprivate final class FakeSurface: IdleScreenSaverAquarium3DSurface {
     let hostView = NSView()
     var onProcessTerminated: (@MainActor () -> Void)?
     func load(sceneURL: URL) async throws {}
@@ -744,7 +745,7 @@ struct IdleScreenSaverDimTests {
     return view
   }
 
-  private static func display(
+  fileprivate static func display(
     _ id: String, x: Double, y: Double = 0, width: Double = 640, height: Double = 360,
     primary: Bool
   ) -> DisplayTopology.Display {
@@ -760,14 +761,14 @@ struct IdleScreenSaverDimTests {
       mirrorTargetIdentifier: nil)
   }
 
-  private static func coordinator(_ topology: DisplayTopology) -> DisplaySceneCoordinator {
+  fileprivate static func coordinator(_ topology: DisplayTopology) -> DisplaySceneCoordinator {
     DisplaySceneCoordinator(
       notificationCenter: NotificationCenter(),
       notificationName: .init("idlescreen-dim-test"),
       readTopology: { topology })
   }
 
-  private static func focusing(
+  fileprivate static func focusing(
     _ identifier: String, _ treatment: DisplayQuietTreatment
   ) -> DisplaySceneSettings {
     .init(
@@ -1071,5 +1072,516 @@ struct IdleScreenSaverDimTests {
     scale = 2
     view.viewDidChangeBackingProperties()
     #expect(view.dimLayer.contentsScale == 2)
+  }
+}
+
+@MainActor
+@Suite("Screen saver clock")
+struct IdleScreenSaverClockTests {
+  private final class Clock {
+    /// 10:00:00 local.
+    var now =
+      Calendar.current.date(
+        bySettingHour: 10, minute: 0, second: 0, of: Date(timeIntervalSince1970: 1_800_000_000))
+      ?? .distantPast
+
+    func set(_ hour: Int, _ minute: Int, _ second: Int = 0) {
+      now =
+        Calendar.current.date(bySettingHour: hour, minute: minute, second: second, of: now) ?? now
+    }
+  }
+
+  private nonisolated static let sizes = [
+    CGSize(width: 1_920, height: 1_080), CGSize(width: 3_440, height: 1_440),
+    CGSize(width: 1_080, height: 1_920), CGSize(width: 428, height: 260),
+    CGSize(width: 220, height: 140),
+  ]
+
+  private func makeView(
+    _ clock: Clock,
+    size: CGSize = CGSize(width: 640, height: 360),
+    configure: (inout IdleScreenConfiguration) -> Void = { _ in },
+    coordinator: DisplaySceneCoordinator? = nil,
+    hostFrame: DisplayTopology.Rect? = nil,
+    backingScale: @escaping (NSWindow?) -> CGFloat = { _ in 2 }
+  ) throws -> IdleScreenSaverView {
+    var configuration = IdleScreenConfiguration.default
+    configuration.showsClock = true
+    configure(&configuration)
+    let view = try #require(
+      IdleScreenSaverView(
+        frame: NSRect(origin: .zero, size: size),
+        isPreview: false,
+        cameraClient: nil,
+        configuration: configuration,
+        displayCoordinator: coordinator,
+        displayHostFrame: hostFrame,
+        agentClock: { clock.now },
+        backingScaleProvider: backingScale
+      ))
+    view.clockLocale = Locale(identifier: "en_GB")
+    view.layout()
+    return view
+  }
+
+  private func text(_ view: IdleScreenSaverView) -> String? {
+    view.clockLayer.isHidden ? nil : view.clockLayer.string as? String
+  }
+
+  private func coordinator(_ displays: [String: Double]) throws -> DisplaySceneCoordinator {
+    let topology = try DisplayTopology(
+      displays: displays.sorted { $0.value < $1.value }.map { id, x in
+        .init(
+          persistentIdentifier: .init(rawValue: id),
+          logicalFrame: .init(x: x, y: 0, width: 640, height: 360),
+          nativePixelSize: .init(width: 640, height: 360),
+          backingScale: 1,
+          rotationDegrees: 0,
+          refreshRateRange: .init(minimumHz: 60, maximumHz: 60, currentHz: 60),
+          safeAreaInsets: .zero,
+          isPrimary: x == 0,
+          mirrorTargetIdentifier: nil)
+      })
+    return DisplaySceneCoordinator(
+      notificationCenter: NotificationCenter(),
+      notificationName: .init("idlescreen-clock-test"),
+      readTopology: { topology })
+  }
+
+  @Test("off by default: nothing is drawn")
+  func offByDefault() throws {
+    let view = try makeView(Clock(), configure: { $0.showsClock = false })
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    view.animateOneFrame()
+    #expect(view.clockLayer.isHidden)
+    #expect(view.clockLayer.string == nil)
+  }
+
+  @Test(
+    "the text follows the locale's hour cycle, with no seconds or AM/PM",
+    arguments: [("en_GB", "21:05", "00:07"), ("en_US", "9:05", "12:07")])
+  func hourCycle(locale: String, evening: String, midnight: String) throws {
+    let clock = Clock()
+    let view = try makeView(clock)
+    view.clockLocale = Locale(identifier: locale)
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    clock.set(21, 5, 42)
+    view.animateOneFrame()
+    #expect(text(view) == evening)
+    clock.set(0, 7)
+    view.animateOneFrame()
+    #expect(text(view) == midnight)
+  }
+
+  @Test("it's Departure Mono, white with a soft shadow, and follows the backing scale")
+  func appearance() throws {
+    var scale: CGFloat = 1
+    let view = try makeView(
+      Clock(), size: CGSize(width: 1_920, height: 1_080), backingScale: { _ in scale })
+    let font = try #require(view.clockLayer.font as? NSFont)
+    #expect(font.fontName.contains("DepartureMono"))
+    #expect(view.clockLayer.fontSize == 66)
+    #expect(view.clockLayer.foregroundColor == NSColor.white.withAlphaComponent(0.85).cgColor)
+    #expect(view.clockLayer.shadowColor == NSColor.black.cgColor)
+    #expect(view.clockLayer.shadowOpacity > 0)
+    #expect(view.clockLayer.contentsScale == 1)
+    scale = 2
+    view.viewDidChangeBackingProperties()
+    #expect(view.clockLayer.contentsScale == 2)
+  }
+
+  @Test("it changes on the minute and leaves the layer alone between")
+  func changesOnTheMinute() throws {
+    let clock = Clock()
+    let view = try makeView(clock)
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    view.animateOneFrame()
+    #expect(text(view) == "10:00")
+    let first = view.clockLayer.frame
+
+    view.clockLayer.string = "untouched"
+    clock.set(10, 0, 59)
+    view.animateOneFrame()
+    #expect(text(view) == "untouched")
+    #expect(view.clockLayer.frame == first)
+
+    clock.set(10, 1)
+    view.animateOneFrame()
+    #expect(text(view) == "10:01")
+    #expect(view.clockLayer.frame != first)
+    #expect(view.clockLayer.animationKeys() == nil)
+  }
+
+  @Test(
+    "every position in a full cycle is inside the view and clear of the status line",
+    arguments: sizes)
+  func positions(size: CGSize) throws {
+    let clock = Clock()
+    let view = try makeView(clock, size: size)
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    let font = try #require(view.clockLayer.font as? NSFont)
+    let widest = ["00:00", "20:08", "23:59"].map {
+      ($0 as NSString).size(withAttributes: [.font: font]).width
+    }.reduce(0, max)
+    let status = IdleScreenSaverClock.agentStatusFrame(in: view.bounds)
+    var frames: [CGRect] = []
+    for minute in 0...IdleScreenSaverClock.positions.count {
+      clock.set(10, minute)
+      view.animateOneFrame()
+      let frame = view.clockLayer.frame
+      #expect(view.bounds.contains(frame), "\(minute): \(frame)")
+      #expect(frame.width >= widest.rounded(.down))
+      #expect(!frame.intersects(status), "\(minute): \(frame)")
+      // A thumbnail-sized view has no room for two boxes apart.
+      if size.width >= 400, let last = frames.last {
+        #expect(!frame.intersects(last), "\(minute): \(frame)")
+      }
+      frames.append(frame)
+    }
+    let count = IdleScreenSaverClock.positions.count
+    #expect(Set(frames.prefix(count).map { "\($0.origin)" }).count == count)
+    #expect(frames[count] == frames[0])
+  }
+
+  @Test("panorama displays each show a clock, in the same place")
+  func displaysAgree() throws {
+    let clock = Clock()
+    let shared = try coordinator(["left": 0, "right": 640])
+    let views = try [0.0, 640.0].map { x in
+      try makeView(
+        clock, coordinator: shared, hostFrame: .init(x: x, y: 0, width: 640, height: 360))
+    }
+    for view in views { view.startAnimation() }
+    defer { for view in views { view.stopAnimation() } }
+    for minute in 0..<3 {
+      clock.set(10, minute, 30)
+      for view in views { view.animateOneFrame() }
+      #expect(text(views[0]) == "10:0\(minute)")
+      #expect(text(views[1]) == text(views[0]))
+      #expect(views[1].clockLayer.frame == views[0].clockLayer.frame)
+    }
+  }
+
+  @Test("it keeps time over the web tank, under the dim layer and above everything else")
+  func overTheWebTankUnderDimming() throws {
+    let clock = Clock()
+    let view = try makeView(clock) {
+      $0.creative.pattern = .aquarium
+      $0.dimWindow = .init(startMinute: 1_320, endMinute: 420)
+    }
+    let surface = IdleScreenSaverDimTests.FakeSurface()
+    view.aquarium3D = IdleScreenSaverAquarium3DHost(
+      makeSurface: { surface },
+      sceneURL: { URL(fileURLWithPath: "/nonexistent/scene.html") },
+      performance: { .plugged },
+      observePower: { _ in {} },
+      reduceMotion: { false },
+      observeReduceMotion: { _ in {} })
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    view.animateOneFrame()
+    #expect(view.aquarium3D.isPresenting)
+    #expect(text(view) == "10:00")
+
+    clock.set(23, 0)
+    view.animateOneFrame()
+    #expect(view.aquarium3D.isPresenting)
+    #expect(text(view) == "23:00")
+    #expect(view.dimLayer.opacity == 0.6)
+    #expect(view.clockLayer.superlayer === view.layer)
+    #expect(view.clockLayer.zPosition < view.dimLayer.zPosition)
+    let others = (view.layer?.sublayers ?? []).filter {
+      $0 !== view.dimLayer && $0 !== view.clockLayer
+    }
+    #expect(others.allSatisfy { $0.zPosition < view.clockLayer.zPosition })
+    #expect((surface.hostView.layer?.zPosition ?? 0) < view.clockLayer.zPosition)
+  }
+
+  @Test(
+    "the Scroller showing the time hides it, and a phrase doesn't",
+    arguments: [IdleScreenSource.generative, .camera])
+  func scroller(source: IdleScreenSource) throws {
+    let time = try makeView(Clock()) {
+      $0.creative.pattern = .demoScroller
+      $0.source = source
+    }
+    #expect(time.clockLayer.isHidden)
+    // Without Metal the fallback draws a different pattern, so nothing else shows the time.
+    time.startAnimation()
+    defer { time.stopAnimation() }
+    time.animateOneFrame()
+    #expect(time.clockLayer.isHidden)
+    time.dropRendererForTest()
+    time.animateOneFrame()
+    #expect(text(time) == "10:00")
+    let phrase = try makeView(Clock()) {
+      $0.creative.pattern = .demoScroller
+      $0.creative.settings.scrollerPhrase = "HELLO"
+      $0.source = source
+    }
+    #expect(text(phrase) == "10:00")
+  }
+
+  @Test(
+    "quiet displays have no clock, and the focus display does",
+    arguments: [DisplayQuietTreatment.black, .subdued])
+  func quietDisplays(treatment: DisplayQuietTreatment) throws {
+    for (x, shown) in [(0.0, true), (640.0, false)] {
+      let view = try makeView(
+        Clock(),
+        configure: {
+          $0.display = .init(
+            policy: .focusDisplay, focalDisplayIdentifier: .init(rawValue: "focus"),
+            quietTreatment: treatment)
+        },
+        coordinator: try coordinator(["focus": 0, "quiet": 640]),
+        hostFrame: .init(x: x, y: 0, width: 640, height: 360))
+      view.startAnimation()
+      view.animateOneFrame()
+      #expect(!view.clockLayer.isHidden == shown)
+      view.stopAnimation()
+    }
+  }
+
+  @Test("a quiet display shows no clock before its first frame")
+  func quietDisplayInAWindowStartsWithoutAClock() throws {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 640, height: 360),
+      styleMask: .borderless,
+      backing: .buffered,
+      defer: false
+    )
+    let frame = window.screen?.frame ?? window.frame
+    let topology = try DisplayTopology(displays: [
+      IdleScreenSaverDimTests.display("focus", x: frame.maxX + 10_000, primary: true),
+      IdleScreenSaverDimTests.display(
+        "quiet", x: frame.minX, y: frame.minY, width: frame.width, height: frame.height,
+        primary: false),
+    ])
+    let view = try makeView(
+      Clock(),
+      configure: { $0.display = IdleScreenSaverDimTests.focusing("focus", .subdued) },
+      coordinator: IdleScreenSaverDimTests.coordinator(topology))
+
+    window.contentView = view
+    view.viewDidMoveToWindow()
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    #expect(view.diagnosticState.sceneRole == "quiet-subdued")
+    #expect(view.clockLayer.isHidden)
+
+    view.animateOneFrame()
+    #expect(view.clockLayer.isHidden)
+  }
+
+  @Test("turning the setting on and off applies with the configuration refresh")
+  func followsConfigurationRefresh() throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = IdleScreenConfigurationStore(fileURL: root.appending(path: "configuration.json"))
+    var configuration = IdleScreenConfiguration.default
+    configuration.revision = 1
+    try store.write(configuration)
+    let view = try makeView(Clock(), configure: { $0.showsClock = false })
+    view.configurationMonitor = IdleScreenConfigurationMonitor(store: store, pollingInterval: 0)
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    #expect(view.clockLayer.isHidden)
+
+    configuration.revision = 2
+    configuration.showsClock = true
+    try store.write(configuration)
+    view.animateOneFrame()
+    #expect(text(view) == "10:00")
+
+    configuration.revision = 3
+    configuration.showsClock = false
+    try store.write(configuration)
+    view.animateOneFrame()
+    #expect(view.clockLayer.isHidden)
+  }
+}
+
+/// Review renders of the clock. The scene is drawn offscreen by the real Metal renderer, and the
+/// saver view's own clock and dim layers are composited over it with `CARenderer`. Gated by
+/// `IDLESCREEN_RENDER_DIR` (pass it through xcodebuild as `TEST_RUNNER_IDLESCREEN_RENDER_DIR`).
+@MainActor
+@Suite(
+  "Screen saver clock renders",
+  .enabled(if: ProcessInfo.processInfo.environment["IDLESCREEN_RENDER_DIR"] != nil))
+struct IdleScreenSaverClockRenderTests {
+  private struct Shot {
+    let name: String
+    var size = CGSize(width: 1_920, height: 1_080)
+    var pattern: IdleScreenCreativePattern
+    var phrase: String?
+    var minute = 0
+    var dimmed = false
+    var systemFont = false
+    var time = 20.0
+  }
+
+  private final class Completion: IdleScreenRendererPerformanceObserving, @unchecked Sendable {
+    let done = DispatchSemaphore(value: 0)
+    func rendererDidRecordPerformance(_ event: IdleScreenRendererPerformanceEvent) {
+      if case .completed = event { done.signal() }
+    }
+  }
+
+  @Test("write the clock renders")
+  func write() throws {
+    let directory = URL(
+      fileURLWithPath: try #require(ProcessInfo.processInfo.environment["IDLESCREEN_RENDER_DIR"]),
+      isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let portrait = CGSize(width: 1_080, height: 1_920)
+    let dark = Shot(name: "dark-starfield", pattern: .starfield)
+    let bright = Shot(name: "bright-scroller", pattern: .demoScroller, phrase: "HELLO", minute: 2)
+    var shots = [
+      dark, bright,
+      Shot(name: "flat-tank", pattern: .aquarium, minute: 4),
+      Shot(name: "busy-plasma", pattern: .plasma, minute: 1),
+      Shot(name: "dimmed-bright", pattern: .demoScroller, phrase: "HELLO", minute: 2, dimmed: true),
+      Shot(name: "portrait-starfield", size: portrait, pattern: .starfield, minute: 5),
+      Shot(name: "portrait-tank", size: portrait, pattern: .aquarium),
+      Shot(name: "preview-small-bright", size: .init(width: 428, height: 260), pattern: .plasma),
+    ]
+    for var shot in [dark, bright] {
+      shot.systemFont = true
+      shots.append(shot)
+    }
+    for shot in shots {
+      let suffix = shot.systemFont ? "-system-light" : ""
+      try render(shot, to: directory.appendingPathComponent("\(shot.name)\(suffix).png"))
+    }
+  }
+
+  private func render(_ shot: Shot, to url: URL) throws {
+    var configuration = IdleScreenConfiguration.default
+    configuration.showsClock = true
+    configuration.creative.pattern = shot.pattern
+    configuration.creative.settings.scrollerPhrase = shot.phrase
+    if shot.dimmed { configuration.dimWindow = .init(startMinute: 1_320, endMinute: 420) }
+    let hour = shot.dimmed ? 23 : 9
+    let base = try #require(
+      Calendar.current.date(
+        bySettingHour: hour, minute: 40 + shot.minute, second: 0,
+        of: Date(timeIntervalSince1970: 1_800_000_000)))
+    let view = try #require(
+      IdleScreenSaverView(
+        frame: NSRect(origin: .zero, size: shot.size),
+        isPreview: false,
+        cameraClient: nil,
+        configuration: configuration,
+        agentClock: { base },
+        backingScaleProvider: { _ in 1 }
+      ))
+    view.clockLocale = Locale(identifier: "en_US")
+    if shot.systemFont {
+      view.clockFontProvider = { NSFont.systemFont(ofSize: $0, weight: .light) }
+    }
+    view.layout()
+    view.viewDidChangeBackingProperties()
+    let width = Int(shot.size.width)
+    let height = Int(shot.size.height)
+    let scene = try sceneImage(view.rendererConfiguration, shot: shot)
+
+    // Only the scene's source differs from the hosted view: the Metal view and the layer
+    // fallback make way for the offscreen frame.
+    let root = try #require(view.layer)
+    for subview in view.subviews { subview.isHidden = true }
+    for layer in root.sublayers ?? [] where layer.zPosition == 10 || layer.zPosition == 11 {
+      layer.isHidden = true
+    }
+    let sceneLayer = CALayer()
+    sceneLayer.frame = view.bounds
+    sceneLayer.contents = scene
+    sceneLayer.zPosition = 9
+    root.addSublayer(sceneLayer)
+
+    let device = try #require(MTLCreateSystemDefaultDevice())
+    let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+      pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
+    descriptor.usage = [.renderTarget, .shaderRead]
+    descriptor.storageMode = .shared
+    let texture = try #require(device.makeTexture(descriptor: descriptor))
+    let queue = try #require(device.makeCommandQueue())
+    let compositor = CARenderer(
+      mtlTexture: texture,
+      options: [
+        kCARendererColorSpace: CGColorSpace(name: CGColorSpace.sRGB) as Any,
+        kCARendererMetalCommandQueue: queue,
+      ])
+    compositor.layer = root
+    compositor.bounds = view.bounds
+    CATransaction.flush()
+    compositor.beginFrame(atTime: CACurrentMediaTime(), timeStamp: nil)
+    compositor.addUpdate(view.bounds)
+    compositor.render()
+    compositor.endFrame()
+    let fence = try #require(queue.makeCommandBuffer())
+    fence.commit()
+    fence.waitUntilCompleted()
+
+    var bytes = [UInt8](repeating: 0, count: width * height * 4)
+    texture.getBytes(
+      &bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+    // Core Animation's origin is at the bottom left.
+    var flipped: [UInt8] = []
+    flipped.reserveCapacity(bytes.count)
+    for row in stride(from: height - 1, through: 0, by: -1) {
+      flipped += bytes[(row * width * 4)..<((row + 1) * width * 4)]
+    }
+    let image = try #require(
+      flipped.withUnsafeMutableBytes { buffer in
+        CGContext(
+          data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+          bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue
+            | CGBitmapInfo.byteOrder32Little.rawValue
+        )?.makeImage()
+      })
+    let png = try #require(
+      NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+    try png.write(to: url)
+  }
+
+  private func sceneImage(_ configuration: IdleScreenRendererConfiguration, shot: Shot) throws
+    -> CGImage
+  {
+    let width = Int(shot.size.width)
+    let height = Int(shot.size.height)
+    let view = MTKView(frame: NSRect(origin: .zero, size: shot.size))
+    view.autoResizeDrawable = false
+    view.framebufferOnly = false
+    view.drawableSize = shot.size
+    let completion = Completion()
+    let renderer = try IdleScreenRenderer(
+      metalView: view, configuration: configuration, mode: .generative,
+      automaticallyDraws: false, pixelMaterialsCoordinator: .init(),
+      performanceObserver: completion)
+    defer { renderer.shutdown() }
+    view.drawableSize = shot.size
+    (view.layer as? CAMetalLayer)?.drawableSize = shot.size
+    let texture = try #require(view.currentDrawable).texture
+    #expect(renderer.draw(at: shot.time))
+    #expect(completion.done.wait(timeout: .now() + 10) == .success)
+    var bytes = [UInt8](repeating: 0, count: width * height * 4)
+    texture.getBytes(
+      &bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+    return try #require(
+      bytes.withUnsafeMutableBytes { buffer in
+        CGContext(
+          data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
+          bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue
+            | CGBitmapInfo.byteOrder32Little.rawValue
+        )?.makeImage()
+      })
   }
 }
