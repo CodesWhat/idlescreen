@@ -616,7 +616,11 @@ final class IdleScreenCompanionCameraClient {
   private var mainWindowPresentationIsActive = false
   private var isCameraPageSelected = false
   private var isStudioCameraPreviewSelected = false
-  private var isCameraDiagnosticsSelected = false
+  /// Setup and Diagnostics can be on screen together while one hands over to the other, so each
+  /// holds the nonprompting session for itself.
+  enum DiagnosticsSessionOwner { case diagnostics, setup }
+  private var diagnosticsSessionOwners: Set<DiagnosticsSessionOwner> = []
+  private var isCameraDiagnosticsSelected: Bool { !diagnosticsSessionOwners.isEmpty }
   private var isBackgroundCameraAgentRebindActive = false
   private var cameraPrivacyRoundTripPending = false
   /// A user click on "Allow camera access" that could not be served yet
@@ -859,16 +863,19 @@ final class IdleScreenCompanionCameraClient {
     }
   }
 
-  func cameraDiagnosticsDidAppear() {
-    guard !isCameraDiagnosticsSelected else { return }
-    isCameraDiagnosticsSelected = true
-    beginVisibleSessionIfNeeded()
+  func cameraDiagnosticsDidAppear(for owner: DiagnosticsSessionOwner = .diagnostics) {
+    let wasSelected = isCameraDiagnosticsSelected
+    diagnosticsSessionOwners.insert(owner)
+    if !wasSelected { beginVisibleSessionIfNeeded() }
   }
 
-  func cameraDiagnosticsDidDisappear() {
-    // Match Camera-page retention semantics across window close/reopen.
-    guard isMainWindowOpen, isCameraDiagnosticsSelected else { return }
-    isCameraDiagnosticsSelected = false
+  func cameraDiagnosticsDidDisappear(for owner: DiagnosticsSessionOwner = .diagnostics) {
+    // Match Camera-page retention semantics across window close/reopen. Setup is a sheet that
+    // doesn't come back by itself, so it always lets go.
+    guard isMainWindowOpen || owner == .setup else { return }
+    guard diagnosticsSessionOwners.remove(owner) != nil, !isCameraDiagnosticsSelected else {
+      return
+    }
     endVisibleSessionIfNeeded()
   }
 
