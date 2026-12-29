@@ -366,3 +366,75 @@ struct IdleScreenProceduralViewportTests {
     #expect(view.clearColor.blue == 0)
   }
 }
+
+@Suite("Auto Cycle with chosen patterns")
+struct AutoCycleChosenPatternTests {
+  private let chosen = ["plasma", "matrixRain", "terrain"]
+
+  private func state(at time: TimeInterval, _ patterns: [String])
+    -> IdleScreenProceduralPatterns.AutoCycleState
+  {
+    IdleScreenProceduralPatterns.autoCycleState(
+      at: time, autoCycleInterval: 10, autoCyclePatterns: patterns)
+  }
+
+  @Test("only chosen patterns are current or next, in order, through the wrap")
+  func onlyChosen() {
+    var order: [String] = []
+    for step in 0..<400 {
+      let now = state(at: Double(step) / 10, chosen)
+      #expect(chosen.contains(now.current))
+      #expect(chosen.contains(now.next))
+      if order.last != now.current { order.append(now.current) }
+    }
+    #expect(order == chosen + [chosen[0]])
+    #expect(state(at: 29, chosen).next == chosen[0])
+    #expect(state(at: 29, chosen).blend > 0)
+  }
+
+  @Test("one pattern never crossfades")
+  func onePattern() {
+    for time: TimeInterval in [0, 9, 9.9, 10, 1_009.5] {
+      #expect(state(at: time, ["warp"]) == .init(current: "warp", next: "warp", blend: 0))
+    }
+  }
+
+  @Test("settings keep cycle order, drop unknown names and fall back to all")
+  func settingsList() {
+    let all = IdleScreenProceduralPatterns.patternRawValues
+    var settings = IdleScreenProceduralPatternSettings(
+      autoCyclePatterns: ["terrain", "comet", "plasma", "plasma"])
+    #expect(settings.autoCyclePatterns == ["plasma", "terrain"])
+    settings.autoCyclePatterns = []
+    #expect(settings.autoCyclePatterns == all)
+    #expect(IdleScreenProceduralPatternSettings(autoCyclePatterns: ["comet"]) == .default)
+    #expect(state(at: 15, []).current == all[1])
+  }
+
+  @Test("the CPU cell and frame rate follow the list and the start offset")
+  func cpuAndPacing() {
+    let settings = IdleScreenProceduralPatternSettings(
+      autoCycleInterval: 10, autoCyclePatterns: chosen)
+    func sample(_ pattern: String, offset: TimeInterval) -> [Float] {
+      (0..<40).map {
+        IdleScreenProceduralPatterns.cellSample(
+          patternRawValue: pattern, settings: settings, column: $0, row: 3, columns: 40,
+          rows: 8, glyphCount: 10, time: 5, autoCycleOffset: offset
+        ).brightness
+      }
+    }
+    #expect(sample("autoCycle", offset: 0) == sample("plasma", offset: 0))
+    #expect(sample("autoCycle", offset: 20) == sample("terrain", offset: 0))
+    // A wall-clock sized start still lands two displays on the same slot.
+    let start = 800_000_000.0
+    #expect(state(at: start + 8, chosen) == state(at: (start + 7) + 1, chosen))
+    func rate(_ time: TimeInterval) -> Int {
+      IdleScreenProceduralPatterns.framesPerSecond(
+        patternRawValue: "autoCycle", at: time, autoCycleInterval: 10,
+        autoCyclePatterns: chosen)
+    }
+    #expect(rate(5) == 20)
+    #expect(rate(15) == 30)
+    #expect(rate(25) == 12)
+  }
+}

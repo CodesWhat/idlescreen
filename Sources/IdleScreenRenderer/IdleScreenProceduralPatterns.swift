@@ -13,6 +13,13 @@ public struct IdleScreenProceduralPatternSettings: Equatable, Sendable {
   public var rainbowAmplitude: Double
   public var fireDecay: Double
   public var qualityLevel: Double
+  /// The patterns Auto Cycle steps through, in cycle order. Unknown names are
+  /// dropped, and a list with none left means all of them.
+  public var autoCyclePatterns: [String] {
+    didSet {
+      autoCyclePatterns = IdleScreenProceduralPatterns.cyclePatterns(autoCyclePatterns)
+    }
+  }
 
   public init(
     speed: Double = 1,
@@ -23,7 +30,8 @@ public struct IdleScreenProceduralPatternSettings: Equatable, Sendable {
     matrixTrailLength: Double = 0.5,
     rainbowAmplitude: Double = 0.5,
     fireDecay: Double = 0.5,
-    qualityLevel: Double = 0.7
+    qualityLevel: Double = 0.7,
+    autoCyclePatterns: [String] = IdleScreenProceduralPatterns.patternRawValues
   ) {
     self.speed = speed
     self.scale = scale
@@ -34,34 +42,28 @@ public struct IdleScreenProceduralPatternSettings: Equatable, Sendable {
     self.rainbowAmplitude = rainbowAmplitude
     self.fireDecay = fireDecay
     self.qualityLevel = qualityLevel
+    self.autoCyclePatterns = IdleScreenProceduralPatterns.cyclePatterns(autoCyclePatterns)
   }
 
   public static let `default` = Self()
 
   var normalized: Self {
-    Self(
-      speed: Self.clamp(speed, fallback: 1, to: 0.1...3),
-      scale: Self.clamp(scale, fallback: 1, to: 0.25...4),
-      intensity: Self.clamp(intensity, fallback: 0.5, to: 0...1),
-      trailing: Self.clamp(trailing, fallback: 0.5, to: 0...1),
-      autoCycleInterval: Self.clamp(
-        autoCycleInterval,
-        fallback: 30,
-        to: 1...TimeInterval.greatestFiniteMagnitude
-      ),
-      matrixTrailLength: Self.clamp(
-        matrixTrailLength,
-        fallback: 0.5,
-        to: 0...1
-      ),
-      rainbowAmplitude: Self.clamp(
-        rainbowAmplitude,
-        fallback: 0.5,
-        to: 0...1
-      ),
-      fireDecay: Self.clamp(fireDecay, fallback: 0.5, to: 0...1),
-      qualityLevel: Self.clamp(qualityLevel, fallback: 0.7, to: 0...1)
+    // A copy, so the already filtered pattern list isn't filtered again per cell.
+    var result = self
+    result.speed = Self.clamp(speed, fallback: 1, to: 0.1...3)
+    result.scale = Self.clamp(scale, fallback: 1, to: 0.25...4)
+    result.intensity = Self.clamp(intensity, fallback: 0.5, to: 0...1)
+    result.trailing = Self.clamp(trailing, fallback: 0.5, to: 0...1)
+    result.autoCycleInterval = Self.clamp(
+      autoCycleInterval,
+      fallback: 30,
+      to: 1...TimeInterval.greatestFiniteMagnitude
     )
+    result.matrixTrailLength = Self.clamp(matrixTrailLength, fallback: 0.5, to: 0...1)
+    result.rainbowAmplitude = Self.clamp(rainbowAmplitude, fallback: 0.5, to: 0...1)
+    result.fireDecay = Self.clamp(fireDecay, fallback: 0.5, to: 0...1)
+    result.qualityLevel = Self.clamp(qualityLevel, fallback: 0.7, to: 0...1)
+    return result
   }
 
   private static func clamp(
@@ -164,10 +166,17 @@ public enum IdleScreenProceduralPatterns {
     "aurora",
   ]
 
+  static func cyclePatterns(_ names: [String]) -> [String] {
+    if names == patternRawValues { return names }
+    let chosen = patternRawValues.filter(names.contains)
+    return chosen.isEmpty ? patternRawValues : chosen
+  }
+
   public static func resolvedPatternRawValue(
     _ patternRawValue: String,
     at elapsedTime: TimeInterval = 0,
-    autoCycleInterval: TimeInterval = 30
+    autoCycleInterval: TimeInterval = 30,
+    autoCyclePatterns: [String] = patternRawValues
   ) -> String {
     guard patternRawValue == "autoCycle" else {
       // Topograph is terrain; the horizon framing is applied by the renderer.
@@ -178,7 +187,8 @@ public enum IdleScreenProceduralPatterns {
     }
     return autoCycleState(
       at: elapsedTime,
-      autoCycleInterval: autoCycleInterval
+      autoCycleInterval: autoCycleInterval,
+      autoCyclePatterns: autoCyclePatterns
     ).current
   }
 
@@ -200,26 +210,29 @@ public enum IdleScreenProceduralPatterns {
 
   public static func autoCycleState(
     at elapsedTime: TimeInterval,
-    autoCycleInterval: TimeInterval = 30
+    autoCycleInterval: TimeInterval = 30,
+    autoCyclePatterns: [String] = patternRawValues
   ) -> AutoCycleState {
+    let patterns = autoCyclePatterns.isEmpty ? patternRawValues : autoCyclePatterns
     let interval = normalizedInterval(autoCycleInterval)
     let elapsed = elapsedTime.isFinite ? max(0, elapsedTime) : 0
-    let count = Double(patternRawValues.count)
+    let count = Double(patterns.count)
     let cyclePosition = (elapsed / interval).truncatingRemainder(
       dividingBy: count
     )
     let slot = Int(cyclePosition.rounded(.down))
-    let next = patternRawValues[(slot + 1) % patternRawValues.count]
+    let next = patterns[(slot + 1) % patterns.count]
     let duration = min(autoCycleCrossfadeDuration, interval / 2)
     let positionInSlot = (cyclePosition - Double(slot)) * interval
     let windowStart = interval - duration
     var blend: Float = 0
-    if positionInSlot > windowStart {
+    // One pattern has nothing to fade to.
+    if patterns.count > 1, positionInSlot > windowStart {
       let t = Float(min(1, (positionInSlot - windowStart) / duration))
       blend = t * t * (3 - 2 * t)
     }
     return AutoCycleState(
-      current: patternRawValues[slot],
+      current: patterns[slot],
       next: next,
       blend: blend
     )
@@ -230,12 +243,14 @@ public enum IdleScreenProceduralPatterns {
   public static func framesPerSecond(
     patternRawValue: String,
     at elapsedTime: TimeInterval = 0,
-    autoCycleInterval: TimeInterval = 30
+    autoCycleInterval: TimeInterval = 30,
+    autoCyclePatterns: [String] = patternRawValues
   ) -> Int {
     if patternRawValue == "autoCycle" {
       let state = autoCycleState(
         at: elapsedTime,
-        autoCycleInterval: autoCycleInterval
+        autoCycleInterval: autoCycleInterval,
+        autoCyclePatterns: autoCyclePatterns
       )
       let current = tierFramesPerSecond(state.current)
       return state.blend > 0
@@ -308,7 +323,8 @@ public enum IdleScreenProceduralPatterns {
     if patternRawValue == "autoCycle" {
       let state = autoCycleState(
         at: elapsed + autoCycleOffset,
-        autoCycleInterval: settings.autoCycleInterval
+        autoCycleInterval: settings.autoCycleInterval,
+        autoCyclePatterns: settings.autoCyclePatterns
       )
       pattern = state.current
       nextPattern = state.next

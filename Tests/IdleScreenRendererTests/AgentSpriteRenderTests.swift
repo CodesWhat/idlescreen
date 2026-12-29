@@ -146,6 +146,42 @@ struct AgentSpriteRenderTests {
     }
   }
 
+  @MainActor
+  @Test("a reduced Auto Cycle list picks the pattern drawn", arguments: [false, true])
+  func autoCycleChosenPicture(onCPU: Bool) throws {
+    var shot = Shot(name: "chosen", pattern: "autoCycle", palette: "Phosphor", sprites: [])
+    shot.cyclePatterns = ["voronoi", "fireEffect"]
+    for (time, offset, name) in [(5.0, 0.0, "fireEffect"), (5.0, 30.0, "voronoi")] {
+      shot.pattern = "autoCycle"
+      shot.time = time
+      shot.autoCycleOffset = offset
+      let cycled = try render(shot, withSprites: false, onCPU: onCPU)
+      shot.pattern = name
+      shot.autoCycleOffset = 0
+      #expect(diff(try render(shot, withSprites: false, onCPU: onCPU), cycled).changed == 0)
+    }
+    // One pattern left: the end of its slot shows no fade.
+    shot.cyclePatterns = ["ripple"]
+    shot.time = 29
+    shot.pattern = "autoCycle"
+    let held = try render(shot, withSprites: false, onCPU: onCPU)
+    shot.pattern = "ripple"
+    #expect(diff(try render(shot, withSprites: false, onCPU: onCPU), held).changed == 0)
+  }
+
+  @MainActor
+  @Test("frame pacing follows a reduced Auto Cycle list")
+  func autoCycleChosenPacing() throws {
+    var configuration = IdleScreenRendererConfiguration.default
+    configuration.proceduralSettings.autoCyclePatterns = ["terrain"]
+    let renderer = try IdleScreenRenderer(
+      metalView: MTKView(frame: .init(x: 0, y: 0, width: 320, height: 200)),
+      configuration: configuration,
+      automaticallyDraws: false)
+    defer { renderer.shutdown() }
+    #expect(renderer.preferredFramesPerSecond(at: 5) == 12)
+  }
+
   @Test("a wall-clock sized offset still crossfades smoothly")
   func autoCycleLargeOffset() {
     let offset = 800_000_000.0
@@ -213,6 +249,7 @@ struct AgentSpriteRenderTests {
     var framing = IdleScreenRendererFraming.none
     var speed = 1.0
     var autoCycleOffset = 0.0
+    var cyclePatterns = IdleScreenProceduralPatterns.patternRawValues
   }
 
   private static func configuration(
@@ -230,6 +267,7 @@ struct AgentSpriteRenderTests {
     value.framing = shot.framing
     value.proceduralSettings.intensity = 1
     value.proceduralSettings.speed = shot.speed
+    value.proceduralSettings.autoCyclePatterns = shot.cyclePatterns
     if shot.pattern == "pixelMaterials" {
       value.pixelMaterialsSettings = .init(
         material: .mixed, terrainStyle: .terraces, emitterCount: 3, emitterWidth: 8,

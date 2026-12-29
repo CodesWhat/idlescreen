@@ -6,7 +6,7 @@ import SwiftUI
 extension IdleScreenCreativePattern {
   var galleryEyebrow: String {
     switch self {
-    case .autoCycle: "Rotates every style"
+    case .autoCycle: "Rotates your patterns"
     case .topograph: "Contours on a horizon"
     case .perlin: "Organic noise"
     case .plasma: "Layered waves"

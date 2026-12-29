@@ -1192,6 +1192,14 @@ extension SaverEditing {
     updateCreativeSettings { $0.autoCycleInterval = interval }
   }
 
+  func updateCreativeAutoCyclePattern(_ pattern: IdleScreenCreativePattern, included: Bool) {
+    updateCreativeSettings { $0.setAutoCyclePattern(pattern, included: included) }
+  }
+
+  func includeAllAutoCyclePatterns() {
+    updateCreativeSettings { $0.includeAllAutoCyclePatterns() }
+  }
+
   func updateCreativeMatrixTrailLength(_ trailLength: Double) {
     updateCreativeSettings { $0.matrixTrailLength = trailLength }
   }

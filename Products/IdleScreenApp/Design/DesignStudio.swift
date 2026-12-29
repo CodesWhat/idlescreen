@@ -148,6 +148,54 @@ struct StudioScrollerPhraseField: View {
   }
 }
 
+/// Which patterns Auto Cycle steps through, in cycle order. The last one on is locked.
+struct StudioCyclePatterns: View {
+  let chosen: [IdleScreenCreativePattern]
+  let onChange: (IdleScreenCreativePattern, Bool) -> Void
+  let onIncludeAll: () -> Void
+
+  static let lockedHint = "Keep at least one pattern on."
+
+  static func isLocked(
+    _ pattern: IdleScreenCreativePattern, chosen: [IdleScreenCreativePattern]
+  ) -> Bool {
+    chosen == [pattern]
+  }
+
+  var body: some View {
+    StudioSection(title: "Patterns") {
+      LazyVGrid(
+        columns: [GridItem(.flexible(), alignment: .leading), GridItem(.flexible())],
+        alignment: .leading, spacing: 8
+      ) {
+        ForEach(IdleScreenCreativePattern.patterns) { pattern in
+          let locked = Self.isLocked(pattern, chosen: chosen)
+          Toggle(
+            pattern.displayName,
+            isOn: Binding(
+              get: { chosen.contains(pattern) },
+              set: { onChange(pattern, $0) })
+          )
+          .toggleStyle(.checkbox)
+          .disabled(locked)
+          .help(locked ? Self.lockedHint : "")
+          .accessibilityHint(locked ? Self.lockedHint : "")
+          .frame(maxWidth: .infinity, alignment: .leading)
+        }
+      }
+      .font(DesignFont.sans(DesignFont.caption))
+      .foregroundStyle(DesignPalette.ink)
+      if chosen.count == 1 {
+        Text(Self.lockedHint)
+          .font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
+      }
+      if chosen.count < IdleScreenCreativePattern.patterns.count {
+        Button("Turn all on", action: onIncludeAll).buttonStyle(.designSecondary)
+      }
+    }
+  }
+}
+
 /// The one Studio slider. `inline` is the compact dock's title-slider-value row; `stacked` is the expanded panels' title and value
 /// over a full-width slider. Both label the slider with its visible title and read the value text as its value.
 struct StudioSlider: View {

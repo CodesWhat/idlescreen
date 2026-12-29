@@ -270,6 +270,46 @@ struct DesignLanguageRenderTests {
     #expect(Self.differingFraction(materials, advanced) > 0.005, "opening Advanced changed nothing")
   }
 
+  @Test("Auto Cycle's patterns render with all, some and one on in light and dark")
+  func autoCyclePatternRenders() throws {
+    let all = IdleScreenCreativePattern.patterns
+    let states: [(String, [IdleScreenCreativePattern])] = [
+      ("all", []), ("some", [.perlin, .fireEffect, .aurora]),
+      ("one", all.filter { $0 != .plasma }),
+    ]
+    // The minimum window, where the inspector scrolls, and one tall enough to show all of it.
+    let sizes = [
+      ("compact", NSSize(width: 900, height: 600)),
+      ("expanded", NSSize(width: 1_200, height: 1_300)),
+    ]
+    for (sizeName, size) in sizes {
+      for light in [false, true] {
+        var bitmaps: [NSBitmapImageRep] = []
+        for (state, off) in states {
+          let harness = try RenderHarness()
+          defer { harness.removeScratchDirectory() }
+          for pattern in off {
+            harness.model.updateCreativeAutoCyclePattern(pattern, included: false)
+          }
+          let bitmap = try harness.renderStudio(
+            scene: "auto-cycle", size: size, systemLight: light)
+          try Self.save(
+            bitmap, name: "cycle-\(sizeName)-\(state)-\(light ? "light" : "dark")")
+          bitmaps.append(bitmap)
+        }
+        #expect(Self.differingFraction(bitmaps[0], bitmaps[1]) > 0.0001)
+        #expect(Self.differingFraction(bitmaps[1], bitmaps[2]) > 0.0001)
+      }
+    }
+  }
+
+  @Test("only the last pattern on is locked")
+  func lastPatternCheckboxIsLocked() {
+    #expect(StudioCyclePatterns.isLocked(.plasma, chosen: [.plasma]))
+    #expect(!StudioCyclePatterns.isLocked(.warp, chosen: [.plasma]))
+    #expect(!StudioCyclePatterns.isLocked(.plasma, chosen: [.plasma, .warp]))
+  }
+
   @Test("the compact scene controls render in a tall workbench")
   func studioChooserShowsMoreTiles() throws {
     let harness = try RenderHarness()
@@ -747,7 +787,8 @@ struct DesignLanguageRenderTests {
       navigation.isSetupDeferred = true
       model.updateSource(scene == "expanded-camera" ? .camera : .generative)
       model.updateCreativePattern(
-        scene.contains("pixel-materials") ? .pixelMaterials : .perlin)
+        scene == "auto-cycle"
+          ? .autoCycle : scene.contains("pixel-materials") ? .pixelMaterials : .perlin)
       navigation.isSceneInspectorVisible = scene != "compact"
       navigation.workspace.open(model.configuration.saver, active: model.configuration)
       let content =
