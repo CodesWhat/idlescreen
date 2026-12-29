@@ -425,15 +425,35 @@ struct DemoScrollerTests {
     #expect(frame.index(column: 0, row: 0) == Scroller.fieldIndex)
   }
 
-  @Test("the clock text is HH:MM")
+  @Test("a 24-hour clock is zero-padded HH:MM")
   func clockText() throws {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
     let date = Date(timeIntervalSince1970: 1_700_000_000 + 7 * 3600 + 5 * 60 - 22 * 3600)
-    let text = Scroller.clockText(at: date, calendar: calendar)
+    let locale = Locale(identifier: "en_GB")
+    let text = Scroller.clockText(at: date, calendar: calendar, locale: locale)
     #expect(text.count == 5)
     #expect(text[text.index(text.startIndex, offsetBy: 2)] == ":")
-    #expect(Scroller.clockText(at: Date(timeIntervalSince1970: 0), calendar: calendar) == "00:00")
+    #expect(
+      Scroller.clockText(
+        at: Date(timeIntervalSince1970: 0), calendar: calendar, locale: locale) == "00:00")
+  }
+
+  @Test(
+    "the clock follows the locale's hour cycle",
+    arguments: [
+      ("en_GB", 14, "14:05"), ("en_GB", 2, "02:05"), ("en_US", 14, "2:05"), ("en_US", 2, "2:05"),
+      ("en_US", 0, "12:05"), ("en_US", 12, "12:05"), ("en_US", 23, "11:05"),
+      ("en_US@hours=h11", 0, "12:05"), ("en_US@hours=h11", 12, "12:05"),
+      ("en_US@hours=h24", 0, "00:05"), ("en_US@hours=h23", 14, "14:05"),
+    ])
+  func clockHourCycle(identifier: String, hour: Int, expected: String) throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+    let date = Date(timeIntervalSince1970: TimeInterval(hour * 3600 + 5 * 60))
+    #expect(
+      Scroller.clockText(at: date, calendar: calendar, locale: Locale(identifier: identifier))
+        == expected)
   }
 
   // Goldens captured from this implementation. Any layout, font, wave, palette

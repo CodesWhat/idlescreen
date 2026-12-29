@@ -109,6 +109,67 @@ struct AgentSpriteRenderTests {
     #expect(zip(negative, expected).allSatisfy { abs(Int($0) - Int($1)) <= 1 })
   }
 
+  @MainActor
+  @Test("the Auto Cycle offset picks the pattern drawn", arguments: [false, true])
+  func autoCycleOffsetPicture(onCPU: Bool) throws {
+    var shot = Shot(name: "cycle", pattern: "autoCycle", palette: "Phosphor", sprites: [])
+    shot.time = 5
+    let first = try render(shot, withSprites: false, onCPU: onCPU)
+    let slot = try #require(
+      IdleScreenProceduralPatterns.patternRawValues.firstIndex(of: "fireEffect"))
+    shot.autoCycleOffset = Double(slot) * 30
+    let shifted = try render(shot, withSprites: false, onCPU: onCPU)
+    #expect(diff(first, shifted).changed > 2000)
+    // Same motion time, so it matches that pattern drawn on its own.
+    shot.pattern = "fireEffect"
+    shot.autoCycleOffset = 0
+    let alone = try render(shot, withSprites: false, onCPU: onCPU)
+    #expect(diff(alone, shifted).changed == 0)
+  }
+
+  @MainActor
+  @Test("frame pacing reads the same Auto Cycle slot as the picture")
+  func autoCycleOffsetPacing() throws {
+    let renderer = try IdleScreenRenderer(
+      metalView: MTKView(frame: .init(x: 0, y: 0, width: 320, height: 200)),
+      automaticallyDraws: false)
+    defer { renderer.shutdown() }
+    let slot = try #require(
+      IdleScreenProceduralPatterns.patternRawValues.firstIndex(of: "terrain"))
+    #expect(renderer.preferredFramesPerSecond(at: 5) == 20)
+    renderer.autoCycleOffset = Double(slot) * 30
+    #expect(renderer.preferredFramesPerSecond(at: 5) == 12)
+    for invalid in [Double.nan, .infinity, -.infinity, -30] {
+      renderer.autoCycleOffset = invalid
+      #expect(renderer.autoCycleOffset == 0)
+      #expect(renderer.preferredFramesPerSecond(at: 5) == 20)
+    }
+  }
+
+  @Test("a wall-clock sized offset still crossfades smoothly")
+  func autoCycleLargeOffset() {
+    let offset = 800_000_000.0
+    var previous = IdleScreenProceduralPatterns.autoCycleState(at: offset)
+    var changes = 0
+    var fading = 0
+    for frame in 1...3_600 {
+      let state = IdleScreenProceduralPatterns.autoCycleState(at: offset + Double(frame) / 60)
+      if state.current == previous.current {
+        #expect(state.blend >= previous.blend)
+        #expect(state.blend - previous.blend < 0.02)
+      } else {
+        changes += 1
+        #expect(state.current == previous.next)
+        #expect(previous.blend > 0.99)
+        #expect(state.blend == 0)
+      }
+      if state.blend > 0 && state.blend < 1 { fading += 1 }
+      previous = state
+    }
+    #expect(changes == 2)
+    #expect(fading > 300)
+  }
+
   private static let width = 1_600
   private static let height = 1_000
   private static let pinned = Date(timeIntervalSinceReferenceDate: 800_000_000)
@@ -151,6 +212,7 @@ struct AgentSpriteRenderTests {
     var brightness = 1.0
     var framing = IdleScreenRendererFraming.none
     var speed = 1.0
+    var autoCycleOffset = 0.0
   }
 
   private static func configuration(
@@ -229,6 +291,7 @@ struct AgentSpriteRenderTests {
     defer { renderer.shutdown() }
     renderer.agentSpriteReferenceDate = Self.pinned
     renderer.forcesCPUGlyphFill = onCPU
+    renderer.autoCycleOffset = shot.autoCycleOffset
     (view.layer as? CAMetalLayer)?.drawableSize = .init(width: Self.width, height: Self.height)
     if shot.camera {
       renderer.submit(cameraFrame: try shot.input ?? Self.syntheticCameraFrame())

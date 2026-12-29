@@ -271,7 +271,8 @@ public enum IdleScreenProceduralPatterns {
     time: TimeInterval,
     viewport: IdleScreenRendererViewport = .full,
     sceneSeed: UInt64 = 0,
-    sceneBrightness: Double = 1
+    sceneBrightness: Double = 1,
+    autoCycleOffset: TimeInterval = 0
   ) -> IdleScreenProceduralCellSample {
     guard columns > 0, rows > 0, glyphCount > 0 else { return .zero }
 
@@ -306,7 +307,7 @@ public enum IdleScreenProceduralPatterns {
     let blend: Float
     if patternRawValue == "autoCycle" {
       let state = autoCycleState(
-        at: elapsed,
+        at: elapsed + autoCycleOffset,
         autoCycleInterval: settings.autoCycleInterval
       )
       pattern = state.current

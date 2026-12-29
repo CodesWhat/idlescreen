@@ -12,9 +12,12 @@ All notable changes to idlescreen are documented here. The project follows
 ### Changed
 
 - The website and docs footers now say what their PostHog analytics records and how daily visitors are counted.
+- The screen saver's Auto Cycle now starts at a different pattern depending on the time of day, and all displays agree on it.
+- The Scroller clock now follows the Mac's 12- or 24-hour setting.
 
 ### Fixed
 
+- The docs no longer say the System Settings preview shows the flat tank. On macOS 26 it shows the 3D tank.
 - A change that can't be saved is now undone, and Settings says it couldn't be saved or that your saved settings couldn't be read. A saved look that can't be renamed or deleted says so too.
 - When the screen saver can't be started, set up or repaired, the gallery and the menu bar menu say so and link to Diagnostics, which keeps showing the reason. The menu's repair item now reads Repair IdleScreen, as Diagnostics does.
 - A status check that finishes without an answer now reads "Couldn't check" instead of checking forever.

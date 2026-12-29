@@ -202,12 +202,20 @@ public enum IdleScreenDemoScroller {
       + BitmapFont.shearCells + 1
   }
 
-  /// "HH:MM" in the 24-hour clock.
+  /// The time in the locale's hour cycle: "14:05" on a 24-hour clock, "2:05"
+  /// with no AM/PM on a 12-hour one, like the macOS lock screen.
   public static func clockText(
-    at date: Date, calendar: Calendar = .current
+    at date: Date, calendar: Calendar = .current, locale: Locale = .autoupdatingCurrent
   ) -> String {
     let parts = calendar.dateComponents([.hour, .minute], from: date)
-    return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
+    let hour = parts.hour ?? 0
+    let minute = parts.minute ?? 0
+    switch locale.hourCycle {
+    case .zeroToEleven, .oneToTwelve:
+      return String(format: "%d:%02d", (hour + 11) % 12 + 1, minute)
+    default:
+      return String(format: "%02d:%02d", hour, minute)
+    }
   }
 
   /// One frame of palette indices, row-major, `columns * rows` long.
