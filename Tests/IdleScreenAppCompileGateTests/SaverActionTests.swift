@@ -446,8 +446,12 @@ struct SaverActionTests {
     let status = model.saverActionStatus
     let busy = [model.isRegistering, model.isStartingScreenSaver]
 
+    // An action that starts clears this right away, so a duplicate shows up without waiting for its commands.
+    model.lastError = "untouched"
+
     second.perform(on: model)
 
+    #expect(model.lastError == "untouched")
     #expect(model.saverActionStatus == status)
     #expect([model.isRegistering, model.isStartingScreenSaver] == busy)
     fixture.runner.releaseHeldRequest()
