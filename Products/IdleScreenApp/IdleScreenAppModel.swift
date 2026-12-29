@@ -682,6 +682,12 @@ final class IdleScreenAppModel {
     commitConfiguration()
   }
 
+  func updateShowsClock(_ showsClock: Bool) {
+    guard showsClock != configuration.showsClock else { return }
+    configuration.showsClock = showsClock
+    commitConfiguration()
+  }
+
   func updateAgentIntegration(
     _ update: (inout IdleScreenAgentIntegrationConfiguration) -> Void
   ) {

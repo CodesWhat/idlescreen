@@ -116,6 +116,16 @@ struct DisplaysView: View {
             .labelsHidden().accessibilityLabel("Show display numbers")
             .toggleStyle(.designSwitch)
         }
+        StudioField(title: "Show clock") {
+          Toggle("Show clock", isOn: Self.clockBinding(model))
+            .labelsHidden().accessibilityLabel("Show clock")
+            .toggleStyle(.designSwitch)
+        }
+        if model.configuration.showsClock {
+          Text("The clock moves every minute. Previews in this app don't show it.")
+            .font(DesignFont.sans(DesignFont.caption)).foregroundStyle(DesignPalette.ink2)
+            .fixedSize(horizontal: false, vertical: true)
+        }
         StudioField(title: "Dim at night") {
           Toggle("Dim at night", isOn: Self.dimEnabledBinding(model))
             .labelsHidden().accessibilityLabel("Dim at night")
@@ -244,6 +254,13 @@ struct DisplaysView: View {
     .init(
       get: { model.configuration.display.outerBoundaryBehavior.settingsChoice },
       set: { model.updateDisplayOuterBoundaryBehavior($0) }
+    )
+  }
+
+  static func clockBinding(_ model: IdleScreenAppModel) -> Binding<Bool> {
+    Binding(
+      get: { model.configuration.showsClock },
+      set: { model.updateShowsClock($0) }
     )
   }
 

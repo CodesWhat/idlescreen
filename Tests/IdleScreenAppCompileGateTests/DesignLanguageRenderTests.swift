@@ -142,6 +142,24 @@ struct DesignLanguageRenderTests {
     }
   }
 
+  @Test("Displays renders Show clock off and on in light and dark")
+  func showClockRenders() throws {
+    let harness = try RenderHarness()
+    defer { harness.removeScratchDirectory() }
+    let size = NSSize(width: Self.width, height: Page.displays.collapsedHeight)
+    for dark in [false, true] {
+      var bitmaps: [NSBitmapImageRep] = []
+      for shows in [false, true] {
+        harness.model.configuration.showsClock = shows
+        let bitmap = try harness.render(
+          page: .displays, dark: dark, detailsExpanded: false, size: size)
+        try Self.save(bitmap, name: "clock-\(shows ? "on" : "off")-\(dark ? "dark" : "light")")
+        bitmaps.append(bitmap)
+      }
+      #expect(Self.differingFraction(bitmaps[0], bitmaps[1]) > 0.001)
+    }
+  }
+
   @Test("an action failure shows a notice outside Details")
   func integrationsFailureNoticeIsVisible() throws {
     let harness = try RenderHarness()

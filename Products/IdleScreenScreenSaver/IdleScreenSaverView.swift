@@ -170,6 +170,65 @@ struct IdleScreenSaverDiagnosticState: Equatable {
   let cameraSampledPixelCount: Int?
 }
 
+/// Where and how big the optional clock is drawn. Everything is a function of
+/// the view's bounds and the wall-clock minute, so displays agree.
+enum IdleScreenSaverClock {
+  /// Departure Mono's pixel grid, which its sizes are whole multiples of.
+  private static let fontStep: CGFloat = 11
+  /// As fractions of the free space, origin at the bottom left. Consecutive
+  /// entries are far apart, so no pixel stays lit for two minutes running.
+  static let positions: [CGPoint] = [
+    CGPoint(x: 0, y: 1), CGPoint(x: 1, y: 0), CGPoint(x: 0.5, y: 1), CGPoint(x: 0, y: 0),
+    CGPoint(x: 1, y: 1), CGPoint(x: 0.5, y: 0), CGPoint(x: 0, y: 0.5), CGPoint(x: 1, y: 0.5),
+  ]
+
+  static func agentStatusFrame(in bounds: CGRect) -> CGRect {
+    CGRect(x: 24, y: 48, width: max(0, bounds.width - 48), height: 28)
+  }
+
+  /// About 6% of the height, held back on tall narrow displays. Never under
+  /// two steps, so it still reads in a small preview.
+  static func fontSize(in bounds: CGRect) -> CGFloat {
+    let target = min(bounds.height * 0.06, bounds.width * 0.08)
+    return min(max((target / fontStep).rounded(), 2), 13) * fontStep
+  }
+
+  static func font(size: CGFloat) -> NSFont {
+    IdleScreenDisplayFont.departureMono(size: size).map { $0 as NSFont }
+      ?? NSFont.monospacedSystemFont(ofSize: size, weight: .regular)
+  }
+
+  /// The box every time fits in, so a position never depends on the digits.
+  static func textSize(font: NSFont) -> CGSize {
+    let size = ("00:00" as NSString).size(withAttributes: [.font: font])
+    return CGSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
+  }
+
+  static func frame(at date: Date, textSize: CGSize, bounds: CGRect) -> CGRect {
+    let minute = Int((date.timeIntervalSinceReferenceDate / 60).rounded(.down))
+    let count = positions.count
+    let position = positions[(minute % count + count) % count]
+    let marginX = bounds.width * 0.06
+    let marginY = bounds.height * 0.08
+    let maxX = max(0, bounds.width - marginX - textSize.width)
+    let minX = min(marginX, maxX)
+    let maxY = max(0, bounds.height - marginY - textSize.height)
+    let minY = min(max(marginY, agentStatusFrame(in: bounds).maxY + 8), maxY)
+    return CGRect(
+      x: (minX + (maxX - minX) * position.x).rounded(),
+      y: (minY + (maxY - minY) * position.y).rounded(),
+      width: textSize.width,
+      height: textSize.height)
+  }
+}
+
+private struct IdleScreenSaverClockPresentation: Equatable {
+  let text: String
+  let frame: CGRect
+  let fontName: String
+  let fontSize: CGFloat
+}
+
 final class IdleScreenSaverView: ScreenSaverView {
   typealias CameraDiagnosticClock = () -> TimeInterval
   typealias CameraDiagnosticSink = (
@@ -256,6 +315,16 @@ final class IdleScreenSaverView: ScreenSaverView {
   private static let dimOpacity: Float = 0.6
   static let dimFadeKey = "dim-fade"
 
+  /// The optional clock, under `dimLayer` so Dim at night darkens it too.
+  let clockLayer = CATextLayer()
+  private var clockPresentation: IdleScreenSaverClockPresentation?
+  private var clockMetrics: (font: NSFont, fontSize: CGFloat, textSize: CGSize)?
+  /// Test seams for the hour cycle and for comparing typefaces.
+  var clockLocale = Locale.autoupdatingCurrent
+  var clockFontProvider: (CGFloat) -> NSFont = IdleScreenSaverClock.font(size:) {
+    didSet { clockMetrics = nil }
+  }
+
   private(set) var agentOverlayPresentation: IdleScreenAgentOverlayPresentation?
   private(set) var agentOverlayApplicationCount = 0
 
@@ -327,6 +396,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     lifecycle.apply(.attach)
     publishHealth()
     updateDimming(fading: false)
+    updateClock()
     renderFrame(elapsed: 0)
     logGlobalHostActivity(source: "initialize", changed: false)
   }
@@ -392,6 +462,7 @@ final class IdleScreenSaverView: ScreenSaverView {
       lifecycle.apply(.attach)
       publishHealth()
       updateDimming(fading: false)
+      updateClock()
       renderFrame(elapsed: 0)
       logGlobalHostActivity(source: "initialize", changed: false)
     }
@@ -431,6 +502,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     lifecycle.apply(.attach)
     publishHealth()
     updateDimming(fading: false)
+    updateClock()
     renderFrame(elapsed: 0)
     logGlobalHostActivity(source: "initialize", changed: false)
   }
@@ -474,6 +546,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     )
     lifecycle.apply(.startAnimating)
     updateDimming(fading: false)
+    updateClock()
     reconcileCameraDemand()
     animationStartedAt = CACurrentMediaTime()
     autoCycleOffset = wallClock()
@@ -516,8 +589,9 @@ final class IdleScreenSaverView: ScreenSaverView {
     // Sampled before the 3D reconcile so frames that start or stop arriving flip the scene
     // even while the web tank owns the view.
     pollCamera()
-    // Ahead of the web tank's early return, so it dims too.
+    // Ahead of the web tank's early return, so it dims too and keeps its clock.
     updateDimming(fading: true)
+    updateClock()
     if reconcileAquarium3D() { return }
     renderFrame(
       elapsed: now - animationStartedAt,
@@ -773,13 +847,9 @@ final class IdleScreenSaverView: ScreenSaverView {
       dx: bounds.width * 0.06,
       dy: bounds.height * 0.08
     )
-    agentFallbackLayer.frame = NSRect(
-      x: 24,
-      y: 48,
-      width: max(0, bounds.width - 48),
-      height: 28
-    )
+    agentFallbackLayer.frame = IdleScreenSaverClock.agentStatusFrame(in: bounds)
     CATransaction.commit()
+    updateClock()
 
     scheduleInitialLayoutRecoveryDrawIfNeeded()
   }
@@ -813,6 +883,15 @@ final class IdleScreenSaverView: ScreenSaverView {
     agentFallbackLayer.zPosition = 13
     agentFallbackLayer.isHidden = true
     layer.addSublayer(agentFallbackLayer)
+
+    clockLayer.alignmentMode = .center
+    clockLayer.foregroundColor = NSColor.white.withAlphaComponent(0.85).cgColor
+    clockLayer.shadowColor = NSColor.black.cgColor
+    clockLayer.shadowOpacity = 1
+    clockLayer.shadowOffset = .zero
+    clockLayer.zPosition = 14
+    clockLayer.isHidden = true
+    layer.addSublayer(clockLayer)
 
     dimLayer.backgroundColor = NSColor.black.cgColor
     dimLayer.opacity = 0
@@ -848,6 +927,51 @@ final class IdleScreenSaverView: ScreenSaverView {
       fade.toValue = dimLayer.opacity
       fade.duration = 2
       dimLayer.add(fade, forKey: Self.dimFadeKey)
+    }
+    CATransaction.commit()
+  }
+
+  /// Hidden on quiet displays, and while the Scroller is already showing the time.
+  private var shouldShowClock: Bool {
+    guard configuration.showsClock else { return false }
+    if case .quiet = displayAssignment?.role { return false }
+    let presented = rendererConfiguration
+    let scrollerShowsTime =
+      presented.patternRawValue == "demoScroller" && presented.demoScrollerPhrase == nil
+      && rendererMode(hasCameraFrame: lastCameraSample != nil) != .camera
+    return !scrollerShowsTime
+  }
+
+  private func nextClockPresentation() -> IdleScreenSaverClockPresentation? {
+    guard shouldShowClock, bounds.width >= 1, bounds.height >= 1 else { return nil }
+    let fontSize = IdleScreenSaverClock.fontSize(in: bounds)
+    if clockMetrics?.fontSize != fontSize {
+      let font = clockFontProvider(fontSize)
+      clockMetrics = (font, fontSize, IdleScreenSaverClock.textSize(font: font))
+    }
+    guard let clockMetrics else { return nil }
+    let now = agentClock()
+    return IdleScreenSaverClockPresentation(
+      text: IdleScreenDemoScroller.clockText(at: now, locale: clockLocale),
+      frame: IdleScreenSaverClock.frame(at: now, textSize: clockMetrics.textSize, bounds: bounds),
+      fontName: clockMetrics.font.fontName,
+      fontSize: fontSize)
+  }
+
+  /// Runs on every tick and only touches the layer when what it shows changes.
+  private func updateClock() {
+    let next = nextClockPresentation()
+    guard next != clockPresentation else { return }
+    clockPresentation = next
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    clockLayer.isHidden = next == nil
+    if let next {
+      clockLayer.font = clockMetrics?.font
+      clockLayer.fontSize = next.fontSize
+      clockLayer.shadowRadius = next.fontSize * 0.08
+      clockLayer.string = next.text
+      clockLayer.frame = next.frame
     }
     CATransaction.commit()
   }
@@ -1304,6 +1428,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     let scale = backingScaleProvider(window)
     glyphLayer.contentsScale = scale
     agentFallbackLayer.contentsScale = scale
+    if clockLayer.contentsScale != scale { clockLayer.contentsScale = scale }
     if dimLayer.contentsScale != scale { dimLayer.contentsScale = scale }
   }
 
