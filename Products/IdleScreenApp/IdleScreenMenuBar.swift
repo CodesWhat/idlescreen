@@ -53,6 +53,12 @@ struct IdleScreenMenuBar: View {
           || model.isStartingScreenSaver
           || !model.isExtensionEmbedded
       )
+    } else if needsSelection {
+      // Start Now is disabled because another screen saver is chosen. Say what to do about it.
+      Divider()
+      Button(registrationActionTitle) {
+        model.openScreenSaverSettings()
+      }
     }
 
     Divider()
@@ -67,6 +73,11 @@ struct IdleScreenMenuBar: View {
     model.hasFreshSaverStatus
       && model.registrationAssessment.isCurrentBuild
       && model.selection?.isSelectedEverywhere == true
+  }
+
+  /// Registered, and macOS has answered that IdleScreen isn't the chosen screen saver.
+  private var needsSelection: Bool {
+    model.hasFreshSaverStatus && model.selection?.isSelectedEverywhere == false
   }
 
   private var registrationActionTitle: String {

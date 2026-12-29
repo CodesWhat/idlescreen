@@ -9,6 +9,7 @@ actor IdleScreenPlantedTankStore {
     case tooLarge
     case savedFileTooLarge
     case invalidDocument
+    case invalidExport
 
     var errorDescription: String? {
       switch self {
@@ -17,10 +18,16 @@ actor IdleScreenPlantedTankStore {
       case .busy: "Another app is saving this tank. Choose Reopen tank, then repeat the change."
       case .tooLarge: "This tank is too big to save. Remove some items and try again."
       case .savedFileTooLarge:
-        "The saved tank file is too big to open. IdleScreen left it unchanged."
-      case .invalidDocument: "The tank checkpoint is unreadable or uses an unsupported format."
+        "The saved tank is too big to open. IdleScreen left the file alone. Move it somewhere else, then choose Reopen tank to start a new tank."
+      case .invalidDocument:
+        "IdleScreen can't read the saved tank and left the file alone. Move it somewhere else, then choose Reopen tank to start a new tank."
+      case .invalidExport:
+        "This change couldn't be saved. The saved tank is unchanged, and Reopen tank goes back to it."
       }
     }
+
+    /// The saved file itself is the problem, so reopening reads the same thing until the file is moved.
+    var isDamagedFile: Bool { self == .invalidDocument || self == .savedFileTooLarge }
   }
 
   struct Snapshot: Sendable {
@@ -37,7 +44,7 @@ actor IdleScreenPlantedTankStore {
     let tank: Tank
   }
 
-  private let fileURL: URL
+  let fileURL: URL
   private let maximumBytes = 4_194_304
 
   init(fileURL: URL) { self.fileURL = fileURL }
@@ -63,7 +70,12 @@ actor IdleScreenPlantedTankStore {
   }
 
   func write(_ data: Data, expectedRevision: String?) throws -> String {
-    try validate(data)
+    // The same checks as a read, but a failure here is our own export, not the saved file.
+    do {
+      try validate(data)
+    } catch StoreError.invalidDocument {
+      throw StoreError.invalidExport
+    }
     try FileManager.default.createDirectory(
       at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true,
       attributes: [.posixPermissions: 0o700])

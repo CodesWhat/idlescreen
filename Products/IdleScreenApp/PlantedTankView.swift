@@ -1,3 +1,4 @@
+import AppKit
 import IdleScreenRenderer
 import SwiftUI
 
@@ -38,6 +39,11 @@ struct IdleScreenAquariumWorkspaceView: View {
         }
       }
     }
+  }
+
+  /// The animal's name for VoiceOver. Rows that share a name are told apart by their place in the list.
+  static func spokenName(at row: Int, in names: [String]) -> String {
+    names.filter { $0 == names[row] }.count > 1 ? "\(names[row]), row \(row + 1)" : names[row]
   }
 
   private var layoutSelection: Binding<String?> {
@@ -125,7 +131,9 @@ struct IdleScreenAquariumWorkspaceView: View {
                   DesignPalette.ink2)
               }
               List {
-                ForEach(residents) { animal in
+                let names = residents.map(editor.animalLabel)
+                ForEach(Array(residents.enumerated()), id: \.element.id) { row, animal in
+                  let name = Self.spokenName(at: row, in: names)
                   HStack {
                     VStack(alignment: .leading) {
                       Text(editor.animalLabel(animal))
@@ -142,7 +150,7 @@ struct IdleScreenAquariumWorkspaceView: View {
                       }
                       .buttonStyle(.borderless)
                       .accessibilityLabel(
-                        following == animal.id ? "Show whole tank" : "Follow shrimp"
+                        following == animal.id ? "Stop following \(name)" : "Follow \(name)"
                       )
                       .help(following == animal.id ? "Show whole tank" : "Follow this shrimp at 5×")
                       .disabled(changingView || editor.isBusy)
@@ -152,7 +160,7 @@ struct IdleScreenAquariumWorkspaceView: View {
                         Image(systemName: "viewfinder")
                       }
                       .buttonStyle(.borderless)
-                      .accessibilityLabel("Preview Macro on main display")
+                      .accessibilityLabel("Preview Macro on main display, \(name)")
                       .help("Preview this shrimp in Macro without applying the saver")
                     }
                     Menu {
@@ -164,7 +172,7 @@ struct IdleScreenAquariumWorkspaceView: View {
                       Image(systemName: "ellipsis.circle")
                     }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-                    .accessibilityLabel("Actions for \(editor.animalLabel(animal))")
+                    .accessibilityLabel("Actions for \(name)")
                     .disabled(editor.isBusy || changingView)
                   }
                 }
@@ -177,6 +185,7 @@ struct IdleScreenAquariumWorkspaceView: View {
         }
         PlantedTankErrorBar(
           editorError: editor.errorMessage, viewError: viewError, canReopen: editor.canReopen,
+          savedFileURL: editor.damagedFileURL,
           reopen: { Task { await editor.reloadCheckpoint() } })
       }
     }
@@ -200,16 +209,23 @@ struct PlantedTankErrorBar: View {
   let editorError: String?
   let viewError: String?
   let canReopen: Bool
+  /// Set when the saved file can't be read, so the user can go and move it.
+  var savedFileURL: URL?
+  var reveal: (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
   let reopen: () -> Void
 
   var message: String? { editorError ?? viewError }
   var offersReopen: Bool { editorError != nil }
+  var fileToShow: URL? { editorError == nil ? nil : savedFileURL }
 
   var body: some View {
     if let message {
       HStack {
         Text(message).font(.callout).foregroundStyle(DesignPalette.danger)
         Spacer()
+        if let fileToShow {
+          Button("Show in Finder") { reveal(fileToShow) }
+        }
         if offersReopen {
           Button("Reopen tank", action: reopen)
             .disabled(!canReopen)

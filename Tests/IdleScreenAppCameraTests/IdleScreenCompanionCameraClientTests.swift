@@ -31,6 +31,109 @@ struct IdleScreenCompanionCameraClientTests {
     #expect(client.recommendedRepair == .registerAgent)
   }
 
+  @Test("opening setup's camera step never registers or prompts, and Allow camera does both")
+  func setupCameraStepActsOnlyOnClick() async throws {
+    let harness = Harness(registration: .notRegistered, registrationAfterRegister: .enabled)
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+    client.cameraDiagnosticsDidAppear()
+
+    #expect(harness.registerCallCount == 0)
+    #expect(harness.control.sessions.isEmpty)
+    #expect(harness.openedSurfaces.isEmpty)
+    #expect(client.readinessSnapshot.authorization == .unknown)
+    // Nothing is checking, so setup must not say it is.
+    #expect(!client.isCameraAccessCheckPending)
+
+    client.performSetupCameraAction()
+
+    #expect(harness.registerCallCount == 1)
+    #expect(client.isCameraAccessCheckPending)
+    let session = try #require(harness.control.sessions.first)
+    #expect(session.authorizationRequestCount == 0)
+    session.replyToNextHandshake(.notDetermined)
+    await settleCallbacks()
+
+    #expect(session.authorizationRequestCount == 1)
+  }
+
+  @Test("closing setup leaves Diagnostics its camera session, and the other way round")
+  func setupAndDiagnosticsHandOver() throws {
+    typealias Owner = IdleScreenCompanionCameraClient.DiagnosticsSessionOwner
+    for (closing, staying) in [(Owner.setup, Owner.diagnostics), (.diagnostics, .setup)] {
+      let harness = Harness(registration: .enabled)
+      let client = harness.makeClient()
+      client.mainWindowDidOpen()
+      client.mainWindowPresentationDidChange(isActive: true)
+      client.cameraDiagnosticsDidAppear(for: closing)
+      #expect(harness.control.sessions.count == 1)
+
+      // The next screen appears before the old one has finished going away.
+      client.cameraDiagnosticsDidAppear(for: staying)
+      client.cameraDiagnosticsDidDisappear(for: closing)
+
+      #expect(harness.control.sessions.count == 1)
+      #expect(client.cameraAgentDiagnosticState == .loading)
+
+      client.cameraDiagnosticsDidDisappear(for: staying)
+      #expect(client.cameraAgentDiagnosticState == .notRequested)
+    }
+  }
+
+  @Test("setup lets go of the camera session after the main window closes")
+  func setupReleasesAfterMainWindowCloses() {
+    let harness = Harness(registration: .enabled)
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+    client.cameraDiagnosticsDidAppear(for: .setup)
+    client.mainWindowWillClose()
+    client.cameraDiagnosticsDidDisappear(for: .setup)
+
+    let sessions = harness.control.sessions.count
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+
+    #expect(harness.control.sessions.count == sessions)
+    #expect(client.cameraAgentDiagnosticState == .notRequested)
+  }
+
+  @Test("a camera check that times out stops being pending")
+  func timedOutCameraCheckIsNotPending() async throws {
+    let harness = Harness(registration: .enabled)
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+    client.cameraDiagnosticsDidAppear()
+    let session = try #require(harness.control.sessions.first)
+    #expect(client.isCameraAccessCheckPending)
+
+    harness.control.emit(.requestFailed(attempt: session.attempt, failure: .timeout))
+    await settleCallbacks()
+
+    #expect(client.controlReachability == .timedOut)
+    #expect(!client.isCameraAccessCheckPending)
+  }
+
+  @Test("a helper waiting on Login Items isn't a pending check, and the click opens Login Items")
+  func approvalWaitOpensLoginItems() {
+    let harness = Harness(registration: .requiresApproval)
+    let client = harness.makeClient()
+    client.mainWindowDidOpen()
+    client.mainWindowPresentationDidChange(isActive: true)
+    client.cameraDiagnosticsDidAppear()
+
+    #expect(!client.isCameraAccessCheckPending)
+    #expect(harness.openedSurfaces.isEmpty)
+    #expect(client.recommendedRepair == .openRepairSurface(.backgroundItemsSettings))
+
+    client.performSetupCameraAction()
+
+    #expect(harness.openedSurfaces == [.backgroundItemsSettings])
+    #expect(harness.registerCallCount == 0)
+  }
+
   @Test("control connection is lazy and exists only for a visible Camera page")
   func visiblePageOwnsControlConnection() {
     let harness = Harness(registration: .enabled)

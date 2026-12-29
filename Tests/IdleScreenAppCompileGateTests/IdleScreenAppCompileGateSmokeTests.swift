@@ -1399,7 +1399,8 @@ struct FailureWordingTests {
         == "This tank is too big to save. Remove some items and try again.")
     #expect(
       message(IdleScreenPlantedTankStore.StoreError.savedFileTooLarge)
-        == "The saved tank file is too big to open. IdleScreen left it unchanged.")
+        == "The saved tank is too big to open. IdleScreen left the file alone. Move it somewhere else, then choose Reopen tank to start a new tank."
+    )
     let denied = POSIXError(.EACCES)
     #expect(message(denied) == denied.localizedDescription)
     let full = CocoaError(.fileWriteOutOfSpace)

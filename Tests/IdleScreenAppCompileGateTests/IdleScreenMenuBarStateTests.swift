@@ -168,7 +168,7 @@ struct IdleScreenMenuBarSeparatorTests {
   private final class BundleMarker {}
 
   enum Trailing: CaseIterable {
-    case refreshing, notCurrent, current
+    case refreshing, notCurrent, current, notSelected
 
     /// The last row before the separator that sits above Quit.
     var lastItemTitle: String {
@@ -176,6 +176,7 @@ struct IdleScreenMenuBarSeparatorTests {
       case .refreshing: "Checking IdleScreen…"
       case .notCurrent: "Set Up IdleScreen"
       case .current: "Open Diagnostics…"
+      case .notSelected: "Choose IdleScreen in Settings"
       }
     }
   }
@@ -205,12 +206,18 @@ struct IdleScreenMenuBarSeparatorTests {
     if failed { model.startScreenSaver() }
     #expect((model.saverActionError != nil) == failed)
     model.isRefreshing = trailing == .refreshing
-    if trailing == .current {
+    if trailing == .current || trailing == .notSelected {
       let url = root.appending(path: "IdleScreenScreenSaver.appex")
       model.registrationAssessment = ScreenSaverRegistrationAssessment(
         registration: .init(isRegistered: true, version: nil, path: url.path), extensionAt: url)
     }
-    #expect(model.registrationAssessment.isCurrentBuild == (trailing == .current))
+    #expect(
+      model.registrationAssessment.isCurrentBuild
+        == (trailing == .current || trailing == .notSelected))
+    if trailing == .notSelected {
+      model.hasFreshSaverStatus = true
+      model.selection = .init(expectedBundleIdentifier: "saver", providers: ["other"])
+    }
 
     let menu = NSHostingMenu(rootView: IdleScreenMenuBar().environment(model))
     menu.update()
@@ -220,6 +227,11 @@ struct IdleScreenMenuBarSeparatorTests {
       !zip(items, items.dropFirst()).contains { $0.isSeparatorItem && $1.isSeparatorItem },
       "adjacent separators in \(layout)")
     let start = try #require(items.firstIndex { $0.title == "Start Now" })
+    // Only a known "not selected" answer explains the disabled Start Now.
+    #expect(
+      layout.filter { $0 == "Choose IdleScreen in Settings" }.count
+        == (trailing == .notSelected ? 1 : 0), "\(layout)")
+    if trailing == .notSelected { #expect(!items[start].isEnabled) }
     let failure = "Couldn’t finish. Open Diagnostics…"
     try #require(items.count > start + 2)
     if failed {

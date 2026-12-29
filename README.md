@@ -62,8 +62,7 @@ Install the official Homebrew cask:
 brew install --cask codeswhat/tap/idlescreen
 ```
 
-Open IdleScreen and click **Finish Mac Setup** in the gallery. In **General**,
-click **Finish Mac Setup** again to open the guided setup. Click
+Open IdleScreen and click **Finish Mac Setup** in the gallery. Click
 **Register IdleScreen**, then **Open Screen Saver settings** and select
 IdleScreen in System Settings under Wallpaper and Screen Saver. Camera setup is optional.
 Gatekeeper and System Integrity Protection stay enabled.

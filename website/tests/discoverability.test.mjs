@@ -85,7 +85,7 @@ test('install instructions register IdleScreen before opening Screen Saver setti
   assert.match(readme, /href="https:\/\/idlescreen\.codeswhat\.com\/docs\/getting-started">Documentation<\/a>/);
   assert.match(readme, /macOS-26-111111[^"]*" alt="macOS 26"/);
   for (const [surface, copy] of [['README', readme], ['Getting started', gettingStarted], ['Website', html]]) {
-    assert.match(copy, /Finish Mac Setup[\s\S]*?General[\s\S]*?Finish Mac Setup[\s\S]*?Register IdleScreen[\s\S]*?Open Screen Saver settings[\s\S]*?System Settings under Wallpaper and Screen Saver/, surface);
+    assert.match(copy, /Finish Mac Setup[\s\S]*?Register IdleScreen[\s\S]*?Open Screen Saver settings[\s\S]*?System Settings under Wallpaper and Screen Saver/, surface);
   }
 });
 
@@ -100,7 +100,7 @@ test('every uninstall instruction says to uninstall the agent hooks first', asyn
     assert.match(copy.slice(0, uninstall), /Settings → Agent Overlays[\s\S]*?Uninstall hooks/, surface);
   }
   assert.match(cask, /Before you uninstall, click Uninstall hooks in Settings > Agent Overlays/);
-  assert.match(cask, /Finish Mac Setup[\s\S]*?General[\s\S]*?Register IdleScreen[\s\S]*?Open Screen Saver settings/);
+  assert.match(cask, /Finish Mac Setup[\s\S]*?Register IdleScreen[\s\S]*?Open Screen Saver settings/);
   // HookConfigurationManager marks its entries with this installation id.
   assert.match(agentSignals, /`idlescreen-v1`/);
 });

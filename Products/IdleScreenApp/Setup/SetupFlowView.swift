@@ -46,6 +46,23 @@ struct SetupFlowView: View {
     }
   }
 
+  static func cameraCheck(
+    isPending: Bool, repair: CameraAgentReadinessRepair?, replacesHelper: Bool
+  ) -> SetupCameraCheck {
+    if isPending { return .pending }
+    switch repair {
+    case .openRepairSurface(.backgroundItemsSettings): return .needsLoginItemApproval
+    case .openRepairSurface(.cameraAgentDiagnostics) where !replacesHelper: return .needsDiagnostics
+    default: return .idle
+    }
+  }
+
+  private var cameraCheck: SetupCameraCheck {
+    Self.cameraCheck(
+      isPending: cameraClient.isCameraAccessCheckPending, repair: cameraClient.recommendedRepair,
+      replacesHelper: cameraClient.isCameraAgentReplacementRecommended)
+  }
+
   private var decision: SetupGateDecision {
     SetupGate.decide(
       session: session,
@@ -63,6 +80,7 @@ struct SetupFlowView: View {
         SetupFlowContent(
           progress: progress,
           cameraAccess: inputs.cameraAccess,
+          cameraCheck: cameraCheck,
           isRegistering: model.isRegistering,
           extensionMissing: !model.isExtensionEmbedded,
           isDevelopmentBuild: !StatusSummary.sharedContainerAvailable(
@@ -80,6 +98,12 @@ struct SetupFlowView: View {
             },
             allowCamera: {
               navigation.setupSession.engage()
+              if inputs.cameraAccess == .unknown, cameraCheck == .needsDiagnostics {
+                // Diagnostics is the Settings tab behind this sheet, so close setup first.
+                onLater()
+                navigation.settings(.diagnostics)
+                return
+              }
               cameraClient.performSetupCameraAction()
             },
             skipCamera: {
@@ -106,12 +130,12 @@ struct SetupFlowView: View {
     .onChange(of: liveInputs) { settleSession() }
     .onChange(of: progress.current, initial: true) { _, current in
       if current == .camera {
-        cameraClient.cameraDiagnosticsDidAppear()
+        cameraClient.cameraDiagnosticsDidAppear(for: .setup)
       } else {
-        cameraClient.cameraDiagnosticsDidDisappear()
+        cameraClient.cameraDiagnosticsDidDisappear(for: .setup)
       }
     }
-    .onDisappear { cameraClient.cameraDiagnosticsDidDisappear() }
+    .onDisappear { cameraClient.cameraDiagnosticsDidDisappear(for: .setup) }
     .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
     { _ in
       model.refresh()
@@ -153,7 +177,8 @@ struct SetupCardModel: Equatable {
 
   init(
     progress: SetupProgress, cameraAccess: SetupCameraAccess, isRegistering: Bool,
-    extensionMissing: Bool = false, isDevelopmentBuild: Bool = false
+    cameraCheck: SetupCameraCheck = .idle, extensionMissing: Bool = false,
+    isDevelopmentBuild: Bool = false
   ) {
     switch progress.current {
     case .register:
@@ -184,9 +209,25 @@ struct SetupCardModel: Equatable {
         primaryTitle = "Camera restricted"
         primaryEnabled = false
       case .unknown:
-        detail = optional
-        primaryTitle = "Checking camera…"
-        primaryEnabled = false
+        switch cameraCheck {
+        case .pending:
+          detail = optional
+          primaryTitle = "Checking camera…"
+          primaryEnabled = false
+        case .idle:
+          detail = optional
+          primaryTitle = "Allow camera"
+          primaryEnabled = true
+        case .needsLoginItemApproval:
+          detail =
+            "Turn on IdleScreen in Login Items so it can use the camera, or skip this for now."
+          primaryTitle = "Open Login Items"
+          primaryEnabled = true
+        case .needsDiagnostics:
+          detail = "IdleScreen couldn't check the camera. Open Diagnostics, or skip this for now."
+          primaryTitle = "Open Diagnostics"
+          primaryEnabled = true
+        }
       case .notDetermined, .authorized:
         detail = optional
         primaryTitle = "Allow camera"
@@ -215,6 +256,7 @@ struct SetupCardModel: Equatable {
 struct SetupFlowContent: View {
   let progress: SetupProgress
   var cameraAccess: SetupCameraAccess = .unknown
+  var cameraCheck: SetupCameraCheck = .idle
   var isRegistering = false
   var extensionMissing = false
   var isDevelopmentBuild = false
@@ -225,7 +267,8 @@ struct SetupFlowContent: View {
   private var cardModel: SetupCardModel {
     SetupCardModel(
       progress: progress, cameraAccess: cameraAccess, isRegistering: isRegistering,
-      extensionMissing: extensionMissing, isDevelopmentBuild: isDevelopmentBuild)
+      cameraCheck: cameraCheck, extensionMissing: extensionMissing,
+      isDevelopmentBuild: isDevelopmentBuild)
   }
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -349,7 +392,13 @@ struct SetupFlowContent: View {
     switch cameraAccess {
     case .blocked: "Opens camera privacy settings."
     case .restricted: "Camera access is restricted by a policy on this Mac."
-    case .unknown: "Waiting for macOS to report camera access."
+    case .unknown:
+      switch cameraCheck {
+      case .pending: "Waiting for macOS to report camera access."
+      case .idle: "Asks macOS for camera access."
+      case .needsLoginItemApproval: "Opens Login Items settings."
+      case .needsDiagnostics: "Closes setup and opens Diagnostics."
+      }
     case .notDetermined, .authorized: "Asks macOS for camera access."
     }
   }

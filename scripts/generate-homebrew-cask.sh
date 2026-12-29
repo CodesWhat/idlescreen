@@ -143,7 +143,7 @@ trap '/bin/rm -f "${temporary_output:?}"' EXIT
   echo '  ]'
   echo
   echo '  caveats <<~EOS'
-  echo '    Open IdleScreen and click Finish Mac Setup, then Finish Mac Setup again in General. Click Register IdleScreen, then Open Screen Saver settings and select IdleScreen.'
+  echo '    Open IdleScreen and click Finish Mac Setup. Click Register IdleScreen, then Open Screen Saver settings and select IdleScreen.'
   echo '    Before you uninstall, click Uninstall hooks in Settings > Agent Overlays if you installed Claude or Codex hooks. Homebrew leaves them in place.'
   echo '    Supported on macOS 26 (Tahoe) on Apple silicon. macOS 27 has not been tested yet; reports are welcome at https://github.com/CodesWhat/idlescreen/issues.'
   echo '    Camera access is requested only if you enable a camera-based effect.'

@@ -22,6 +22,18 @@ enum SetupCameraAccess: Equatable {
   case restricted
 }
 
+/// What stands between setup and macOS reporting camera access, while it hasn't.
+enum SetupCameraCheck: Equatable {
+  /// A check is on its way and will answer.
+  case pending
+  /// Nothing is checking: the helper isn't registered yet, or the last check failed. "Allow camera" starts one.
+  case idle
+  /// macOS wants the camera helper turned on in Login Items.
+  case needsLoginItemApproval
+  /// Only Diagnostics can sort it out.
+  case needsDiagnostics
+}
+
 enum SetupStepStatus: Equatable {
   case done
   case current
