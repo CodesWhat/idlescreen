@@ -1786,6 +1786,35 @@ extension SaveFailureTests {
     #expect(stored.dimWindow == nil)
   }
 
+  @Test("the Show clock toggle saves at once, and Saved Looks leave it alone")
+  func showClockSaves() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = IdleScreenConfigurationStore(fileURL: paths.configurationURL)
+    let shown = DisplaysView.clockBinding(model)
+    #expect(!shown.wrappedValue)
+
+    shown.wrappedValue = true
+    #expect(try store.read()?.showsClock == true)
+    #expect(model.saveCurrentLook(named: "Desk"))
+    #expect(try store.read()?.showsClock == true)
+
+    shown.wrappedValue = false
+    #expect(try store.read()?.showsClock == false)
+  }
+
+  @Test("a Show clock change that can't be saved is undone and reported")
+  func showClockFailedSave() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    try blockWrites(paths)
+    let saved = model.configuration
+
+    DisplaysView.clockBinding(model).wrappedValue = true
+    #expect(model.configuration == saved)
+    #expect(model.configurationSaveFailure != nil)
+  }
+
   @Test("the panel shows its two time pickers only when on, and they write their own end")
   func dimAtNightPickers() throws {
     let (root, _, model) = try scratchModel()

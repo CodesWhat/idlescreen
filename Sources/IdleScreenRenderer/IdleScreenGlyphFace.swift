@@ -48,3 +48,13 @@ struct IdleScreenGlyphFace {
 
   private final class FrameworkAnchor {}
 }
+
+/// Departure Mono for text drawn outside the glyph atlas, such as the saver's clock.
+public enum IdleScreenDisplayFont {
+  /// Nil when the bundled font can't load.
+  public static func departureMono(size: CGFloat) -> CTFont? {
+    let face = IdleScreenGlyphFace.resolve()
+    guard face.isDepartureMono else { return nil }
+    return CTFontCreateWithFontDescriptor(face.descriptor, size, nil)
+  }
+}
