@@ -842,16 +842,21 @@ final class IdleScreenSaverView: ScreenSaverView {
     let windowChanged = inWindow != wasInDimWindow
     wasInDimWindow = inWindow
     // Quiet displays are already black or subdued, so they aren't dimmed again.
-    var dims = inWindow
-    if case .quiet = displayAssignment?.role { dims = false }
-    guard dims != isDimmed else { return }
+    var isQuiet = false
+    if case .quiet = displayAssignment?.role { isQuiet = true }
+    let dims = inWindow && !isQuiet
+    guard dims != isDimmed else {
+      // It may have turned quiet while the last fade was still running.
+      if isQuiet { dimLayer.removeAnimation(forKey: Self.dimFadeKey) }
+      return
+    }
     isDimmed = dims
     let shown = dimLayer.presentation()?.opacity ?? dimLayer.opacity
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     dimLayer.opacity = dims ? Self.dimOpacity : 0
     dimLayer.removeAnimation(forKey: Self.dimFadeKey)
-    if fading && windowChanged && !reduceMotionProvider() {
+    if fading && windowChanged && !isQuiet && !reduceMotionProvider() {
       let fade = CABasicAnimation(keyPath: "opacity")
       fade.fromValue = shown
       fade.toValue = dimLayer.opacity
