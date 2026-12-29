@@ -564,6 +564,7 @@
 		F5E15C3EE84F3607D497B2C0 /* SetupFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9CEA35C6C71CDEA294028D6 /* SetupFlowView.swift */; };
 		F5ED1BD84653E1CA265653C5 /* IdleScreenDemoScroller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331B5A822DE09B9331C9E6AA /* IdleScreenDemoScroller.swift */; };
 		F6604A4D294B98C9F03631EB /* IdleScreenRenderer.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0FC91852518A33A8988F7FE5 /* IdleScreenRenderer.framework */; };
+		F6C56EB9F16F053B7A95C773 /* CameraAgentMappingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B835535CA119C0EE718793B2 /* CameraAgentMappingTests.swift */; };
 		F70856A3D92139FD7682F02E /* ScreenSaverRegistrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51E66C49A6A282F14F330FC3 /* ScreenSaverRegistrationTests.swift */; };
 		F79B15392527FE743BBF59FA /* CameraAgentXPCListenerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54F055C5DB3435FAE3A2A8A7 /* CameraAgentXPCListenerTests.swift */; };
 		F8EE417C594CBA411CA5B074 /* IdleScreenCameraAtomics.h in Headers */ = {isa = PBXBuildFile; fileRef = 5A9E3682C1CDFF480D0C2E8B /* IdleScreenCameraAtomics.h */; settings = {ATTRIBUTES = (Public, ); }; };
@@ -1716,6 +1717,7 @@
 		B5DA66DF912A9EAF4DC5CC3B /* DisplayScenePlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayScenePlanner.swift; sourceTree = "<group>"; };
 		B62DBCFCC204AAFB15EB4F54 /* IdleScreenScreenSaver.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = IdleScreenScreenSaver.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		B70687D92E674C044E9D0B62 /* IdleScreenLaunchPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenLaunchPolicy.swift; sourceTree = "<group>"; };
+		B835535CA119C0EE718793B2 /* CameraAgentMappingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraAgentMappingTests.swift; sourceTree = "<group>"; };
 		B8A0AB81414A7B310E220EAD /* IdleScreenC4SyntheticHostedExtensionArchiveBundle.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IdleScreenC4SyntheticHostedExtensionArchiveBundle.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
 		B9CB541CB9020338C912806C /* IdleScreenApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = IdleScreenApp.entitlements; sourceTree = "<group>"; };
 		B9CEA35C6C71CDEA294028D6 /* SetupFlowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupFlowView.swift; sourceTree = "<group>"; };
@@ -2360,6 +2362,7 @@
 		442111C7FADD8A9B39FCE652 /* IdleScreenAppCompileGateTests */ = {
 			isa = PBXGroup;
 			children = (
+				B835535CA119C0EE718793B2 /* CameraAgentMappingTests.swift */,
 				7E4EBEB1902D3A164A3036DF /* DesignLanguageRenderTests.swift */,
 				DC1418A86E1F8B7C5B8830FF /* IdleScreenAppCompileGateSmokeTests.swift */,
 				44A7FB2F974B64C2DC5DD11C /* IdleScreenDockPresentationTests.swift */,
@@ -4303,6 +4306,7 @@
 			files = (
 				7C8DBBDD4176513550682424 /* AgentIntegrationController.swift in Sources */,
 				AEB63778BE3686D6F282D381 /* AquariumProductBridge.swift in Sources */,
+				F6C56EB9F16F053B7A95C773 /* CameraAgentMappingTests.swift in Sources */,
 				07CB259FAFB0354E68BC3882 /* CameraCardGuidance.swift in Sources */,
 				1EF511B748D0FAAD4D402240 /* CompanionSettings.swift in Sources */,
 				EA36A573BDA4C07AECDEA7B6 /* DesignComponents.swift in Sources */,
