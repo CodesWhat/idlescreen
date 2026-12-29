@@ -46,6 +46,7 @@ All notable changes to idlescreen are documented here. The project follows
 - The menu bar menu offers Choose IdleScreen in Settings when another screen saver is selected.
 - VoiceOver now names the animal on the tank's buttons, and the camera card says Open Diagnostics.
 - Setup now keeps showing why registering or opening Screen Saver Settings failed after you switch back to the app.
+- Clicking Register or Repair while IdleScreen is already registering or starting no longer runs it twice.
 - Claude and Codex hooks installed from now on do nothing, instead of failing on every event, if IdleScreen is deleted. Hooks you already have need Uninstall hooks, then Install hooks.
 
 ## [0.7.0] - 2026-12-20
