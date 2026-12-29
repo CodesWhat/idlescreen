@@ -690,3 +690,248 @@ struct IdleScreenSaverViewTests {
     }
   }
 }
+
+@MainActor
+@Suite("Screen saver dims at night")
+struct IdleScreenSaverDimTests {
+  private final class Clock {
+    var now = Clock.at(12, 0)
+
+    static func at(_ hour: Int, _ minute: Int) -> Date {
+      let day = Date(timeIntervalSince1970: 1_800_000_000)
+      return Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
+    }
+  }
+
+  private final class FakeSurface: IdleScreenSaverAquarium3DSurface {
+    let hostView = NSView()
+    var onProcessTerminated: (@MainActor () -> Void)?
+    func load(sceneURL: URL) async throws {}
+    func restoreCheckpoint(_ data: Data) async throws {}
+    func present(_ presentation: IdleScreenAquariumWebSurface.Presentation) async throws {}
+    func applyPerformance(_ performance: IdleScreenSaverAquarium3DPerformance) async throws {}
+    func resume() async throws {}
+    func pause() async throws {}
+    func holdStill() async throws {}
+    func releaseResources() { hostView.removeFromSuperview() }
+  }
+
+  private static let night = IdleScreenDailyWindow(startMinute: 1_320, endMinute: 420)
+
+  private func makeView(
+    _ clock: Clock,
+    window: IdleScreenDailyWindow? = night,
+    configure: (inout IdleScreenConfiguration) -> Void = { _ in },
+    coordinator: DisplaySceneCoordinator? = nil,
+    hostFrame: DisplayTopology.Rect? = nil
+  ) throws -> IdleScreenSaverView {
+    var configuration = IdleScreenConfiguration.default
+    configuration.dimWindow = window
+    configure(&configuration)
+    let view = try #require(
+      IdleScreenSaverView(
+        frame: NSRect(x: 0, y: 0, width: 640, height: 360),
+        isPreview: false,
+        cameraClient: nil,
+        configuration: configuration,
+        displayCoordinator: coordinator,
+        displayHostFrame: hostFrame,
+        agentClock: { clock.now }
+      ))
+    view.reduceMotionProvider = { false }
+    return view
+  }
+
+  private func fade(_ view: IdleScreenSaverView) -> CAAnimation? {
+    view.dimLayer.animation(forKey: IdleScreenSaverView.dimFadeKey)
+  }
+
+  private func isOnTop(_ view: IdleScreenSaverView) -> Bool {
+    let others = (view.layer?.sublayers ?? []).filter { $0 !== view.dimLayer }
+    return view.dimLayer.superlayer === view.layer
+      && others.allSatisfy { $0.zPosition < view.dimLayer.zPosition }
+  }
+
+  @Test("a saver that starts inside the window is dark on its first frame, with no fade")
+  func darkOnFirstFrame() throws {
+    let clock = Clock()
+    clock.now = Clock.at(23, 0)
+    let view = try makeView(clock)
+    #expect(view.dimLayer.opacity == 0.6)
+    #expect(view.dimLayer.backgroundColor == NSColor.black.cgColor)
+    #expect(view.dimLayer.frame == view.bounds)
+    #expect(fade(view) == nil)
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    #expect(view.dimLayer.opacity == 0.6)
+    #expect(fade(view) == nil)
+    #expect(isOnTop(view))
+  }
+
+  @Test("the window starting and ending mid-session fades, and quiet ticks leave the layer alone")
+  func fadesAtTheWindowEdges() throws {
+    let clock = Clock()
+    clock.now = Clock.at(21, 59)
+    let view = try makeView(clock)
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    view.animateOneFrame()
+    #expect(view.dimLayer.opacity == 0)
+
+    clock.now = Clock.at(22, 0)
+    view.animateOneFrame()
+    #expect(view.dimLayer.opacity == 0.6)
+    #expect(fade(view)?.duration == 2)
+
+    view.dimLayer.removeAnimation(forKey: IdleScreenSaverView.dimFadeKey)
+    view.dimLayer.opacity = 0.3
+    clock.now = Clock.at(6, 59)
+    view.animateOneFrame()
+    #expect(view.dimLayer.opacity == 0.3)
+    #expect(fade(view) == nil)
+
+    clock.now = Clock.at(7, 0)
+    view.animateOneFrame()
+    #expect(view.dimLayer.opacity == 0)
+    #expect(fade(view)?.duration == 2)
+  }
+
+  @Test("Reduce Motion switches without a fade")
+  func reduceMotionSwitches() throws {
+    let clock = Clock()
+    let view = try makeView(clock)
+    view.reduceMotionProvider = { true }
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    clock.now = Clock.at(23, 0)
+    view.animateOneFrame()
+    #expect(view.dimLayer.opacity == 0.6)
+    #expect(fade(view) == nil)
+    clock.now = Clock.at(12, 0)
+    view.animateOneFrame()
+    #expect(view.dimLayer.opacity == 0)
+    #expect(fade(view) == nil)
+  }
+
+  @Test("no window and equal times never dim")
+  func offAndEmpty() throws {
+    let clock = Clock()
+    clock.now = Clock.at(23, 0)
+    #expect(try makeView(clock, window: nil).dimLayer.opacity == 0)
+    #expect(
+      try makeView(clock, window: .init(startMinute: 1_380, endMinute: 1_380)).dimLayer.opacity
+        == 0)
+  }
+
+  @Test("the web tank is dimmed too, above its view and the agent status")
+  func webTankDims() throws {
+    let clock = Clock()
+    let view = try makeView(clock) { $0.creative.pattern = .aquarium }
+    let surface = FakeSurface()
+    view.aquarium3D = IdleScreenSaverAquarium3DHost(
+      makeSurface: { surface },
+      sceneURL: { URL(fileURLWithPath: "/nonexistent/scene.html") },
+      performance: { .plugged },
+      observePower: { _ in {} },
+      reduceMotion: { false },
+      observeReduceMotion: { _ in {} })
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    view.animateOneFrame()
+    #expect(view.aquarium3D.isPresenting)
+    #expect(surface.hostView.superview === view)
+    #expect(view.dimLayer.opacity == 0)
+
+    clock.now = Clock.at(23, 0)
+    view.animateOneFrame()
+    #expect(view.aquarium3D.isPresenting)
+    #expect(view.animationTimeInterval == 0.25)
+    #expect(view.dimLayer.opacity == 0.6)
+    #expect(isOnTop(view))
+    #expect((surface.hostView.layer?.zPosition ?? 0) < view.dimLayer.zPosition)
+  }
+
+  @Test(
+    "quiet displays aren't dimmed again, and the focus display still is",
+    arguments: [DisplayQuietTreatment.black, .subdued])
+  func quietDisplaysStayAsTheyAre(treatment: DisplayQuietTreatment) throws {
+    func display(_ id: String, x: Double, primary: Bool) -> DisplayTopology.Display {
+      .init(
+        persistentIdentifier: .init(rawValue: id),
+        logicalFrame: .init(x: x, y: 0, width: 640, height: 360),
+        nativePixelSize: .init(width: 640, height: 360),
+        backingScale: 1,
+        rotationDegrees: 0,
+        refreshRateRange: .init(minimumHz: 60, maximumHz: 60, currentHz: 60),
+        safeAreaInsets: .zero,
+        isPrimary: primary,
+        mirrorTargetIdentifier: nil)
+    }
+    let topology = try DisplayTopology(displays: [
+      display("focus", x: 0, primary: true), display("quiet", x: 640, primary: false),
+    ])
+    let clock = Clock()
+    clock.now = Clock.at(23, 0)
+    for (x, expected) in [(0.0, Float(0.6)), (640.0, Float(0))] {
+      let coordinator = DisplaySceneCoordinator(
+        notificationCenter: NotificationCenter(),
+        notificationName: .init("idlescreen-dim-test"),
+        readTopology: { topology })
+      let view = try makeView(
+        clock,
+        configure: {
+          $0.display = .init(
+            policy: .focusDisplay, focalDisplayIdentifier: .init(rawValue: "focus"),
+            quietTreatment: treatment)
+        },
+        coordinator: coordinator,
+        hostFrame: .init(x: x, y: 0, width: 640, height: 360))
+      view.startAnimation()
+      view.animateOneFrame()
+      #expect(view.dimLayer.opacity == expected)
+      view.stopAnimation()
+    }
+  }
+
+  @Test("turning the setting on and off applies with the configuration refresh")
+  func followsConfigurationRefresh() throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = IdleScreenConfigurationStore(fileURL: root.appending(path: "configuration.json"))
+    var configuration = IdleScreenConfiguration.default
+    configuration.revision = 1
+    try store.write(configuration)
+    let clock = Clock()
+    clock.now = Clock.at(23, 0)
+    let view = try makeView(clock, window: nil)
+    view.configurationMonitor = IdleScreenConfigurationMonitor(store: store, pollingInterval: 0)
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    #expect(view.dimLayer.opacity == 0)
+
+    configuration.revision = 2
+    configuration.dimWindow = Self.night
+    try store.write(configuration)
+    view.animateOneFrame()
+    #expect(view.dimLayer.opacity == 0.6)
+    #expect(fade(view) != nil)
+
+    configuration.revision = 3
+    configuration.dimWindow = nil
+    try store.write(configuration)
+    view.animateOneFrame()
+    #expect(view.dimLayer.opacity == 0)
+  }
+
+  @Test("the layer follows resizes and backing scale")
+  func followsResizeAndScale() throws {
+    let clock = Clock()
+    let view = try makeView(clock)
+    view.setFrameSize(NSSize(width: 900, height: 500))
+    view.layout()
+    #expect(view.dimLayer.frame == view.bounds)
+    view.viewDidChangeBackingProperties()
+    #expect(view.dimLayer.contentsScale == 2)
+  }
+}

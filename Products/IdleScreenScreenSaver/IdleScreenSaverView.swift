@@ -236,8 +236,8 @@ final class IdleScreenSaverView: ScreenSaverView {
   /// Shared by every saver view in the process so displays sample one instant.
   var aquariumSceneClock = IdleScreenAquariumSceneClock.shared
   private var aquariumClockToken: UUID?
-  private let aquarium3D = IdleScreenSaverAquarium3DHost()
-  private var configurationMonitor: IdleScreenConfigurationMonitor?
+  var aquarium3D = IdleScreenSaverAquarium3DHost()
+  var configurationMonitor: IdleScreenConfigurationMonitor?
   private var agentSignalMonitor: IdleScreenAgentSignalMonitor?
   private var activeAgentSignal: IdleScreenAgentSignal?
   private var activeAgentSignals: [IdleScreenAgentSignal] = []
@@ -245,6 +245,16 @@ final class IdleScreenSaverView: ScreenSaverView {
   /// draws them as sprites in the scene.
   private var agentSpritePresentations: [IdleScreenAgentOverlayPresentation] = []
   private var configuration: IdleScreenConfiguration
+
+  /// The black layer over everything the view shows while the Dim at night window is on.
+  let dimLayer = CALayer()
+  private var isDimmed = false
+  /// Test seam for the fade, which Reduce Motion turns into a switch.
+  var reduceMotionProvider: () -> Bool = {
+    NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+  }
+  private static let dimOpacity: Float = 0.6
+  static let dimFadeKey = "dim-fade"
 
   private(set) var agentOverlayPresentation: IdleScreenAgentOverlayPresentation?
   private(set) var agentOverlayApplicationCount = 0
@@ -316,6 +326,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     attachDisplayCoordinationIfNeeded()
     lifecycle.apply(.attach)
     publishHealth()
+    updateDimming(fading: false)
     renderFrame(elapsed: 0)
     logGlobalHostActivity(source: "initialize", changed: false)
   }
@@ -380,6 +391,7 @@ final class IdleScreenSaverView: ScreenSaverView {
       attachDisplayCoordinationIfNeeded()
       lifecycle.apply(.attach)
       publishHealth()
+      updateDimming(fading: false)
       renderFrame(elapsed: 0)
       logGlobalHostActivity(source: "initialize", changed: false)
     }
@@ -418,6 +430,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     attachDisplayCoordinationIfNeeded()
     lifecycle.apply(.attach)
     publishHealth()
+    updateDimming(fading: false)
     renderFrame(elapsed: 0)
     logGlobalHostActivity(source: "initialize", changed: false)
   }
@@ -460,6 +473,7 @@ final class IdleScreenSaverView: ScreenSaverView {
       observedAt: hostActivityClock()
     )
     lifecycle.apply(.startAnimating)
+    updateDimming(fading: false)
     reconcileCameraDemand()
     animationStartedAt = CACurrentMediaTime()
     autoCycleOffset = wallClock()
@@ -502,6 +516,8 @@ final class IdleScreenSaverView: ScreenSaverView {
     // Sampled before the 3D reconcile so frames that start or stop arriving flip the scene
     // even while the web tank owns the view.
     pollCamera()
+    // Ahead of the web tank's early return, so it dims too.
+    updateDimming(fading: true)
     if reconcileAquarium3D() { return }
     renderFrame(
       elapsed: now - animationStartedAt,
@@ -751,6 +767,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     rendererView.frame = bounds
+    dimLayer.frame = bounds
     gradientLayer.frame = bounds
     glyphLayer.frame = bounds.insetBy(
       dx: bounds.width * 0.06,
@@ -797,7 +814,42 @@ final class IdleScreenSaverView: ScreenSaverView {
     agentFallbackLayer.isHidden = true
     layer.addSublayer(agentFallbackLayer)
 
+    dimLayer.backgroundColor = NSColor.black.cgColor
+    dimLayer.opacity = 0
+    dimLayer.zPosition = 20
+    dimLayer.frame = bounds
+    layer.addSublayer(dimLayer)
+
     needsLayout = true
+  }
+
+  /// Quiet displays are already black or subdued, so they aren't dimmed again.
+  private var shouldDim: Bool {
+    guard let window = configuration.dimWindow else { return false }
+    if case .quiet = displayAssignment?.role { return false }
+    let components = Calendar.current.dateComponents([.hour, .minute], from: agentClock())
+    return window.contains(
+      minuteOfDay: (components.hour ?? 0) * 60 + (components.minute ?? 0))
+  }
+
+  /// Runs on every tick and only touches the layer when the answer changes.
+  private func updateDimming(fading: Bool) {
+    let dims = shouldDim
+    guard dims != isDimmed else { return }
+    isDimmed = dims
+    let shown = dimLayer.presentation()?.opacity ?? dimLayer.opacity
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    dimLayer.opacity = dims ? Self.dimOpacity : 0
+    dimLayer.removeAnimation(forKey: Self.dimFadeKey)
+    if fading && !reduceMotionProvider() {
+      let fade = CABasicAnimation(keyPath: "opacity")
+      fade.fromValue = shown
+      fade.toValue = dimLayer.opacity
+      fade.duration = 2
+      dimLayer.add(fade, forKey: Self.dimFadeKey)
+    }
+    CATransaction.commit()
   }
 
   private func renderFrame(
@@ -1252,6 +1304,7 @@ final class IdleScreenSaverView: ScreenSaverView {
     let scale = backingScaleProvider(window)
     glyphLayer.contentsScale = scale
     agentFallbackLayer.contentsScale = scale
+    if dimLayer.contentsScale != scale { dimLayer.contentsScale = scale }
   }
 
   private func updateTypography() {

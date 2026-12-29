@@ -53,7 +53,9 @@ public struct IdleScreenAgentStateVisuals: Codable, Equatable, Sendable {
   }
 }
 
-public struct IdleScreenAgentQuietHours: Codable, Equatable, Sendable {
+/// A window that repeats every day, in minutes after local midnight. The end minute is outside it, it can wrap past
+/// midnight, and equal times make it empty.
+public struct IdleScreenDailyWindow: Codable, Equatable, Sendable {
   public var startMinute: Int
   public var endMinute: Int
 
@@ -84,6 +86,8 @@ public struct IdleScreenAgentQuietHours: Codable, Equatable, Sendable {
     return minute >= startMinute || minute < endMinute
   }
 }
+
+public typealias IdleScreenAgentQuietHours = IdleScreenDailyWindow
 
 public struct IdleScreenAgentIntegrationConfiguration: Codable, Equatable, Sendable {
   public static let minimumMessageTimeout: TimeInterval = 15

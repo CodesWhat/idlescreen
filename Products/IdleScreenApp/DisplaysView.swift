@@ -116,6 +116,31 @@ struct DisplaysView: View {
             .labelsHidden().accessibilityLabel("Show display numbers")
             .toggleStyle(.designSwitch)
         }
+        StudioField(title: "Dim at night") {
+          Toggle("Dim at night", isOn: Self.dimEnabledBinding(model))
+            .labelsHidden().accessibilityLabel("Dim at night")
+            .toggleStyle(.designSwitch)
+        }
+        if let window = model.configuration.dimWindow {
+          StudioField(title: "Dim from") {
+            DatePicker(
+              "Dim at night start", selection: Self.dimTimeBinding(model, isStart: true),
+              displayedComponents: .hourAndMinute
+            )
+            .labelsHidden().accessibilityLabel("Dim at night start")
+          }
+          StudioField(title: "Dim until") {
+            DatePicker(
+              "Dim at night end", selection: Self.dimTimeBinding(model, isStart: false),
+              displayedComponents: .hourAndMinute
+            )
+            .labelsHidden().accessibilityLabel("Dim at night end")
+          }
+          Text(Self.dimCaption(window)).font(DesignFont.sans(DesignFont.caption)).foregroundStyle(
+            DesignPalette.ink2
+          )
+          .fixedSize(horizontal: false, vertical: true)
+        }
       }
     }
     .onAppear {
@@ -222,6 +247,29 @@ struct DisplaysView: View {
     )
   }
 
+  private static let defaultDimWindow = IdleScreenDailyWindow(startMinute: 1_320, endMinute: 420)
+
+  static func dimEnabledBinding(_ model: IdleScreenAppModel) -> Binding<Bool> {
+    Binding(
+      get: { model.configuration.dimWindow != nil },
+      set: { model.updateDimWindow($0 ? defaultDimWindow : nil) }
+    )
+  }
+
+  static func dimTimeBinding(_ model: IdleScreenAppModel, isStart: Bool) -> Binding<Date> {
+    .dailyWindowTime(
+      isStart: isStart,
+      window: { model.configuration.dimWindow ?? defaultDimWindow },
+      save: { model.updateDimWindow($0) }
+    )
+  }
+
+  static func dimCaption(_ window: IdleScreenDailyWindow) -> String {
+    window.startMinute == window.endMinute
+      ? "Pick two different times to dim the screen saver."
+      : "The screen saver gets darker between these times. Previews in this app stay bright."
+  }
+
   private func selectDefaultDisplayIfNeeded() {
     if let selected = navigation.previewDisplayIdentifier,
       renderingDisplays.contains(where: {
@@ -241,6 +289,35 @@ struct DisplaysView: View {
     guard let index = renderingDisplays.firstIndex(where: { $0.persistentIdentifier == identifier })
     else { return "Display" }
     return renderingDisplays[index].isPrimary ? "Main display" : "Display \(index + 1)"
+  }
+}
+
+extension Binding where Value == Date {
+  /// One end of a daily window, as the time today that an hour and minute picker edits.
+  @MainActor
+  static func dailyWindowTime(
+    isStart: Bool,
+    window: @escaping @MainActor () -> IdleScreenDailyWindow,
+    save: @escaping @MainActor (IdleScreenDailyWindow) -> Void
+  ) -> Self {
+    Binding(
+      get: {
+        let current = window()
+        let minute = isStart ? current.startMinute : current.endMinute
+        return Calendar.current.date(
+          bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()) ?? Date()
+      },
+      set: { date in
+        let components = Calendar.current.dateComponents([.hour, .minute], from: date)
+        let minute = (components.hour ?? 0) * 60 + (components.minute ?? 0)
+        let current = window()
+        save(
+          .init(
+            startMinute: isStart ? minute : current.startMinute,
+            endMinute: isStart ? current.endMinute : minute
+          ))
+      }
+    )
   }
 }
 

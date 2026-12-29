@@ -152,3 +152,88 @@ struct ConfigurationContractTests {
     #expect(clean(String(repeating: "x", count: 100)) == String(repeating: "X", count: 32))
   }
 }
+
+@Suite("Dim at night window")
+struct DimWindowConfigurationTests {
+  private static let night = IdleScreenDailyWindow(startMinute: 1_320, endMinute: 420)
+
+  @Test("the window includes its start minute, excludes its end and wraps past midnight")
+  func windowBounds() {
+    let day = IdleScreenDailyWindow(startMinute: 600, endMinute: 720)
+    #expect(!day.contains(minuteOfDay: 599))
+    #expect(day.contains(minuteOfDay: 600))
+    #expect(day.contains(minuteOfDay: 719))
+    #expect(!day.contains(minuteOfDay: 720))
+
+    #expect(!Self.night.contains(minuteOfDay: 1_319))
+    #expect(Self.night.contains(minuteOfDay: 1_320))
+    #expect(Self.night.contains(minuteOfDay: 1_439))
+    #expect(Self.night.contains(minuteOfDay: 0))
+    #expect(Self.night.contains(minuteOfDay: 419))
+    #expect(!Self.night.contains(minuteOfDay: 420))
+
+    let empty = IdleScreenDailyWindow(startMinute: 600, endMinute: 600)
+    #expect((0..<1_440).allSatisfy { !empty.contains(minuteOfDay: $0) })
+  }
+
+  @Test("settings without the key load as off and round-trip without adding it")
+  func absentKeyStaysAbsent() throws {
+    #expect(IdleScreenConfiguration.default.dimWindow == nil)
+    let data = try JSONEncoder().encode(IdleScreenConfiguration.default)
+    #expect(try #require(String(data: data, encoding: .utf8)).contains("dimWindow") == false)
+    let decoded = try JSONDecoder().decode(IdleScreenConfiguration.self, from: data)
+    #expect(decoded.dimWindow == nil)
+    #expect(decoded == .default)
+  }
+
+  @Test("the window survives a store round-trip and edits to other settings")
+  func windowSurvivesEdits() throws {
+    let root = FileManager.default.temporaryDirectory
+      .appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = IdleScreenConfigurationStore(fileURL: root.appending(path: "configuration.json"))
+    var configuration = IdleScreenConfiguration.default
+    configuration.dimWindow = Self.night
+    try store.write(configuration)
+    var read = try #require(try store.read())
+    #expect(read.dimWindow == Self.night)
+    #expect(read.schemaVersion == 10)
+    read.appearance.contrast = 0.9
+    try store.write(read)
+    #expect(try store.read()?.dimWindow == Self.night)
+
+    let payload = try #require(String(data: Data(contentsOf: store.fileURL), encoding: .utf8))
+    #expect(payload.contains(#""dimWindow""#))
+    #expect(payload.contains(#""startMinute" : 1320"#))
+    #expect(payload.contains(#""endMinute" : 420"#))
+  }
+
+  @Test("a malformed window fails the read, as the other optional settings do")
+  func malformedWindow() throws {
+    let data = try JSONEncoder().encode(IdleScreenConfiguration.default)
+    var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    object["dimWindow"] = ["startMinute": "late"]
+    let malformed = try JSONSerialization.data(withJSONObject: object)
+    #expect(throws: DecodingError.self) {
+      try JSONDecoder().decode(IdleScreenConfiguration.self, from: malformed)
+    }
+  }
+
+  @Test("a Saved Look neither stores nor changes the window")
+  func savedLooksLeaveTheWindowAlone() throws {
+    let id = UUID()
+    var configuration = IdleScreenConfiguration.default
+    configuration.dimWindow = Self.night
+    var saved = try configuration.savingCurrentLook(id: id, named: "Night")
+    #expect(saved.dimWindow == Self.night)
+    let snapshot = try JSONEncoder().encode(try #require(saved.savedLooks.first))
+    #expect(try #require(String(data: snapshot, encoding: .utf8)).contains("dimWindow") == false)
+
+    let other = IdleScreenDailyWindow(startMinute: 60, endMinute: 120)
+    saved.dimWindow = other
+    #expect(try saved.applyingSavedLook(id: id).dimWindow == other)
+    #expect(try saved.replacingSavedLook(id: id).dimWindow == other)
+    saved.dimWindow = nil
+    #expect(try saved.applyingSavedLook(id: id).dimWindow == nil)
+  }
+}

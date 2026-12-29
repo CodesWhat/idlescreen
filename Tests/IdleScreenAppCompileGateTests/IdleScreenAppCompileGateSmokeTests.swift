@@ -1706,3 +1706,88 @@ struct OuterEdgesSettingTests {
     #expect(try Data(contentsOf: paths.configurationURL) == bytes)
   }
 }
+
+extension SaveFailureTests {
+  private func time(_ hour: Int, _ minute: Int) throws -> Date {
+    try #require(Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date()))
+  }
+
+  private func datePickers(in view: NSView) -> [NSDatePicker] {
+    (view as? NSDatePicker).map { [$0] } ?? view.subviews.flatMap { datePickers(in: $0) }
+  }
+
+  @Test("the Dim at night toggle and times save at once")
+  func dimAtNightSaves() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = IdleScreenConfigurationStore(fileURL: paths.configurationURL)
+    let enabled = DisplaysView.dimEnabledBinding(model)
+    #expect(!enabled.wrappedValue)
+
+    enabled.wrappedValue = true
+    #expect(try store.read()?.dimWindow == .init(startMinute: 1_320, endMinute: 420))
+    DisplaysView.dimTimeBinding(model, isStart: true).wrappedValue = try time(21, 30)
+    #expect(try store.read()?.dimWindow == .init(startMinute: 1_290, endMinute: 420))
+    DisplaysView.dimTimeBinding(model, isStart: false).wrappedValue = try time(6, 15)
+    #expect(try store.read()?.dimWindow == .init(startMinute: 1_290, endMinute: 375))
+
+    model.updateDisplayQuietTreatment(.black)
+    #expect(model.saveCurrentLook(named: "Night"))
+    #expect(try store.read()?.dimWindow == .init(startMinute: 1_290, endMinute: 375))
+
+    enabled.wrappedValue = false
+    let stored = try #require(try store.read())
+    #expect(stored.dimWindow == nil)
+  }
+
+  @Test("the panel shows its two time pickers only when on, and they write their own end")
+  func dimAtNightPickers() throws {
+    let (root, _, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    func host() throws -> (NSWindow, [NSDatePicker]) {
+      let size = NSSize(width: 980, height: 900)
+      let view = NSHostingView(
+        rootView: DisplaysView()
+          .environment(model)
+          .environment(IdleScreenCompanionNavigation())
+          .environment(
+            DisplaySceneCoordinator(
+              notificationCenter: NotificationCenter(),
+              notificationName: .init("idlescreen-dim-settings-test"),
+              readTopology: { try DisplayTopology(displays: []) })
+          )
+          .frame(width: size.width, height: size.height))
+      let window = NSWindow(
+        contentRect: NSRect(origin: .zero, size: size), styleMask: [], backing: .buffered,
+        defer: false)
+      window.contentView = view
+      view.setFrameSize(size)
+      view.layoutSubtreeIfNeeded()
+      return (window, datePickers(in: view))
+    }
+
+    #expect(try host().1.isEmpty)
+    model.updateDimWindow(.init(startMinute: 1_320, endMinute: 420))
+    let (window, pickers) = try host()
+    defer { window.contentView = nil }
+    #expect(pickers.count == 2)
+    let start = try #require(
+      pickers.first { Calendar.current.component(.hour, from: $0.dateValue) == 22 })
+    start.dateValue = try time(20, 45)
+    start.sendAction(start.action, to: start.target)
+    #expect(model.configuration.dimWindow == .init(startMinute: 1_245, endMinute: 420))
+  }
+
+  @Test("a Dim at night change that can't be saved is undone and reported")
+  func dimAtNightFailedSave() throws {
+    let (root, paths, model) = try scratchModel()
+    defer { try? FileManager.default.removeItem(at: root) }
+    try blockWrites(paths)
+    let saved = model.configuration
+
+    DisplaysView.dimEnabledBinding(model).wrappedValue = true
+    #expect(model.configuration == saved)
+    #expect(model.configuration.dimWindow == nil)
+    #expect(model.configurationSaveFailure != nil)
+  }
+}
