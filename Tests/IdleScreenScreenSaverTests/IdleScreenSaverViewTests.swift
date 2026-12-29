@@ -745,7 +745,7 @@ struct IdleScreenSaverDimTests {
     return view
   }
 
-  private static func display(
+  fileprivate static func display(
     _ id: String, x: Double, y: Double = 0, width: Double = 640, height: Double = 360,
     primary: Bool
   ) -> DisplayTopology.Display {
@@ -761,14 +761,14 @@ struct IdleScreenSaverDimTests {
       mirrorTargetIdentifier: nil)
   }
 
-  private static func coordinator(_ topology: DisplayTopology) -> DisplaySceneCoordinator {
+  fileprivate static func coordinator(_ topology: DisplayTopology) -> DisplaySceneCoordinator {
     DisplaySceneCoordinator(
       notificationCenter: NotificationCenter(),
       notificationName: .init("idlescreen-dim-test"),
       readTopology: { topology })
   }
 
-  private static func focusing(
+  fileprivate static func focusing(
     _ identifier: String, _ treatment: DisplayQuietTreatment
   ) -> DisplaySceneSettings {
     .init(
@@ -1057,7 +1057,8 @@ struct IdleScreenSaverClockTests {
     size: CGSize = CGSize(width: 640, height: 360),
     configure: (inout IdleScreenConfiguration) -> Void = { _ in },
     coordinator: DisplaySceneCoordinator? = nil,
-    hostFrame: DisplayTopology.Rect? = nil
+    hostFrame: DisplayTopology.Rect? = nil,
+    backingScale: @escaping (NSWindow?) -> CGFloat = { _ in 2 }
   ) throws -> IdleScreenSaverView {
     var configuration = IdleScreenConfiguration.default
     configuration.showsClock = true
@@ -1071,7 +1072,7 @@ struct IdleScreenSaverClockTests {
         displayCoordinator: coordinator,
         displayHostFrame: hostFrame,
         agentClock: { clock.now },
-        backingScaleProvider: { _ in 2 }
+        backingScaleProvider: backingScale
       ))
     view.clockLocale = Locale(identifier: "en_GB")
     view.layout()
@@ -1131,13 +1132,17 @@ struct IdleScreenSaverClockTests {
 
   @Test("it's Departure Mono, white with a soft shadow, and follows the backing scale")
   func appearance() throws {
-    let view = try makeView(Clock(), size: CGSize(width: 1_920, height: 1_080))
+    var scale: CGFloat = 1
+    let view = try makeView(
+      Clock(), size: CGSize(width: 1_920, height: 1_080), backingScale: { _ in scale })
     let font = try #require(view.clockLayer.font as? NSFont)
     #expect(font.fontName.contains("DepartureMono"))
     #expect(view.clockLayer.fontSize == 66)
     #expect(view.clockLayer.foregroundColor == NSColor.white.withAlphaComponent(0.85).cgColor)
     #expect(view.clockLayer.shadowColor == NSColor.black.cgColor)
     #expect(view.clockLayer.shadowOpacity > 0)
+    #expect(view.clockLayer.contentsScale == 1)
+    scale = 2
     view.viewDidChangeBackingProperties()
     #expect(view.clockLayer.contentsScale == 2)
   }
@@ -1287,6 +1292,37 @@ struct IdleScreenSaverClockTests {
       #expect(!view.clockLayer.isHidden == shown)
       view.stopAnimation()
     }
+  }
+
+  @Test("a quiet display shows no clock before its first frame")
+  func quietDisplayInAWindowStartsWithoutAClock() throws {
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 640, height: 360),
+      styleMask: .borderless,
+      backing: .buffered,
+      defer: false
+    )
+    let frame = window.screen?.frame ?? window.frame
+    let topology = try DisplayTopology(displays: [
+      IdleScreenSaverDimTests.display("focus", x: frame.maxX + 10_000, primary: true),
+      IdleScreenSaverDimTests.display(
+        "quiet", x: frame.minX, y: frame.minY, width: frame.width, height: frame.height,
+        primary: false),
+    ])
+    let view = try makeView(
+      Clock(),
+      configure: { $0.display = IdleScreenSaverDimTests.focusing("focus", .subdued) },
+      coordinator: IdleScreenSaverDimTests.coordinator(topology))
+
+    window.contentView = view
+    view.viewDidMoveToWindow()
+    view.startAnimation()
+    defer { view.stopAnimation() }
+    #expect(view.diagnosticState.sceneRole == "quiet-subdued")
+    #expect(view.clockLayer.isHidden)
+
+    view.animateOneFrame()
+    #expect(view.clockLayer.isHidden)
   }
 
   @Test("turning the setting on and off applies with the configuration refresh")
