@@ -55,6 +55,8 @@ public struct IdleScreenConfiguration: Codable, Equatable, Sendable {
   public var creative: IdleScreenCreativeConfiguration
   public var camera: IdleScreenCameraConfiguration
   public var display: DisplaySceneSettings
+  /// When the screen saver is darkened each day. Nil is off. A device setting, so Saved Looks leave it alone.
+  public var dimWindow: IdleScreenDailyWindow?
   public var materials: IdleScreenPixelMaterialsConfiguration
   public var agentIntegration: IdleScreenAgentIntegrationConfiguration
   public fileprivate(set) var savedLooks: [IdleScreenSavedLook]
@@ -68,6 +70,7 @@ public struct IdleScreenConfiguration: Codable, Equatable, Sendable {
     creative: IdleScreenCreativeConfiguration = .default,
     camera: IdleScreenCameraConfiguration = .default,
     display: DisplaySceneSettings = .default,
+    dimWindow: IdleScreenDailyWindow? = nil,
     materials: IdleScreenPixelMaterialsConfiguration = .default,
     agentIntegration: IdleScreenAgentIntegrationConfiguration = .default,
     savedLooks: [IdleScreenSavedLook] = []
@@ -80,6 +83,7 @@ public struct IdleScreenConfiguration: Codable, Equatable, Sendable {
     self.creative = creative
     self.camera = camera
     self.display = display
+    self.dimWindow = dimWindow
     self.materials = materials.normalized
     self.agentIntegration = agentIntegration.normalized
     self.savedLooks = IdleScreenSavedLook.normalizedCollection(savedLooks)
@@ -112,6 +116,7 @@ public struct IdleScreenConfiguration: Codable, Equatable, Sendable {
     case creative
     case camera
     case display
+    case dimWindow
     case materials
     case agentIntegration
     case savedLooks
@@ -149,6 +154,10 @@ public struct IdleScreenConfiguration: Codable, Equatable, Sendable {
         DisplaySceneSettings.self,
         forKey: .display
       ) ?? .default,
+      dimWindow: try values.decodeIfPresent(
+        IdleScreenDailyWindow.self,
+        forKey: .dimWindow
+      ),
       materials: try values.decodeIfPresent(
         IdleScreenPixelMaterialsConfiguration.self,
         forKey: .materials

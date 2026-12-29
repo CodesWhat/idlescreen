@@ -481,26 +481,13 @@ struct IntegrationsView: View {
   private var quietEndBinding: Binding<Date> { quietDateBinding(isStart: false) }
 
   private func quietDateBinding(isStart: Bool) -> Binding<Date> {
-    Binding(
-      get: {
-        let quiet =
-          model.configuration.agentIntegration.quietHours
+    .dailyWindowTime(
+      isStart: isStart,
+      window: {
+        model.configuration.agentIntegration.quietHours
           ?? .init(startMinute: 1_320, endMinute: 420)
-        return date(for: isStart ? quiet.startMinute : quiet.endMinute)
       },
-      set: { date in
-        let components = Calendar.current.dateComponents([.hour, .minute], from: date)
-        let minute = (components.hour ?? 0) * 60 + (components.minute ?? 0)
-        model.updateAgentIntegration {
-          let quiet =
-            $0.quietHours
-            ?? .init(startMinute: 1_320, endMinute: 420)
-          $0.quietHours = .init(
-            startMinute: isStart ? minute : quiet.startMinute,
-            endMinute: isStart ? quiet.endMinute : minute
-          )
-        }
-      }
+      save: { window in model.updateAgentIntegration { $0.quietHours = window } }
     )
   }
 
@@ -525,15 +512,6 @@ struct IntegrationsView: View {
       )
     }
     .padding(.vertical, 5)
-  }
-
-  private func date(for minute: Int) -> Date {
-    Calendar.current.date(
-      bySettingHour: minute / 60,
-      minute: minute % 60,
-      second: 0,
-      of: Date()
-    ) ?? Date()
   }
 
   private func providerMapping(_ provider: IdleScreenAgentProvider) -> String {

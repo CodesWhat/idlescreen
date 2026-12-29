@@ -676,6 +676,12 @@ final class IdleScreenAppModel {
     }
   }
 
+  func updateDimWindow(_ window: IdleScreenDailyWindow?) {
+    guard window != configuration.dimWindow else { return }
+    configuration.dimWindow = window
+    commitConfiguration()
+  }
+
   func updateAgentIntegration(
     _ update: (inout IdleScreenAgentIntegrationConfiguration) -> Void
   ) {

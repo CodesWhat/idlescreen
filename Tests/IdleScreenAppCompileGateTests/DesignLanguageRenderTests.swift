@@ -118,6 +118,30 @@ struct DesignLanguageRenderTests {
     #expect(Self.averageLuma(light) > Self.averageLuma(dark) + 0.25)
   }
 
+  @Test("Displays renders Dim at night off, on and with equal times in light and dark")
+  func dimAtNightRenders() throws {
+    let harness = try RenderHarness()
+    defer { harness.removeScratchDirectory() }
+    let size = NSSize(width: Self.width, height: Page.displays.collapsedHeight)
+    let states: [(String, IdleScreenDailyWindow?)] = [
+      ("off", nil),
+      ("on", .init(startMinute: 1_320, endMinute: 420)),
+      ("equal", .init(startMinute: 1_320, endMinute: 1_320)),
+    ]
+    for dark in [false, true] {
+      var bitmaps: [NSBitmapImageRep] = []
+      for (state, window) in states {
+        harness.model.configuration.dimWindow = window
+        let bitmap = try harness.render(
+          page: .displays, dark: dark, detailsExpanded: false, size: size)
+        try Self.save(bitmap, name: "dim-\(state)-\(dark ? "dark" : "light")")
+        bitmaps.append(bitmap)
+      }
+      #expect(Self.differingFraction(bitmaps[0], bitmaps[1]) > 0.001)
+      #expect(Self.differingFraction(bitmaps[1], bitmaps[2]) > 0.0001)
+    }
+  }
+
   @Test("an action failure shows a notice outside Details")
   func integrationsFailureNoticeIsVisible() throws {
     let harness = try RenderHarness()
