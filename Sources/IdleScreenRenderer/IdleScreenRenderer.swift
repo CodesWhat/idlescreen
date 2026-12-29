@@ -830,7 +830,8 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       patternRawValue: configuration.patternRawValue,
       at: elapsedTime + autoCycleOffset,
       autoCycleInterval: configuration.proceduralSettings.normalized
-        .autoCycleInterval
+        .autoCycleInterval,
+      autoCyclePatterns: configuration.proceduralSettings.autoCyclePatterns
     )
     guard !configuration.agentSprites.isEmpty else { return patternRate }
     let now = agentSpriteReferenceDate ?? Date()
@@ -1679,7 +1680,8 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       // Added in Double: `elapsed` is a Float and can't hold a wall-clock offset.
       let state = IdleScreenProceduralPatterns.autoCycleState(
         at: TimeInterval(elapsed) + autoCycleOffset,
-        autoCycleInterval: settings.autoCycleInterval
+        autoCycleInterval: settings.autoCycleInterval,
+        autoCyclePatterns: settings.autoCyclePatterns
       )
       resolvedPattern = state.current
       nextPattern = state.next

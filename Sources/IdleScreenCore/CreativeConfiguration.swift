@@ -90,7 +90,7 @@ public enum IdleScreenCreativePattern: String, Codable, CaseIterable,
     }
   }
 
-  /// The character patterns Auto Cycle steps through, in the renderer's order.
+  /// The character patterns Auto Cycle can step through, in the renderer's order.
   /// Pixel Materials and the Aquarium are scenes and the Scroller is drawn as a
   /// pixel raster, so none of them are part of it. Topograph is left out too.
   public static let patterns: [Self] = [
@@ -118,7 +118,8 @@ public enum IdleScreenCreativePattern: String, Codable, CaseIterable,
   /// Non-finite or negative elapsed times safely resolve from the first slot.
   public func resolved(
     at elapsedTime: TimeInterval,
-    autoCycleInterval: TimeInterval
+    autoCycleInterval: TimeInterval,
+    autoCyclePatterns: [Self] = IdleScreenCreativePattern.patterns
   ) -> Self {
     guard self == .autoCycle else { return self }
 
@@ -126,11 +127,12 @@ public enum IdleScreenCreativePattern: String, Codable, CaseIterable,
       autoCycleInterval
     )
     let elapsed = elapsedTime.isFinite ? max(0, elapsedTime) : 0
+    let cycle = autoCyclePatterns.isEmpty ? Self.patterns : autoCyclePatterns
     let cyclePosition = (elapsed / interval).truncatingRemainder(
-      dividingBy: Double(Self.patterns.count)
+      dividingBy: Double(cycle.count)
     )
     let slot = Int(cyclePosition.rounded(.down))
-    return Self.patterns[slot]
+    return cycle[slot]
   }
 }
 
@@ -168,6 +170,14 @@ public struct IdleScreenCreativeSettings: Codable, Equatable, Sendable {
   public var qualityLevel: Double
   /// Text the Scroller shows; nil shows the time. Always held in sanitised form.
   public var scrollerPhrase: String?
+  /// Raw names of the patterns Auto Cycle skips. What's off is stored, so a
+  /// pattern added later joins the cycle. Names this build doesn't know are kept.
+  public var autoCycleExcludedPatterns: [String] {
+    get { storedExcludedPatterns ?? [] }
+    set { storedExcludedPatterns = Self.normalizedExcludedPatterns(newValue) }
+  }
+  /// Nil when nothing is off, so the key is left out of the JSON.
+  private var storedExcludedPatterns: [String]?
 
   public init(
     speed: Double = defaultSpeed,
@@ -179,7 +189,8 @@ public struct IdleScreenCreativeSettings: Codable, Equatable, Sendable {
     rainbowAmplitude: Double = defaultRainbowAmplitude,
     fireDecay: Double = defaultFireDecay,
     qualityLevel: Double = defaultQualityLevel,
-    scrollerPhrase: String? = nil
+    scrollerPhrase: String? = nil,
+    autoCycleExcludedPatterns: [String] = []
   ) {
     self.speed = Self.normalized(
       speed,
@@ -219,6 +230,45 @@ public struct IdleScreenCreativeSettings: Codable, Equatable, Sendable {
       default: Self.defaultQualityLevel
     )
     self.scrollerPhrase = Self.sanitizedScrollerPhrase(scrollerPhrase)
+    storedExcludedPatterns = Self.normalizedExcludedPatterns(autoCycleExcludedPatterns)
+  }
+
+  /// The patterns Auto Cycle steps through, in cycle order. All of them when
+  /// the stored set would leave none.
+  public var autoCyclePatterns: [IdleScreenCreativePattern] {
+    let excluded = Set(autoCycleExcludedPatterns)
+    let chosen = IdleScreenCreativePattern.patterns.filter { !excluded.contains($0.rawValue) }
+    return chosen.isEmpty ? IdleScreenCreativePattern.patterns : chosen
+  }
+
+  /// Turns one pattern on or off. Turning off the last one does nothing.
+  public mutating func setAutoCyclePattern(
+    _ pattern: IdleScreenCreativePattern, included: Bool
+  ) {
+    var chosen = Set(autoCyclePatterns)
+    if included { chosen.insert(pattern) } else { chosen.remove(pattern) }
+    guard !chosen.isEmpty else { return }
+    autoCycleExcludedPatterns =
+      IdleScreenCreativePattern.patterns.filter { !chosen.contains($0) }.map(\.rawValue)
+      + unknownExcludedPatterns
+  }
+
+  public mutating func includeAllAutoCyclePatterns() {
+    autoCycleExcludedPatterns = unknownExcludedPatterns
+  }
+
+  private var unknownExcludedPatterns: [String] {
+    let known = Set(IdleScreenCreativePattern.patterns.map(\.rawValue))
+    return autoCycleExcludedPatterns.filter { !known.contains($0) }
+  }
+
+  /// Known names in cycle order, then unknown ones as found, without repeats.
+  private static func normalizedExcludedPatterns(_ names: [String]) -> [String]? {
+    guard !names.isEmpty else { return nil }
+    let known = IdleScreenCreativePattern.patterns.map(\.rawValue)
+    var seen = Set<String>()
+    let ordered = known.filter(Set(names).contains) + names.filter { !known.contains($0) }
+    return ordered.filter { seen.insert($0).inserted }
   }
 
   public static let maximumScrollerPhraseLength = 32
@@ -255,7 +305,8 @@ public struct IdleScreenCreativeSettings: Codable, Equatable, Sendable {
       rainbowAmplitude: rainbowAmplitude,
       fireDecay: fireDecay,
       qualityLevel: qualityLevel,
-      scrollerPhrase: scrollerPhrase
+      scrollerPhrase: scrollerPhrase,
+      autoCycleExcludedPatterns: autoCycleExcludedPatterns
     )
   }
 
@@ -277,6 +328,7 @@ public struct IdleScreenCreativeSettings: Codable, Equatable, Sendable {
     case fireDecay
     case qualityLevel
     case scrollerPhrase
+    case storedExcludedPatterns = "autoCycleExcludedPatterns"
   }
 
   public init(from decoder: Decoder) throws {
@@ -311,7 +363,11 @@ public struct IdleScreenCreativeSettings: Codable, Equatable, Sendable {
       scrollerPhrase: try values.decodeIfPresent(
         String.self,
         forKey: .scrollerPhrase
-      )
+      ),
+      autoCycleExcludedPatterns: try values.decodeIfPresent(
+        [String].self,
+        forKey: .storedExcludedPatterns
+      ) ?? []
     )
   }
 
@@ -427,10 +483,7 @@ public struct IdleScreenCreativeConfiguration: Codable, Equatable, Sendable {
   public static let `default` = Self()
 
   public var resolvedPattern: IdleScreenCreativePattern {
-    pattern.resolved(
-      at: 0,
-      autoCycleInterval: settings.autoCycleInterval
-    )
+    resolvedPattern(at: 0)
   }
 
   public func resolvedPattern(
@@ -438,7 +491,8 @@ public struct IdleScreenCreativeConfiguration: Codable, Equatable, Sendable {
   ) -> IdleScreenCreativePattern {
     pattern.resolved(
       at: elapsedTime,
-      autoCycleInterval: settings.autoCycleInterval
+      autoCycleInterval: settings.autoCycleInterval,
+      autoCyclePatterns: settings.autoCyclePatterns
     )
   }
 

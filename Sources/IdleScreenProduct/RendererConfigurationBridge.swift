@@ -47,7 +47,8 @@ enum IdleScreenRendererConfigurationBridge {
         matrixTrailLength: settings.matrixTrailLength,
         rainbowAmplitude: settings.rainbowAmplitude,
         fireDecay: settings.fireDecay,
-        qualityLevel: settings.qualityLevel
+        qualityLevel: settings.qualityLevel,
+        autoCyclePatterns: settings.autoCyclePatterns.map(\.rawValue)
       ),
       viewport: viewport.map {
         .init(x: $0.x, y: $0.y, width: $0.width, height: $0.height)

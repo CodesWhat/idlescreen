@@ -211,6 +211,19 @@ struct IdleScreenAppCompileGateSmokeTests {
         == IdleScreenProceduralPatterns.patternRawValues)
   }
 
+  @Test("the patterns that are on reach the renderer")
+  func autoCycleChoiceRendererMapping() {
+    var configuration = IdleScreenConfiguration.default
+    configuration.creative.pattern = .autoCycle
+    #expect(
+      configuration.rendererConfiguration.proceduralSettings.autoCyclePatterns
+        == IdleScreenProceduralPatterns.patternRawValues)
+    configuration.creative.settings.setAutoCyclePattern(.perlin, included: false)
+    #expect(
+      configuration.rendererConfiguration.proceduralSettings.autoCyclePatterns
+        == Array(IdleScreenProceduralPatterns.patternRawValues.dropFirst()))
+  }
+
   @Test("shared Pixel Materials configuration maps every product input")
   func pixelMaterialsRendererMapping() {
     var configuration = IdleScreenConfiguration.default
@@ -1621,6 +1634,39 @@ struct SaverWorkspaceTests {
     #expect(restored.hasDraft(.pattern(.demoScroller)))
     restored.discard()
     #expect(!restored.hasDraft(.pattern(.demoScroller)))
+  }
+
+  @Test("drafts, undo, Apply, Looks and reset carry the Auto Cycle choice")
+  func autoCycleChoiceDraft() throws {
+    let fixture = try AgentModelFixture(now: Date())
+    defer { fixture.removeScratchDirectory() }
+    let model = fixture.model
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let workspace = SaverWorkspace(preferences: defaults)
+    workspace.open(.pattern(.autoCycle), active: model.configuration)
+    workspace.updateCreativeAutoCyclePattern(.perlin, included: false)
+    workspace.updateCreativeAutoCyclePattern(.plasma, included: false)
+    #expect(workspace.hasDraft(.pattern(.autoCycle)))
+    workspace.undo(in: model)
+    #expect(workspace.configuration.creative.settings.autoCycleExcludedPatterns == ["perlin"])
+
+    let restored = SaverWorkspace(preferences: defaults)
+    restored.open(.pattern(.autoCycle), active: model.configuration)
+    #expect(restored.configuration.creative.settings.autoCycleExcludedPatterns == ["perlin"])
+    #expect(model.storeLook(SaverVisual(restored.configuration), name: "No Perlin"))
+    restored.apply(to: model)
+    #expect(model.configuration.creative.settings.autoCycleExcludedPatterns == ["perlin"])
+
+    restored.includeAllAutoCyclePatterns()
+    #expect(restored.hasDraft(.pattern(.autoCycle)))
+    let look = try #require(model.configuration.savedLooks.first)
+    restored.load(look)
+    #expect(restored.configuration.creative.settings.autoCycleExcludedPatterns == ["perlin"])
+    #expect(!restored.hasDraft(.pattern(.autoCycle)))
+    restored.resetCreativeSettings()
+    #expect(restored.configuration.creative.settings.autoCycleExcludedPatterns.isEmpty)
   }
 
   @Test func looksAndDeviceChoicesStaySeparate() throws {

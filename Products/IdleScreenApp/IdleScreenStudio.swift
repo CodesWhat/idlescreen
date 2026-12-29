@@ -1123,10 +1123,10 @@ struct StudioView: View {
           let pattern = model.configuration.creative.pattern
           if pattern == .demoScroller || pattern == .autoCycle { expandedPatternSpecificControl }
           if pattern == .autoCycle {
-            DisclosureGroup("Included patterns") {
-              Text(IdleScreenCreativePattern.patterns.map(\.displayName).joined(separator: ", "))
-                .font(.caption)
-            }
+            StudioCyclePatterns(
+              chosen: model.configuration.creative.settings.autoCyclePatterns,
+              onChange: { model.updateCreativeAutoCyclePattern($0, included: $1) },
+              onIncludeAll: { model.includeAllAutoCyclePatterns() })
           }
           paletteSelector
           expandedProceduralSettings

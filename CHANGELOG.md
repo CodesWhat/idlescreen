@@ -8,6 +8,7 @@ All notable changes to idlescreen are documented here. The project follows
 ### Added
 
 - Settings → Displays has Dim at night, off by default, which darkens the whole screen saver during a daily window. It darkens the picture and doesn't change the display's brightness.
+- Auto Cycle lets you choose which patterns it steps through. All of them are on unless you turn some off, and the choice is saved with the look.
 
 ### Removed
 

@@ -18,6 +18,7 @@ Merged on the development branch and not released yet. The
 - `idlescreenctl` has `--help` and explains failures in one line, and Claude and Codex hooks installed from now on do nothing if IdleScreen is deleted.
 - Settings no longer offers Off-world. A saved Off-world setting shows as Drain.
 - Dim at night darkens the screen saver during a daily window. It darkens the picture and doesn't change the display's brightness.
+- Choose which patterns Auto Cycle steps through. All of them are on unless you turn some off.
 
 ## v0.7.0
 
