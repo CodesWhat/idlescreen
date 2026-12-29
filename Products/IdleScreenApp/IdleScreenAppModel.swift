@@ -63,6 +63,14 @@ final class IdleScreenAppModel {
     }
   }
 
+  /// Stands in for the screen saver clients otherwise built from the bundle, so tests run no system commands.
+  struct SaverClients: Sendable {
+    let extensionURL: URL?
+    let registration: ScreenSaverRegistrationClient?
+    let selection: ScreenSaverSelectionClient?
+    let activation: ScreenSaverActivationClient
+  }
+
   private static let cameraColorPalette = "Camera Color"
   private static let generativePaletteFallback = "Phosphor"
 
@@ -97,7 +105,7 @@ final class IdleScreenAppModel {
   private let bundle: Bundle
   private let registrationClient: ScreenSaverRegistrationClient?
   private let selectionClient: ScreenSaverSelectionClient?
-  private let activationClient = ScreenSaverActivationClient()
+  private let activationClient: ScreenSaverActivationClient
   private let sharedPaths: IdleScreenSharedPaths?
   private let legacyConfigurationURLs: [URL]
   private let clock: @Sendable () -> Date
@@ -154,12 +162,15 @@ final class IdleScreenAppModel {
 
   init(
     bundle: Bundle = .main,
-    agentIntegrationDependencies: AgentIntegrationDependencies? = nil
+    agentIntegrationDependencies: AgentIntegrationDependencies? = nil,
+    saverClients: SaverClients? = nil
   ) {
     self.bundle = bundle
     compatibility = ScreenSaverCompatibilityProbe.check()
 
-    let extensionURL = bundle.builtInPlugInsURL?
+    let extensionURL =
+      saverClients.map(\.extensionURL)
+      ?? bundle.builtInPlugInsURL?
       .appending(path: "IdleScreenScreenSaver.appex", directoryHint: .isDirectory)
     embeddedExtensionURL = extensionURL
     let extensionBundle = extensionURL.flatMap(Bundle.init(url:))
@@ -167,15 +178,20 @@ final class IdleScreenAppModel {
     embeddedExtensionVersion =
       extensionBundle?
       .object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-    registrationClient = extensionBundle?.bundleIdentifier.map {
-      ScreenSaverRegistrationClient(
-        bundleIdentifier: $0,
-        hostRefresher: ScreenSaverHostRefreshClient()
-      )
-    }
-    selectionClient = extensionBundle?.bundleIdentifier.map {
-      ScreenSaverSelectionClient(expectedBundleIdentifier: $0)
-    }
+    registrationClient =
+      saverClients.map(\.registration)
+      ?? extensionBundle?.bundleIdentifier.map {
+        ScreenSaverRegistrationClient(
+          bundleIdentifier: $0,
+          hostRefresher: ScreenSaverHostRefreshClient()
+        )
+      }
+    selectionClient =
+      saverClients.map(\.selection)
+      ?? extensionBundle?.bundleIdentifier.map {
+        ScreenSaverSelectionClient(expectedBundleIdentifier: $0)
+      }
+    activationClient = saverClients?.activation ?? ScreenSaverActivationClient()
     registrationAssessment = ScreenSaverRegistrationAssessment(
       registration: .notRegistered,
       extensionAt: extensionURL ?? URL(fileURLWithPath: "/missing/IdleScreenScreenSaver.appex")
@@ -493,6 +509,7 @@ final class IdleScreenAppModel {
       failMissingExtension()
       return
     }
+    guard !isRegistering, !isStartingScreenSaver else { return }
     let activationClient = self.activationClient
     isRegistering = true
     saverActionStatus = "Registering the embedded extension with macOS…"
