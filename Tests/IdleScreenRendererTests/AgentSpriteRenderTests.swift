@@ -371,6 +371,22 @@ struct AgentSpriteRenderTests {
     return (changed, top)
   }
 
+  @MainActor
+  @Test("the CPU fill draws a framed Cobalt scene as the Metal fill does")
+  func framedCPUFillMatchesMetal() throws {
+    var shot = Shot(name: "framed", pattern: "plasma", palette: "Cobalt", sprites: [])
+    shot.framing = .horizon
+    var unframed = shot
+    unframed.framing = .none
+    let metal = try render(shot, withSprites: false)
+    let cpu = try render(shot, withSprites: false, onCPU: true)
+    let plain = try render(unframed, withSprites: false, onCPU: true)
+    let mismatch = diff(metal, cpu).changed
+    let framingEffect = diff(plain, cpu).changed
+    // A glyph on a brightness boundary may round differently.
+    #expect(mismatch * 20 < framingEffect, "\(mismatch) differ, framing changes \(framingEffect)")
+  }
+
   private static let attention: [SpriteSpec] = [(.claude, .needsAttention, 30, false)]
 
   @MainActor

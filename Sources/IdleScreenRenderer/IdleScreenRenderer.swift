@@ -428,7 +428,8 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
   private let pixelMaterialsCoordinator: IdleScreenPixelMaterialsSceneCoordinator
   private let performanceObserver: (any IdleScreenRendererPerformanceObserving)?
   private let atlas: CharacterAtlas
-  private let startedAt = CACurrentMediaTime()
+  /// The `CACurrentMediaTime()` that automatic draws count from.
+  public let startedAt = CACurrentMediaTime()
 
   private weak var metalView: MTKView?
   private var configuration: IdleScreenRendererConfiguration
@@ -1125,17 +1126,16 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     guard columns > 0, rows > 0, viewSize.width > 0, viewSize.height > 0 else {
       return (AgentSpriteLayer(), [])
     }
-    let colors = configuration.paletteColors
-    var horizonRow: Double?
+    var rules: IdleScreenProceduralCellRules?
     if framingActive {
-      let row = Double(
-        IdleScreenSceneFramingMask.horizonRow(
-          viewport: configuration.viewport,
-          columns: columns,
-          rows: rows
-        ))
-      if row > 0, row <= Double(rows) { horizonRow = row }
+      rules = IdleScreenProceduralCellRules(
+        configuration: configuration,
+        columns: columns,
+        rows: rows,
+        glyphCount: Self.glyphRamp.count
+      )
     }
+    let horizonRow = rules?.horizonRow.map { Double($0) }
     var layer = AgentSpriteLayer()
     if !configuration.agentSprites.isEmpty {
       let now = agentSpriteReferenceDate ?? Date()
@@ -1152,7 +1152,7 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
         seed: configuration.sceneSeed,
         viewport: configuration.viewport,
         sceneBrightness: configuration.sceneBrightness,
-        background: colors.background,
+        background: configuration.paletteColors.background,
         cells: prepared.scrollerLayout.map { layout in
           let extent = prepared.cellExtent ?? SIMD2(1 / Float(columns), 1 / Float(rows))
           let cellWidth = Double(extent.x) * Double(viewSize.width)
@@ -1167,13 +1167,10 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       lastSpriteFrame = (columns, rows, layer)
     }
     var quads: [AgentSpriteQuad] = []
-    if let horizonRow {
+    if let horizonRow, let line = rules?.horizonLineColor {
       // The line is the one thing drawn at the horizon, a point thick, under
-      // the sprites' feet. Palettes without an accent draw it in foreground.
+      // the sprites' feet.
       let y = Float(horizonRow * Double(viewSize.height) / Double(rows))
-      let level = Float(configuration.sceneBrightness) * Self.horizonLineLevel
-      let background = colors.background
-      let line = background + (colors.accent - background) * level
       quads.append(
         AgentSpriteQuad(
           edges: SIMD4(0, y, Float(viewSize.width), y + 1),
@@ -1183,9 +1180,6 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
     quads.append(contentsOf: layer.quads)
     return (layer, quads)
   }
-
-  /// How far the horizon line sits from the background toward the accent.
-  private static let horizonLineLevel: Float = 1.0
 
   private func encodeSpriteQuads(
     _ quads: [AgentSpriteQuad],
@@ -1405,8 +1399,6 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       capacity: count
     )
     let configuration = self.configuration
-    let contrast = Float(0.6 + configuration.contrast * 1.6)
-    let paletteForeground = configuration.paletteColors.foregroundRGBA
     let activeCameraFrame: IdleScreenRendererCameraFrame?
     if mode == .camera,
       let cameraFrame,
@@ -1538,74 +1530,28 @@ public final class IdleScreenRenderer: NSObject, MTKViewDelegate {
       usesComputePipeline: false,
       instanceCount: count
     )
-    let framing = configuration.framing == .horizon
-    let horizonRow = IdleScreenSceneFramingMask.horizonRow(
-      viewport: configuration.viewport,
+    let rules = IdleScreenProceduralCellRules(
+      configuration: configuration,
       columns: columns,
-      rows: rows
+      rows: rows,
+      glyphCount: Self.glyphRamp.count
     )
-    let sceneOriginRow = configuration.viewport.coordinate(
-      column: 0, row: 0, columns: columns, rows: rows
-    ).row
-    let paletteColors = configuration.paletteColors
-    let accent = paletteColors.accentRGBA
     for row in 0..<rows {
       for column in 0..<columns {
-        var brightness: Float
-        var glyphIndex: Int?
-        let proceduralSample = IdleScreenProceduralPatterns.cellSample(
-          patternRawValue: configuration.patternRawValue,
-          settings: configuration.proceduralSettings,
+        let cell = rules.cell(
           column: column,
           row: row,
-          columns: columns,
-          rows: rows,
-          glyphCount: Self.glyphRamp.count,
-          time: TimeInterval(elapsed),
-          viewport: configuration.viewport,
-          sceneSeed: configuration.sceneSeed,
-          sceneBrightness: 1,
+          elapsed: TimeInterval(elapsed),
           autoCycleOffset: autoCycleOffset
         )
-        brightness = proceduralSample.brightness
-        glyphIndex = proceduralSample.glyphIndex
-        let sourceBrightness = brightness
-        brightness = min(
-          1,
-          max(0, (brightness - 0.5) * contrast + 0.5)
-        )
-        if framing {
-          let mask = IdleScreenSceneFramingMask.mask(
-            row: row, horizonRow: horizonRow, originRow: sceneOriginRow)
-          brightness *= mask
-          // A glyph picked by brightness follows the mask; a shuffled glyph
-          // (matrix rain) is left alone.
-          if glyphIndex == Int(sourceBrightness * Float(Self.glyphRamp.count - 1)) {
-            glyphIndex = min(
-              Self.glyphRamp.count - 1,
-              Int(sourceBrightness * mask * Float(Self.glyphRamp.count - 1))
-            )
-          }
-        }
-        var cellForeground = paletteForeground
-        if accent.w > 0, IdleScreenSceneFramingMask.isAccent(brightness) {
-          cellForeground = accent
-        }
-        brightness *= Float(configuration.sceneBrightness)
-        let renderedGlyphIndex =
-          glyphIndex
-          ?? min(
-            Self.glyphRamp.count - 1,
-            Int(brightness * Float(Self.glyphRamp.count))
-          )
         instances[row * columns + column] = GlyphInstance(
           gridBrightnessGlyph: SIMD4<Float>(
             Float(column),
             Float(row),
-            brightness,
-            Float(renderedGlyphIndex)
+            cell.brightness,
+            Float(cell.glyphIndex)
           ),
-          foreground: cellForeground
+          foreground: SIMD4<Float>(cell.foreground, 1)
         )
       }
     }
@@ -2234,7 +2180,7 @@ extension IdleScreenRendererConfiguration {
     palette.caseInsensitiveCompare("Camera Color") == .orderedSame
   }
 
-  fileprivate var paletteColors: PaletteColors {
+  var paletteColors: PaletteColors {
     let colors =
       switch palette.lowercased() {
       case "camera color":
@@ -2260,7 +2206,7 @@ extension IdleScreenRendererConfiguration {
   }
 }
 
-private struct PaletteColors {
+struct PaletteColors {
   let background: SIMD3<Float>
   let foreground: SIMD3<Float>
   /// A third colour for the top of the brightness range and the horizon line.
