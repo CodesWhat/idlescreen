@@ -80,10 +80,13 @@ public struct IdleScreenProceduralPatternSettings: Equatable, Sendable {
 public struct IdleScreenProceduralCellSample: Equatable, Sendable {
   public let brightness: Float
   public let glyphIndex: Int
+  /// The glyph was drawn at random (Matrix Rain) and doesn't follow brightness.
+  public let isShuffled: Bool
 
-  public init(brightness: Float, glyphIndex: Int) {
+  public init(brightness: Float, glyphIndex: Int, isShuffled: Bool = false) {
     self.brightness = brightness
     self.glyphIndex = glyphIndex
+    self.isShuffled = isShuffled
   }
 
   public static let zero = Self(brightness: 0, glyphIndex: 0)
@@ -474,7 +477,7 @@ public enum IdleScreenProceduralPatterns {
     if blend > 0 {
       blended += (bounded(evaluate(nextPattern)) - blended) * blend
     }
-    let shuffledPattern = blend >= 0.5 ? nextPattern : pattern
+    let isShuffled = (blend >= 0.5 ? nextPattern : pattern) == "matrixRain"
     let brightnessScale =
       sceneBrightness.isFinite
       ? min(1, max(0, sceneBrightness))
@@ -482,7 +485,7 @@ public enum IdleScreenProceduralPatterns {
     let brightness = blended * Float(brightnessScale)
     let maximumGlyphIndex = min(glyphCount - 1, Int(UInt32.max))
     let glyphSignal: Float
-    if shuffledPattern == "matrixRain" {
+    if isShuffled {
       let shuffleRate: Float = brightness > 0.01 ? 6 : 0.5
       let rawTick = floorf(timestamp * shuffleRate)
       let tick = rawTick.isFinite ? rawTick : 0
@@ -500,7 +503,8 @@ public enum IdleScreenProceduralPatterns {
     )
     return IdleScreenProceduralCellSample(
       brightness: brightness,
-      glyphIndex: min(maximumGlyphIndex, glyphIndex)
+      glyphIndex: min(maximumGlyphIndex, glyphIndex),
+      isShuffled: isShuffled
     )
   }
 

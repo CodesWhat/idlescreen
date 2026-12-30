@@ -101,7 +101,7 @@ public struct IdleScreenProceduralCellRules: Sendable {
       brightness *= mask
       // A glyph picked by brightness follows the mask; a shuffled glyph
       // (matrix rain) is left alone.
-      if glyphIndex == Int(sourceBrightness * Float(glyphCount - 1)) {
+      if !sample.isShuffled {
         glyphIndex = min(
           glyphCount - 1,
           Int(sourceBrightness * mask * Float(glyphCount - 1))

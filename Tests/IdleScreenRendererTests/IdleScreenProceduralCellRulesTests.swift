@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import IdleScreenRenderer
@@ -11,6 +12,8 @@ struct IdleScreenProceduralCellRulesTests {
 
   private func rules(
     palette: String = "Cobalt",
+    pattern: String = "terrain",
+    settings: IdleScreenProceduralPatternSettings = .default,
     framing: IdleScreenRendererFraming = .none,
     viewport: IdleScreenRendererViewport = .full,
     sceneSeed: UInt64 = 0,
@@ -18,18 +21,19 @@ struct IdleScreenProceduralCellRulesTests {
   ) -> IdleScreenProceduralCellRules {
     IdleScreenProceduralCellRules(
       configuration: .init(
-        glyphScale: 0.38, contrast: 0.58, palette: palette, patternRawValue: "terrain",
+        glyphScale: 0.38, contrast: 0.58, palette: palette, patternRawValue: pattern,
+        proceduralSettings: settings,
         viewport: viewport, sceneSeed: sceneSeed, sceneBrightness: sceneBrightness,
         framing: framing),
       columns: Self.columns, rows: Self.rows, glyphCount: 10)
   }
 
   private func cells(
-    _ rules: IdleScreenProceduralCellRules
+    _ rules: IdleScreenProceduralCellRules, autoCycleOffset: TimeInterval = 0
   ) -> [IdleScreenProceduralCellRules.Cell] {
     (0..<Self.rows).flatMap { row in
       (0..<Self.columns).map { column in
-        rules.cell(column: column, row: row, elapsed: 5.5, autoCycleOffset: 0)
+        rules.cell(column: column, row: row, elapsed: 5.5, autoCycleOffset: autoCycleOffset)
       }
     }
   }
@@ -53,6 +57,23 @@ struct IdleScreenProceduralCellRulesTests {
       }
     }
     #expect(masked != plain)
+  }
+
+  @Test("framing leaves Matrix Rain's shuffled glyphs alone, also when Auto Cycle fades to it")
+  func shuffledGlyphs() {
+    func glyphs(
+      _ pattern: String, _ framing: IdleScreenRendererFraming, offset: TimeInterval = 0
+    ) -> [Int] {
+      let settings = IdleScreenProceduralPatternSettings(
+        autoCycleInterval: 30, autoCyclePatterns: ["perlin", "matrixRain"])
+      return cells(
+        rules(pattern: pattern, settings: settings, framing: framing), autoCycleOffset: offset
+      ).map(\.glyphIndex)
+    }
+    #expect(glyphs("matrixRain", .horizon) == glyphs("matrixRain", .none))
+    // The fade runs from 26.5 to 30 seconds and hands over the glyphs halfway.
+    #expect(glyphs("autoCycle", .horizon, offset: 24) == glyphs("autoCycle", .none, offset: 24))
+    #expect(glyphs("autoCycle", .horizon, offset: 22) != glyphs("autoCycle", .none, offset: 22))
   }
 
   @Test("a horizon outside this display's slice draws no line")
