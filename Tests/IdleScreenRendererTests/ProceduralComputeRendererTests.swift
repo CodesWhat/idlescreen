@@ -447,6 +447,50 @@ struct ProceduralComputeRendererTests {
     }
   }
 
+  @Test("the CPU cell rules agree with the Metal kernel for a framed Cobalt scene")
+  func cellRulesMatchFramedKernel() throws {
+    let columns = 40
+    let rows = 30
+    let settings = IdleScreenProceduralPatternSettings.default.normalized
+    let rules = IdleScreenProceduralCellRules(
+      configuration: .init(
+        glyphScale: 0.38, contrast: 0.58, palette: "Cobalt", patternRawValue: "terrain",
+        framing: .horizon),
+      columns: columns, rows: rows, glyphCount: 10)
+    let foreground = SIMD4<Float>(0.70, 0.74, 0.82, 1)
+    let accent = SIMD4<Float>(0.231, 0.424, 0.941, 1)
+    let index = UInt32(IdleScreenProceduralPatterns.patternRawValues.firstIndex(of: "terrain") ?? 0)
+    let gpu = try gpuSamples(
+      uniforms: ProceduralComputeUniforms(
+        gridSize: SIMD2(UInt32(columns), UInt32(rows)),
+        sceneSize: SIMD2(UInt32(columns), UInt32(rows)),
+        sceneOrigin: SIMD2(0, 0),
+        patternIndex: index, glyphCount: 10, timestamp: 5.5,
+        contrast: Float(0.6 + 0.58 * 1.6),
+        sceneBrightness: 1, speed: Float(settings.speed), scale: Float(settings.scale),
+        intensity: Float(settings.intensity * settings.qualityLevel),
+        trailing: Float(settings.trailing),
+        matrixTrailLength: Float(settings.matrixTrailLength),
+        rainbowAmplitude: Float(settings.rainbowAmplitude),
+        fireDecay: Float(settings.fireDecay), nextPatternIndex: index, blend: 0,
+        foreground: foreground, seedOffset: .zero, seedCenter: .zero,
+        sceneAspect: Float(
+          Double(columns) * IdleScreenProceduralPatterns.cellAspect / Double(rows)),
+        horizonRow: 18, framingEnabled: 1, accent: accent))
+    var accented = 0
+    for row in 0..<rows {
+      for column in 0..<columns {
+        let actual = gpu[row * columns + column]
+        let cell = rules.cell(column: column, row: row, elapsed: 5.5, autoCycleOffset: 0)
+        #expect(abs(actual.gridBrightnessGlyph.z - cell.brightness) < 0.004)
+        #expect(abs(Int(actual.gridBrightnessGlyph.w) - cell.glyphIndex) <= 1)
+        #expect(actual.foreground == SIMD4(cell.foreground, 1), "(\(column), \(row))")
+        if actual.foreground == accent { accented += 1 }
+      }
+    }
+    #expect(accented > 0)
+  }
+
   @Test("the horizon snaps to a row and follows a display slice")
   func horizonRowSnapsToViewport() {
     #expect(IdleScreenSceneFramingMask.horizonRow(viewport: .full, columns: 100, rows: 50) == 30)

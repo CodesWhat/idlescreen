@@ -165,6 +165,7 @@
 		384B36817CE1D68BDF8FED99 /* IntegrationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D32F378F3FC4FB3768DF8CDE /* IntegrationsView.swift */; };
 		39094BFA982756478681F567 /* IdleScreenCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 36B2E35EB7EC8E7688BC3B4B /* IdleScreenCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		398D0D735F26D7D3D2252B1B /* IdleScreenCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 36B2E35EB7EC8E7688BC3B4B /* IdleScreenCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		3A786F80A1B76107226B2969 /* IdleScreenProceduralCellRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42641160A486133885CD0126 /* IdleScreenProceduralCellRules.swift */; };
 		3B78FF3CC31144411EA37210 /* StudioCameraPreviewReconciliation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058BBBFE753B432DEBB102FC /* StudioCameraPreviewReconciliation.swift */; };
 		3BA0BB1450D2F72EB767469B /* IdleScreenDockPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FE83A6D2CA71045BF4AB814 /* IdleScreenDockPresentation.swift */; };
 		3BC4B432E85A3D80EA6F66F6 /* IdleScreenSyntheticHostedGateViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = F208EFB0D223F2BF807F18BD /* IdleScreenSyntheticHostedGateViewController.swift */; };
@@ -421,6 +422,7 @@
 		B157C3FC837772B74DC1D2A9 /* Workbench.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CF0CDCADCE48EDE99E32F2 /* Workbench.swift */; };
 		B237187BF45B96AEB73619B6 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CEA410F56388DB9323F62460 /* AppKit.framework */; };
 		B2580C50473A704E126A9DF3 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6DF5148B776EA476C5BB7324 /* MetalKit.framework */; };
+		B2BE8FEF281662721E8FCD86 /* StudioLoupeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00D328D104B321C96E157293 /* StudioLoupeTests.swift */; };
 		B2FB171EFB6C81B8701B8847 /* CameraFrame.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21272F4D033091DD8238AA5C /* CameraFrame.swift */; };
 		B304F54D25B4331FF4F5F3D7 /* CoreVideo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7EE85391BE8A694AB764F34B /* CoreVideo.framework */; };
 		B310DD1A46E197EA2E677F3D /* DesignWindowAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15F5BE5D812A37C5D0EE4F45 /* DesignWindowAppearance.swift */; };
@@ -526,6 +528,7 @@
 		E07F8CBE978A2F6C787BB8C8 /* AgentSignalMonitorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C03815AEEB38865008ECE7AB /* AgentSignalMonitorTests.swift */; };
 		E1311BA810BDF8BE78EDBCB7 /* CameraProcessLeaseCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 362CC899EBA213F2C9C96B3F /* CameraProcessLeaseCoordinator.swift */; };
 		E131BA4A07605636F14CF031 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 229F7EDF5A9548AF91DD4D9D /* QuartzCore.framework */; };
+		E14F2C7B225042662629D80B /* IdleScreenProceduralCellRulesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 248B539B0EC54EDE94695CF0 /* IdleScreenProceduralCellRulesTests.swift */; };
 		E1D4F1B485A1EC0E08C58985 /* IdleScreenDisplay.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 9521BB58A24E9BEF82B1692A /* IdleScreenDisplay.framework */; };
 		E267110002C14F5BD5E782B2 /* IdleScreenAppSmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 676C42F772B6D73D51C1AC90 /* IdleScreenAppSmokeTests.swift */; };
 		E307FC819628E031FCC79E9E /* Lifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE3B6DB43E29B496045BA495 /* Lifecycle.swift */; };
@@ -1494,6 +1497,7 @@
 		0037FEA67DEC7AEF3B98458E /* CameraConsumerStateMachine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraConsumerStateMachine.swift; sourceTree = "<group>"; };
 		006F23771BABB16AEEEC33D9 /* DesignFontRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignFontRegistry.swift; sourceTree = "<group>"; };
 		009B74E096E8B3D32B7ABE70 /* StatusRenderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusRenderTests.swift; sourceTree = "<group>"; };
+		00D328D104B321C96E157293 /* StudioLoupeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioLoupeTests.swift; sourceTree = "<group>"; };
 		01E4275CDDD46A4E303F5189 /* IdleScreenSyntheticHostedGateExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = IdleScreenSyntheticHostedGateExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		0350C805B6BC6985B50BA744 /* IdleScreenMenuBarGlyph.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenMenuBarGlyph.swift; sourceTree = "<group>"; };
 		03A69500C6A02B97CBC0358A /* CameraClientRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraClientRuntime.swift; sourceTree = "<group>"; };
@@ -1536,6 +1540,7 @@
 		229F7EDF5A9548AF91DD4D9D /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
 		23A5197C15CE905764FA3719 /* IdleScreenProceduralViewportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenProceduralViewportTests.swift; sourceTree = "<group>"; };
 		23DBAB2B5D54905EB3C539D7 /* CameraAgentRegistrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraAgentRegistrationTests.swift; sourceTree = "<group>"; };
+		248B539B0EC54EDE94695CF0 /* IdleScreenProceduralCellRulesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenProceduralCellRulesTests.swift; sourceTree = "<group>"; };
 		254FFDE58BC9C91EDEF0A3EF /* AgentSprites.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSprites.swift; sourceTree = "<group>"; };
 		25AB18F6B418410C99A19DDD /* SceneLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneLibrary.swift; sourceTree = "<group>"; };
 		25F7E0442A9AD381CAD83316 /* AgentSignalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSignalTests.swift; sourceTree = "<group>"; };
@@ -1580,6 +1585,7 @@
 		40EA8669F59491C904BE138C /* CameraCaptureRecoveryPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCaptureRecoveryPolicyTests.swift; sourceTree = "<group>"; };
 		412549E58CFAC57866544814 /* DesignTypography.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignTypography.swift; sourceTree = "<group>"; };
 		41512FA32EC16F8A7C30399C /* StatusSummaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusSummaryTests.swift; sourceTree = "<group>"; };
+		42641160A486133885CD0126 /* IdleScreenProceduralCellRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenProceduralCellRules.swift; sourceTree = "<group>"; };
 		42FB4188B8C4F2651AE10393 /* IdleScreenSaverAquarium3D.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenSaverAquarium3D.swift; sourceTree = "<group>"; };
 		430119100F046AFB4303592C /* IdleScreenAquarium.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenAquarium.swift; sourceTree = "<group>"; };
 		4492351994BE823F4EBFD07A /* DisplaySceneCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplaySceneCoordinatorTests.swift; sourceTree = "<group>"; };
@@ -2378,6 +2384,7 @@
 				41512FA32EC16F8A7C30399C /* StatusSummaryTests.swift */,
 				6F11EF3600D06E570DE6F16B /* StudioAquariumPreviewTests.swift */,
 				7579E633D85A14B6957C35A8 /* StudioCameraPreviewReconciliationTests.swift */,
+				00D328D104B321C96E157293 /* StudioLoupeTests.swift */,
 				2D8AD3F264C070AB37DD6970 /* WebGLLossSupport.swift */,
 			);
 			name = IdleScreenAppCompileGateTests;
@@ -2578,6 +2585,7 @@
 				D5A04DDBBA981BADE49CD93A /* IdleScreenAquariumWebSurface.swift */,
 				331B5A822DE09B9331C9E6AA /* IdleScreenDemoScroller.swift */,
 				09E69246E52338E004260266 /* IdleScreenGlyphFace.swift */,
+				42641160A486133885CD0126 /* IdleScreenProceduralCellRules.swift */,
 				CA530F987B30C9947A4E6792 /* IdleScreenProceduralPatterns.swift */,
 				D7E828AD142BA58A34D1A54C /* IdleScreenRenderer.swift */,
 				10663171F471C4743B25D465 /* IdleScreenRendererShaders.metal */,
@@ -2670,6 +2678,7 @@
 				C7B2143CF05CBEF379F0E825 /* AquariumWebSurfaceWithoutContextTests.swift */,
 				0E674B3898B41BEB2D91FD7B /* DemoScrollerTests.swift */,
 				802DC4553E0162FDC96FF4AF /* GlyphToneTests.swift */,
+				248B539B0EC54EDE94695CF0 /* IdleScreenProceduralCellRulesTests.swift */,
 				23A5197C15CE905764FA3719 /* IdleScreenProceduralViewportTests.swift */,
 				E80E75140F72A44D42713755 /* PerformanceTelemetryTests.swift */,
 				49601798937E6AD79DA64C04 /* PixelMaterialsReferenceTests.swift */,
@@ -4169,6 +4178,7 @@
 				1BBF5DCB137718DF08FBD43F /* AquariumWebSurfaceWithoutContextTests.swift in Sources */,
 				2B8EABFFF5BEBFE0948DE3B7 /* DemoScrollerTests.swift in Sources */,
 				DF31A266A84BA08DAE9B5F4B /* GlyphToneTests.swift in Sources */,
+				E14F2C7B225042662629D80B /* IdleScreenProceduralCellRulesTests.swift in Sources */,
 				7005427BE3ED52CE88C52528 /* IdleScreenProceduralViewportTests.swift in Sources */,
 				D77B113A9A298389C9BC9BF0 /* PerformanceTelemetryTests.swift in Sources */,
 				7FED9D6ED317B947E0E31D7C /* PixelMaterialsReferenceTests.swift in Sources */,
@@ -4269,6 +4279,7 @@
 				1C54CA9B8F57C0A51C5510E7 /* IdleScreenAquariumWebSurface.swift in Sources */,
 				F5ED1BD84653E1CA265653C5 /* IdleScreenDemoScroller.swift in Sources */,
 				9B9A80F7FD91E457D2FE717A /* IdleScreenGlyphFace.swift in Sources */,
+				3A786F80A1B76107226B2969 /* IdleScreenProceduralCellRules.swift in Sources */,
 				B5E4B0C9BC0900AB72276620 /* IdleScreenProceduralPatterns.swift in Sources */,
 				21B6466BE769D241D973F624 /* IdleScreenRenderer.swift in Sources */,
 				961DAFE67C928EB7D4015E9E /* IdleScreenRendererShaders.metal in Sources */,
@@ -4354,6 +4365,7 @@
 				196E70B4031D20982B091605 /* StudioAquariumPreviewTests.swift in Sources */,
 				3B78FF3CC31144411EA37210 /* StudioCameraPreviewReconciliation.swift in Sources */,
 				9DDF5B0AF3C71C75565517F2 /* StudioCameraPreviewReconciliationTests.swift in Sources */,
+				B2BE8FEF281662721E8FCD86 /* StudioLoupeTests.swift in Sources */,
 				F39DE918F5C87C5B7FF006E7 /* SystemViews.swift in Sources */,
 				EC69A15042D6C64CAAB7C908 /* WebGLLossSupport.swift in Sources */,
 				6B001499FAD0C2FEB7347999 /* WebGLProcessLoss.swift in Sources */,

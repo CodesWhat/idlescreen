@@ -250,7 +250,8 @@ struct StudioView: View {
   @State private var isPixelAdvancedExpanded = false
   @State private var isLoupeEnabled = false
   @State private var loupePointerLocation: CGPoint?
-  @State private var studioClockStartedAt = Date()
+  /// When the live canvas started its clock. A canvas rebuilt after the window was away starts over.
+  @State private var canvasStartedAt: CFTimeInterval?
   @State private var aquariumPreview = IdleScreenStudioAquariumPreview()
   @State private var aquariumPreviewWanted = false
   @State private var aquariumRecheck = Timer.publish(every: 1, on: .main, in: .common)
@@ -322,7 +323,6 @@ struct StudioView: View {
       enteredFullScreen = false
     }
     .onAppear {
-      studioClockStartedAt = Date()
       isOnScreen = true
       reconcileCameraPreviewSurface()
     }
@@ -427,7 +427,8 @@ struct StudioView: View {
                   pointerLocationDidChange: { location in
                     guard isLoupeEnabled else { return }
                     loupePointerLocation = location
-                  }
+                  },
+                  rendererDidStart: { canvasStartedAt = $0 }
                 )
               }
               .background(.black)
@@ -443,9 +444,8 @@ struct StudioView: View {
               .allowsHitTesting(false)
             }
 
-            if isLoupeEnabled,
-              !(aquariumPreviewWanted && aquariumPreview.phase == .running),
-              let loupePointerLocation
+            if isLoupeEnabled, offersLoupe,
+              let loupePointerLocation, let canvasStartedAt
             {
               TimelineView(
                 .animation(minimumInterval: 1 / 15)
@@ -456,12 +456,7 @@ struct StudioView: View {
                   cameraFrame: previewFrame,
                   canvasSize: canvasSize,
                   pointerLocation: loupePointerLocation,
-                  elapsedTime: max(
-                    0,
-                    timeline.date.timeIntervalSince(
-                      studioClockStartedAt
-                    )
-                  )
+                  elapsedTime: max(0, CACurrentMediaTime() - canvasStartedAt)
                 )
               }
             }
@@ -763,11 +758,7 @@ struct StudioView: View {
           Text("Apply camera changes to preview.").font(.caption)
         }
       }
-      if !aquariumSelected && !isQuietPreview
-        && !(aquariumPreviewWanted && aquariumPreview.isPresenting)
-        && (cameraSourceSelected
-          || ![.pixelMaterials, .demoScroller].contains(model.configuration.creative.pattern))
-      {
+      if offersLoupe {
         Button("Inspect Cells", systemImage: "magnifyingglass") {
           isLoupeEnabled.toggle()
           loupePointerLocation = nil
@@ -868,6 +859,17 @@ struct StudioView: View {
     guard let index = previewDisplays.firstIndex(where: { $0.persistentIdentifier == identifier })
     else { return "Display" }
     return previewDisplays[index].isPrimary ? "Main display" : "Display \(index + 1)"
+  }
+
+  /// Gates both the Inspect Cells button and the loupe itself, so a loupe that
+  /// is switched on never outlives its button.
+  private var offersLoupe: Bool {
+    IdleScreenLoupeCanvas.isOffered(
+      cameraSourceSelected: cameraSourceSelected,
+      pattern: model.configuration.creative.pattern,
+      isQuietPreview: isQuietPreview,
+      isTankPresenting: aquariumPreviewWanted && aquariumPreview.isPresenting
+    )
   }
 
   private var aquariumSelected: Bool {
@@ -2141,6 +2143,7 @@ struct IdleScreenMetalPreview: View {
   let cameraFrameRelay: IdleScreenRendererCameraFrameRelay?
   let elapsedTime: TimeInterval?
   private let pointerLocationDidChange: ((CGPoint?) -> Void)?
+  private let rendererDidStart: ((CFTimeInterval) -> Void)?
   private let reportedState: Binding<IdleScreenMetalPreviewState>?
   @State private var status = IdleScreenMetalPreviewStatus()
 
@@ -2151,6 +2154,7 @@ struct IdleScreenMetalPreview: View {
     cameraFrameRelay: IdleScreenRendererCameraFrameRelay? = nil,
     elapsedTime: TimeInterval? = nil,
     pointerLocationDidChange: ((CGPoint?) -> Void)? = nil,
+    rendererDidStart: ((CFTimeInterval) -> Void)? = nil,
     state: Binding<IdleScreenMetalPreviewState>? = nil
   ) {
     self.configuration = configuration
@@ -2159,6 +2163,7 @@ struct IdleScreenMetalPreview: View {
     self.cameraFrameRelay = cameraFrameRelay
     self.elapsedTime = elapsedTime
     self.pointerLocationDidChange = pointerLocationDidChange
+    self.rendererDidStart = rendererDidStart
     reportedState = state
   }
 
@@ -2171,6 +2176,7 @@ struct IdleScreenMetalPreview: View {
         cameraFrameRelay: cameraFrameRelay,
         elapsedTime: elapsedTime,
         pointerLocationDidChange: pointerLocationDidChange,
+        rendererDidStart: rendererDidStart,
         status: status
       )
 
@@ -2246,6 +2252,7 @@ private struct IdleScreenMetalViewHost: NSViewRepresentable {
   let cameraFrameRelay: IdleScreenRendererCameraFrameRelay?
   let elapsedTime: TimeInterval?
   let pointerLocationDidChange: ((CGPoint?) -> Void)?
+  let rendererDidStart: ((CFTimeInterval) -> Void)?
   let status: IdleScreenMetalPreviewStatus
 
   private var presentedConfiguration: IdleScreenRendererConfiguration {
@@ -2323,6 +2330,10 @@ private struct IdleScreenMetalViewHost: NSViewRepresentable {
         renderer.draw(at: elapsedTime)
       }
       status.publish(.live)
+      if let rendererDidStart {
+        let startedAt = renderer.startedAt
+        Task { @MainActor in rendererDidStart(startedAt) }
+      }
     } catch {
       context.coordinator.renderer = nil
       metalView.isPaused = true
@@ -2531,7 +2542,7 @@ private struct IdleScreenLoupeView: View {
   }
 }
 
-private struct IdleScreenLoupeCanvas: View {
+struct IdleScreenLoupeCanvas: View {
   private static let face = IdleScreenRenderer.glyphFace()
   private static let glyphRamp = face.ramp
 
@@ -2542,6 +2553,16 @@ private struct IdleScreenLoupeCanvas: View {
   let sourcePoint: CGPoint
   let magnification: CGFloat
   let elapsedTime: TimeInterval
+
+  static func isOffered(
+    cameraSourceSelected: Bool,
+    pattern: IdleScreenCreativePattern,
+    isQuietPreview: Bool,
+    isTankPresenting: Bool
+  ) -> Bool {
+    !isQuietPreview && !isTankPresenting
+      && (cameraSourceSelected || ![.aquarium, .pixelMaterials, .demoScroller].contains(pattern))
+  }
 
   var body: some View {
     Canvas(rendersAsynchronously: true) { context, lensSize in
@@ -2561,13 +2582,12 @@ private struct IdleScreenLoupeCanvas: View {
       return
     }
 
-    let palette = LoupePalette(configuration.palette)
+    let (columns, rows) = configuration.glyphGrid(in: canvasSize)
+    let rules = cellRules(columns: columns, rows: rows)
     context.fill(
       Path(CGRect(origin: .zero, size: lensSize)),
-      with: .color(palette.background.color)
+      with: .color(Self.color(rules.background))
     )
-
-    let (columns, rows) = configuration.glyphGrid(in: canvasSize)
     let cellWidth = canvasSize.width / CGFloat(columns)
     let cellHeight = canvasSize.height / CGFloat(rows)
     let sourceHalfWidth = lensSize.width / (2 * magnification)
@@ -2594,43 +2614,16 @@ private struct IdleScreenLoupeCanvas: View {
           .font(font)
       )
     }
-    let contrast = Float(
-      0.6 + max(0, min(1, configuration.contrast)) * 1.6
-    )
-    let usesCameraColor =
-      configuration.palette.caseInsensitiveCompare(
-        "Camera Color"
-      ) == .orderedSame
-
     for row in firstRow...lastRow {
       for column in firstColumn...lastColumn {
-        let cameraSample = sampledCameraPixel(
-          column: column,
-          row: row,
-          columns: columns,
-          rows: rows
-        )
-        let proceduralSample = proceduralCell(
-          column: column,
-          row: row,
-          columns: columns,
-          rows: rows
-        )
         let resolved = resolvedCell(
-          proceduralSample: proceduralSample,
-          cameraSample: cameraSample,
-          contrast: contrast
+          column: column,
+          row: row,
+          columns: columns,
+          rows: rows,
+          rules: rules
         )
         var glyph = glyphs[resolved.glyphIndex]
-        let foreground =
-          if usesCameraColor,
-            mode != .generative,
-            let cameraSample
-          {
-            cameraSample.color
-          } else {
-            palette.foreground
-          }
         // Match the glyph fragment shader's midtone lift and fade near black.
         let brightness = Double(resolved.brightness)
         let lum = pow(brightness, 0.7)
@@ -2639,8 +2632,7 @@ private struct IdleScreenLoupeCanvas: View {
         let intensity = (0.22 + 0.78 * lum) * presence
         let opacity = (0.35 + 0.65 * lum) * presence
         glyph.shading = .color(
-          foreground.multiplied(by: intensity)
-            .color.opacity(opacity)
+          Self.color(resolved.foreground * Float(intensity)).opacity(opacity)
         )
         let center = CGPoint(
           x: lensSize.width / 2
@@ -2653,24 +2645,65 @@ private struct IdleScreenLoupeCanvas: View {
         context.draw(glyph, at: center, anchor: .center)
       }
     }
+
+    // The renderer draws the horizon line over the glyphs, one point thick.
+    // It has none under a camera picture.
+    if let horizonRow = rules.horizonRow, mode == .generative || cameraFrame == nil,
+      !["pixelMaterials", "demoScroller"].contains(configuration.patternRawValue)
+    {
+      let y =
+        lensSize.height / 2
+        + (CGFloat(horizonRow) * cellHeight - sourcePoint.y) * magnification
+      context.fill(
+        Path(CGRect(x: 0, y: y, width: lensSize.width, height: magnification)),
+        with: .color(Self.color(rules.horizonLineColor))
+      )
+    }
   }
 
-  private func proceduralCell(
+  func cellRules(columns: Int, rows: Int) -> IdleScreenProceduralCellRules {
+    IdleScreenProceduralCellRules(
+      configuration: configuration,
+      columns: columns,
+      rows: rows,
+      glyphCount: Self.glyphRamp.count
+    )
+  }
+
+  /// The cell the lens draws: the camera sample in camera mode, the renderer's
+  /// procedural cell otherwise.
+  func resolvedCell(
     column: Int,
     row: Int,
     columns: Int,
-    rows: Int
-  ) -> IdleScreenProceduralCellSample {
-    IdleScreenProceduralPatterns.cellSample(
-      patternRawValue: configuration.patternRawValue,
-      settings: configuration.proceduralSettings,
-      column: column,
-      row: row,
-      columns: columns,
-      rows: rows,
-      glyphCount: Self.glyphRamp.count,
-      time: elapsedTime
+    rows: Int,
+    rules: IdleScreenProceduralCellRules
+  ) -> IdleScreenProceduralCellRules.Cell {
+    guard mode == .camera,
+      let cameraSample = sampledCameraPixel(
+        column: column, row: row, columns: columns, rows: rows)
+    else {
+      // Studio's canvas never sets an Auto Cycle offset.
+      return rules.cell(column: column, row: row, elapsed: elapsedTime, autoCycleOffset: 0)
+    }
+    let contrast = Float(
+      0.6 + max(0, min(1, configuration.contrast)) * 1.6
     )
+    let brightness = min(1, max(0, (cameraSample.brightness - 0.5) * contrast + 0.5))
+    let usesCameraColor =
+      configuration.palette.caseInsensitiveCompare("Camera Color") == .orderedSame
+    return .init(
+      brightness: brightness,
+      glyphIndex: min(
+        Self.glyphRamp.count - 1,
+        Int(brightness * Float(Self.glyphRamp.count))
+      ),
+      foreground: usesCameraColor ? cameraSample.color : rules.foreground
+    )
+  }
+
+  private static func color(_ value: SIMD3<Float>) -> Color {
+    Color(red: Double(value.x), green: Double(value.y), blue: Double(value.z))
   }
 
   private func sampledCameraPixel(
@@ -2707,100 +2740,23 @@ private struct IdleScreenLoupeCanvas: View {
     )
     let sampleIndex = cameraRow * cameraFrame.columns + cameraColumn
     let rgbIndex = sampleIndex * 3
-    func channel(_ offset: Int) -> Double {
-      let value = Double(cameraFrame.interleavedRGB[rgbIndex + offset]) / 255
+    func channel(_ offset: Int) -> Float {
+      let value = Float(cameraFrame.interleavedRGB[rgbIndex + offset]) / 255
       return configuration.cameraTreatment == .negative ? 1 - value : value
     }
     return LoupeCameraSample(
       brightness: configuration.cameraTreatment.brightness(
         in: cameraFrame, column: cameraColumn, row: cameraRow,
         mirrored: configuration.cameraIsMirrored),
-      color: LoupeRGB(
-        red: channel(0), green: channel(1), blue: channel(2)
-      )
+      color: SIMD3(channel(0), channel(1), channel(2))
     )
   }
 
-  private func resolvedCell(
-    proceduralSample: IdleScreenProceduralCellSample,
-    cameraSample: LoupeCameraSample?,
-    contrast: Float
-  ) -> LoupeResolvedCell {
-    var brightness: Float
-    var glyphIndex: Int?
-    switch (mode, cameraSample?.brightness) {
-    case (.generative, _), (.camera, nil):
-      brightness = proceduralSample.brightness
-      glyphIndex = proceduralSample.glyphIndex
-    case (.camera, .some(let cameraBrightness)):
-      brightness = cameraBrightness
-      glyphIndex = nil
-    }
-    brightness = min(1, max(0, (brightness - 0.5) * contrast + 0.5))
-    return LoupeResolvedCell(
-      brightness: brightness,
-      glyphIndex: glyphIndex
-        ?? min(
-          Self.glyphRamp.count - 1,
-          Int(brightness * Float(Self.glyphRamp.count))
-        )
-    )
-  }
-}
-
-private struct LoupeResolvedCell {
-  let brightness: Float
-  let glyphIndex: Int
 }
 
 private struct LoupeCameraSample {
   let brightness: Float
-  let color: LoupeRGB
-}
-
-private struct LoupeRGB {
-  let red: Double
-  let green: Double
-  let blue: Double
-
-  var color: Color {
-    Color(red: red, green: green, blue: blue)
-  }
-
-  func multiplied(by value: Double) -> Self {
-    Self(red: red * value, green: green * value, blue: blue * value)
-  }
-}
-
-private struct LoupePalette {
-  let background: LoupeRGB
-  let foreground: LoupeRGB
-
-  init(_ name: String) {
-    switch name.lowercased() {
-    case "camera color":
-      background = LoupeRGB(red: 0.008, green: 0.008, blue: 0.008)
-      foreground = LoupeRGB(red: 0.92, green: 0.92, blue: 0.92)
-    case "cobalt":
-      background = LoupeRGB(red: 0.016, green: 0.02, blue: 0.035)
-      foreground = LoupeRGB(red: 0.70, green: 0.74, blue: 0.82)
-    case "phosphor":
-      background = LoupeRGB(red: 0.01, green: 0.04, blue: 0.01)
-      foreground = LoupeRGB(red: 0.28, green: 1, blue: 0.38)
-    case "ivory":
-      background = LoupeRGB(red: 0.04, green: 0.035, blue: 0.025)
-      foreground = LoupeRGB(red: 1, green: 0.94, blue: 0.78)
-    case "blueprint":
-      background = LoupeRGB(red: 0.01, green: 0.04, blue: 0.12)
-      foreground = LoupeRGB(red: 0.35, green: 0.78, blue: 1)
-    case "signal":
-      background = LoupeRGB(red: 0.06, green: 0.01, blue: 0.01)
-      foreground = LoupeRGB(red: 1, green: 0.22, blue: 0.14)
-    default:
-      background = LoupeRGB(red: 0.043, green: 0.031, blue: 0.012)
-      foreground = LoupeRGB(red: 1, green: 0.75, blue: 0.42)
-    }
-  }
+  let color: SIMD3<Float>
 }
 
 extension IdleScreenConfiguration {
