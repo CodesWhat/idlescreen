@@ -1,6 +1,0 @@
-# The swift.org toolchain the libFuzzer harnesses build with. Sourced by
-# scripts/run-fuzz.sh and scripts/install-swift-toolchain.sh. Xcode's Swift cannot
-# link -sanitize=fuzzer on macOS, so this open-source release stands in for it.
-# The sha256 is of swift-<version>-RELEASE-osx.pkg from download.swift.org.
-SWIFT_TOOLCHAIN_VERSION=6.4.2
-SWIFT_TOOLCHAIN_SHA256=0a7d8489900d21dbf5f0187cb570e646a4c0226d0ddef2cbde8c7f54dfe79736

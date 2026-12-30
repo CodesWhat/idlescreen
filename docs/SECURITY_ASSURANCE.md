@@ -142,11 +142,9 @@ The Swift suites live under [Tests](../Tests) and run in CI. The required
 - **Builds aren't verified bit-for-bit.**
   `scripts/check-release-reproducibility.sh` compares source and project
   digests and reports binaries as not comparable.
-- **Limited fuzzing.** Property tests cover the tank checkpoint codec. The
-  `Fuzz/` libFuzzer harnesses cover the Core decoders, but they run only when
-  someone starts the `Fuzz` workflow or `scripts/run-fuzz.sh` by hand. CI
-  doesn't fuzz on a schedule or on pull requests, and doesn't run sanitizers.
-  There is no mutation testing.
+- **No fuzzing or mutation testing.** Unit tests cover the Core decoders,
+  including damaged, out-of-range and future-schema input, and property tests
+  cover the tank checkpoint codec. CI doesn't run sanitizers.
 - **Some physical paths are untested on a device.** The README lists them under
   "Not verified on a device".
 

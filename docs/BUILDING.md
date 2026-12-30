@@ -193,42 +193,6 @@ check is the last step of the `coverage` job, after the upload, so a miss
 still publishes the report and the build job's later checks still run. `codecov.yml`
 sets the same 80% project target.
 
-### Fuzzing the Core decoders
-
-`Fuzz/` is a standalone SwiftPM package of libFuzzer harnesses over the
-`IdleScreenCore` decoders: the shared configuration and its legacy import, the
-agent signal inbox and single signals, agent integration settings, camera
-selection, creative settings, Saved Looks, Pixel Materials, display topology
-and health reports. `Fuzz/Sources/IdleScreenCore` is a symlink to the app's
-real sources, so the harnesses compile exactly the files that ship. Each one
-calls the decoder the app calls, then checks the invariants Core promises:
-values clamp into range, and a decoded value encodes and decodes to an equal
-value. Bad input must never trap.
-
-Xcode's Swift cannot link `-sanitize=fuzzer` on macOS, so the harnesses build
-with the swift.org toolchain pinned in `Fuzz/toolchain.pin`. Install it once
-into `~/Library/Developer/Toolchains` (no sudo; it checks the pinned sha256),
-then run a target or all of them for a bounded time:
-
-```sh
-./scripts/install-swift-toolchain.sh
-./scripts/run-fuzz.sh Configuration 60
-./scripts/run-fuzz.sh all 120
-```
-
-The script prints executions per second and the final coverage line for each
-target. Crash, leak and timeout inputs land in `Fuzz/.build/artifacts`; copy a
-real reproducer to `Fuzz/Crashes/` and run `Fuzz/.build/release/Fuzz<Target>
-<file>` to replay it. Seed inputs live in `Fuzz/Corpus/<Target>/`; grown corpora
-stay in the ignored `Fuzz/.build/corpus`. The harness is kept
-and run manually: the `Fuzz` workflow is `workflow_dispatch` only (no nightly or
-pull request runs), and it uploads the findings of a failed run. The project
-has no mutation testing. A run takes a
-seconds-per-target input from 1 to 240 (blank uses 120). The cap keeps the 11
-targets to 44 minutes at most, which leaves roughly 16 minutes of the 60 minute
-job timeout for the toolchain install and build. The workflow rejects any other
-value. The job is not part of the required checks.
-
 ## UI smoke tests
 
 The `IdleScreenAppUITests` scheme launches the companion app with XCUITest and
