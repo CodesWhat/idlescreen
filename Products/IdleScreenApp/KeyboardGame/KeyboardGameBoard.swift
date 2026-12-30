@@ -93,7 +93,7 @@ struct KeyboardGameBoard: Equatable {
     switch display.visibleQuestion {
     case nil:
       frame.keyboard(
-        target: display.exampleLetter, intro: true, exact: true, pressed: nil, lift: pose.lift)
+        target: .letter(display.exampleLetter), top: 46, exact: true, lift: pose.lift)
     case .explore(let letter), .findLetter(let letter):
       frame.find(letter, display, pose)
     case .spellWord(let word):
@@ -154,11 +154,11 @@ extension KeyboardGameRenderer.Frame {
         miss, x: 218, y: 45, size: 32, style: .quiet, scale: 2, pressed: display.pressedKey != nil)
     }
     if display.showTap && !display.revealKey {
-      hand(x: 175, y: 59 + pose.lift)
+      hand(x: 175, y: 57 + pose.lift / 2)
     }
     keyboard(
-      target: letter, intro: false, exact: display.revealKey,
-      pressed: display.pressedKey == nil ? nil : miss, lift: display.revealKey ? pose.lift : nil)
+      target: .letter(letter), top: 84, exact: display.revealKey,
+      pressed: display.pressedKey, lift: display.revealKey ? pose.lift : nil)
   }
 
   fileprivate mutating func spell(_ word: String, _ display: KeyboardGameDisplay, _ pose: Pose) {
@@ -205,7 +205,7 @@ extension KeyboardGameRenderer.Frame {
   ) {
     let key = display.showingReadHint
     let reward = display.celebrating && key == nil
-    let y = (reward ? 40 : key == nil ? 100 : 59) - pose.retry
+    let y = (reward ? 40 : readPromptCenter(key)) - pose.retry
     if case .word(let word) = instruction {
       text("TYPE", 118, y, 3)
       for (i, ch) in word.enumerated() {
@@ -220,18 +220,23 @@ extension KeyboardGameRenderer.Frame {
     } else if let key {
       let down = display.pressedHint != nil
       switch key {
-      case .space:
-        cap("", x: 160, y: 112, size: 40, style: .target, scale: 1, length: 176, pressed: down)
-      case .arrow(let direction):
-        cap("", x: 160, y: 112, size: 44, style: .target, scale: 1, length: 62, pressed: down)
-        arrow(direction, x: 160, y: 109 + (down ? 6 : 0))
+      case .space, .arrow:
+        keyboard(
+          target: key, top: 62, exact: true, pressed: display.pressedHint,
+          lift: down ? nil : pose.lift)
       case .letter(let letter):
         cap(letter, x: 160, y: 112, size: 52, style: .target, scale: 4, pressed: down)
+        if !down { hand(x: 174, y: 124 + pose.lift, scale: 2) }
       case .number: break
       }
-      if !down {
-        hand(x: key == .space ? 171 : 174, y: (key == .space ? 115 : 124) + pose.lift, scale: 2)
-      }
+    }
+  }
+
+  private func readPromptCenter(_ key: KeyboardGameKey?) -> Int {
+    switch key {
+    case .space, .arrow: 43
+    case nil: 100
+    default: 59
     }
   }
 }

@@ -76,7 +76,8 @@ import SwiftUI
 
     @Test func integerScalingFitsTheBackingPixels() {
       for (width, height) in [
-        (1280, 800), (1440, 900), (1513, 983), (2560, 1440), (3024, 1964), (5120, 2880),
+        (1280, 800), (1440, 900), (1513, 983), (2560, 1440), (3024, 1964), (3456, 2234),
+        (5120, 2880),
       ] {
         let pixels = CGRect(x: 0, y: 0, width: width, height: height)
         let target = KeyboardGameCanvas.target(in: pixels)
@@ -105,12 +106,141 @@ import SwiftUI
 
     @Test func keyboardAndPromptsUseDistinctGlyphs() {
       var glyphs = Set<[UInt32]>()
-      for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ123" {
+      for letter in #"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`~!@#$%^&*()-_=+[]{}\|;:'",.<>/?"# {
         var tile = KeyboardGameRenderer.Frame(width: 16, height: 16)
         tile.text(String(letter), 8, 8)
         let distinct = glyphs.insert(tile.pixels)
         #expect(distinct.inserted)
         #expect(tile.pixels.contains { $0 != 0xff00_0000 })
+      }
+    }
+
+    @Test func compactKeyboardHasAll84KeysInTheirPhysicalRows() throws {
+      let keys = KeyboardGameKeyboard.keys
+      #expect(keys.count == 84)
+      let letters = keys.compactMap { key -> String? in
+        if case .letter(let letter) = key.input { return letter }
+        return nil
+      }
+      #expect(letters.joined() == "QWERTYUIOPASDFGHJKLZXCVBNM")
+      let digits = keys.compactMap { key -> Int? in
+        if case .number(let digit) = key.input { return digit }
+        return nil
+      }
+      #expect(digits == Array(1...9) + [0])
+      let functionRow = Array(keys.prefix(16).map(\.legend))
+      #expect(
+        functionRow == [.text("ESC")] + (1...12).map { .text("F\($0)") }
+          + [.text("PRT"), .text("DEL"), .text("LED")])
+      let navigation = keys.filter {
+        [.text("HOM"), .text("PGU"), .text("PGD"), .text("END")].contains($0.legend)
+      }
+      #expect(navigation.map(\.legend) == [.text("HOM"), .text("PGU"), .text("PGD"), .text("END")])
+      #expect(Set(navigation.map(\.x)).count == 1)
+      #expect(navigation.map(\.y) == navigation.map(\.y).sorted())
+
+      let q = try #require(keys.first { $0.input == .letter("Q") })
+      let a = try #require(keys.first { $0.input == .letter("A") })
+      let z = try #require(keys.first { $0.input == .letter("Z") })
+      #expect(q.x < a.x && a.x < z.x && q.y < a.y && a.y < z.y)
+
+      let space = try #require(keys.first { $0.input == .space })
+      let left = try #require(keys.first { $0.input == .arrow(.left) })
+      let up = try #require(keys.first { $0.input == .arrow(.up) })
+      let down = try #require(keys.first { $0.input == .arrow(.down) })
+      let right = try #require(keys.first { $0.input == .arrow(.right) })
+      #expect(space.width > 4 * q.width)
+      #expect(space.x < left.x && left.x < up.x && up.x == down.x && down.x < right.x)
+      #expect(up.y < down.y && left.y == down.y && right.y == down.y)
+      #expect(up.height == space.height && down.height == space.height)
+    }
+
+    @Test func compactLegendsHaveClearGapsBetweenGlyphs() {
+      let top = 46
+      var frame = KeyboardGameRenderer.Frame(width: 320, height: 200)
+      frame.keyboard(target: .letter("B"), top: top, exact: true)
+      let ink = KeyboardGameCap.keyboard.ink[5]
+      for key in KeyboardGameKeyboard.keys {
+        guard case .text(let label, shifted: nil) = key.legend, label.count >= 3 else { continue }
+        let start = key.x - (label.count * 4 - 1) / 2
+        let center = top + key.y - 1
+        func columnContainsInk(_ x: Int) -> Bool {
+          (center - 2...center + 2).contains { frame.pixels[$0 * frame.width + x] == ink }
+        }
+        for i in label.indices {
+          let index = label.distance(from: label.startIndex, to: i)
+          let column = start + index * 4
+          let hasGlyph = (column...column + 2).contains(where: columnContainsInk)
+          #expect(hasGlyph, "\(label)")
+          if index < label.count - 1 {
+            let gapIsClear = !columnContainsInk(column + 3)
+            #expect(gapIsClear, "\(label)")
+          }
+        }
+      }
+    }
+
+    @Test func keyboardHighlightsEitherTheRegionOrTheExactPhysicalKey() {
+      let top = 84
+      var area = KeyboardGameRenderer.Frame(width: 320, height: 200)
+      area.keyboard(target: .letter("P"), top: top, exact: false)
+      #expect(highlightedKeys(area, top: top) == [.letter("I"), .letter("O"), .letter("P")])
+      for letter in KeyboardGamePicture.alphabet {
+        var exact = KeyboardGameRenderer.Frame(width: 320, height: 200)
+        exact.keyboard(target: .letter(letter), top: top, exact: true, lift: 8)
+        let highlighted = highlightedKeys(exact, top: top)
+        #expect(highlighted == [.letter(letter)])
+      }
+    }
+
+    @Test func readingHighlightsOnlyTheMatchingSpaceOrArrowKey() throws {
+      for fixture in [
+        KeyboardGameRenderFixture.readSpaceHint, .readUpHint, .readDownHint, .readLeftHint,
+        .readRightHint,
+      ] {
+        let display = try #require(fixture.display)
+        let board = KeyboardGameBoard(display: display, reduceMotion: false)
+        for time in [0.0, 0.85] {
+          let frame = board.render(board.pose(at: time, waiting: time))
+          let highlighted = highlightedKeys(frame, top: 62)
+          #expect(highlighted == [display.hint])
+          let fits = hasFrameMargin(frame, pixels: 7)
+          #expect(fits, "\(fixture) at \(time)s")
+        }
+      }
+    }
+
+    private func hasFrameMargin(_ frame: KeyboardGameRenderer.Frame, pixels margin: Int) -> Bool {
+      frame.pixels.enumerated().allSatisfy { i, pixel in
+        guard pixel != 0xff00_0000 else { return true }
+        let x = i % frame.width
+        let y = i / frame.width
+        return x >= margin && x < frame.width - margin && y >= margin && y < frame.height - margin
+      }
+    }
+
+    private func highlightedKeys(_ frame: KeyboardGameRenderer.Frame, top: Int)
+      -> [KeyboardGameKey?]
+    {
+      let targetInk = KeyboardGameCap.target.ink[0]
+      return KeyboardGameKeyboard.keys.filter { key in
+        let row = top + key.y - key.height / 2
+        return frame.pixels[row * frame.width + key.x - 4] == targetInk
+      }.map(\.input)
+    }
+
+    @Test func keyboardLayoutsFitThe16InchMacBookPro() throws {
+      let size = NSSize(width: 3_456, height: 2_234)
+      for fixture in [
+        KeyboardGameRenderFixture.invitation, .findTap, .findExact, .readSpaceHint,
+        .readUpHint, .readDownHint, .readLeftHint, .readRightHint,
+      ] {
+        try autoreleasepool {
+          let bitmap = try fixture.render(size: size)
+          #expect(bitmap.pixelsWide == Int(size.width))
+          #expect(bitmap.pixelsHigh == Int(size.height))
+          #expect(fixture.contentFits(bitmap), "\(fixture) should fit the 16-inch screen")
+        }
       }
     }
 
@@ -276,11 +406,15 @@ enum KeyboardGameRenderFixture: String, CaseIterable {
       contentRect: NSRect(origin: .zero, size: size), styleMask: .borderless,
       backing: .buffered, defer: false)
     window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    // The game scales in backing pixels. Capture at the window's native density.
+    let points =
+      display == nil ? size : window.convertFromBacking(NSRect(origin: .zero, size: size)).size
+    window.setContentSize(points)
     let view = NSHostingView(
-      rootView: content.frame(width: size.width, height: size.height)
+      rootView: content.frame(width: points.width, height: points.height)
         .environment(\.colorScheme, dark ? .dark : .light))
     window.contentView = view
-    view.setFrameSize(size)
+    view.setFrameSize(points)
     view.layoutSubtreeIfNeeded()
     guard
       let bitmap = NSBitmapImageRep(
@@ -289,7 +423,7 @@ enum KeyboardGameRenderFixture: String, CaseIterable {
         colorSpaceName: .deviceRGB,
         bytesPerRow: 0, bitsPerPixel: 0)
     else { throw CocoaError(.fileWriteUnknown) }
-    bitmap.size = size
+    bitmap.size = points
     view.cacheDisplay(in: view.bounds, to: bitmap)
     return bitmap
   }
