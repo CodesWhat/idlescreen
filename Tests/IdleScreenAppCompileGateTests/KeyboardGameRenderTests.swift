@@ -155,6 +155,31 @@ import SwiftUI
       #expect(up.height == space.height && down.height == space.height)
     }
 
+    @Test func functionKeycapsAreBlankUntilTheReadingHints() throws {
+      let fixtures: [(KeyboardGameRenderFixture, Int, Bool)] = [
+        (.invitation, 46, false), (.findLetter, 84, false), (.findExact, 84, false),
+        (.readSpaceHint, 62, true), (.readRightHint, 62, true),
+      ]
+      let functionKeys = KeyboardGameKeyboard.keys.filter(\.isFunctionRow)
+      #expect(functionKeys.count == 16)
+      let legendInk = KeyboardGameCap.keyboard.ink[5]
+      for (fixture, top, labeled) in fixtures {
+        let display = try #require(fixture.display)
+        let frame = KeyboardGameBoard(display: display, reduceMotion: true).render()
+        for key in functionKeys {
+          let start = top + key.y - key.height / 2
+          let cap = frame.pixels[start * frame.width + key.x]
+          #expect(cap == KeyboardGameCap.keyboard.ink[0], "\(fixture) must keep the keycap")
+          let drawn = (start..<(start + key.height)).contains { y in
+            let x = key.x - key.width / 2
+            let left = y * frame.width + x
+            return frame.pixels[left..<(left + key.width)].contains(legendInk)
+          }
+          #expect(drawn == labeled, "\(fixture) must show labels only in reading hints")
+        }
+      }
+    }
+
     @Test func compactLegendsHaveClearGapsBetweenGlyphs() {
       let top = 46
       var frame = KeyboardGameRenderer.Frame(width: 320, height: 200)

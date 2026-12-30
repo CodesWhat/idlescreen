@@ -16,6 +16,7 @@ enum KeyboardGameKeyboard {
   struct Key {
     let legend: Legend
     let input: KeyboardGameKey?
+    let isFunctionRow: Bool
     let x: Int
     let y: Int
     let width: Int
@@ -90,7 +91,8 @@ enum KeyboardGameKeyboard {
       quarters += key.quarters
       let span = left + quarters * pitch / 4 - start
       return Key(
-        legend: key.legend, input: key.input, x: start + span / 2, y: index * rowPitch + 8,
+        legend: key.legend, input: key.input, isFunctionRow: index == 0,
+        x: start + span / 2, y: index * rowPitch + 8,
         width: span - 2, height: 16)
     }
   }
@@ -279,7 +281,7 @@ extension KeyboardGameRenderer.Frame {
 
   mutating func keyboard(
     target: KeyboardGameKey, top: Int, exact: Bool, pressed: KeyboardGameKey? = nil,
-    lift: Int? = nil
+    lift: Int? = nil, showFunctionLegends: Bool = true
   ) {
     let region: Set<String>
     if !exact, case .letter(let letter) = target {
@@ -298,7 +300,9 @@ extension KeyboardGameRenderer.Frame {
         active = false
       }
       let down = pressed != nil && key.input == pressed
-      keyboardKey(key, top: top, active ? .target : down ? .blue : .keyboard, pressed: down)
+      keyboardKey(
+        key, top: top, active ? .target : down ? .blue : .keyboard, pressed: down,
+        showLegend: showFunctionLegends || !key.isFunctionRow)
     }
     if let lift, let key = KeyboardGameKeyboard.keys.first(where: { $0.input == target }) {
       let mirror = key.x > width - 34
@@ -308,12 +312,14 @@ extension KeyboardGameRenderer.Frame {
   }
 
   private mutating func keyboardKey(
-    _ key: KeyboardGameKeyboard.Key, top: Int, _ style: KeyboardGameCap, pressed: Bool
+    _ key: KeyboardGameKeyboard.Key, top: Int, _ style: KeyboardGameCap, pressed: Bool,
+    showLegend: Bool
   ) {
     let y = top + key.y
     cap(
       "", x: key.x, y: y, size: key.height, style: style, scale: 1,
       length: key.width, pressed: pressed)
+    guard showLegend else { return }
     let travel = keyTravel(key.height)
     let center = y - travel / 2 + (pressed ? travel : 0)
     let ink = style.ink[5]

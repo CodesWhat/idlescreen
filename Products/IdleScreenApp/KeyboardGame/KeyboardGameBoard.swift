@@ -93,7 +93,8 @@ struct KeyboardGameBoard: Equatable {
     switch display.visibleQuestion {
     case nil:
       frame.keyboard(
-        target: .letter(display.exampleLetter), top: 46, exact: true, lift: pose.lift)
+        target: .letter(display.exampleLetter), top: 46, exact: true, lift: pose.lift,
+        showFunctionLegends: false)
     case .explore(let letter), .findLetter(let letter):
       frame.find(letter, display, pose)
     case .spellWord(let word):
@@ -158,7 +159,8 @@ extension KeyboardGameRenderer.Frame {
     }
     keyboard(
       target: .letter(letter), top: 84, exact: display.revealKey,
-      pressed: display.pressedKey, lift: display.revealKey ? pose.lift : nil)
+      pressed: display.pressedKey, lift: display.revealKey ? pose.lift : nil,
+      showFunctionLegends: false)
   }
 
   fileprivate mutating func spell(_ word: String, _ display: KeyboardGameDisplay, _ pose: Pose) {
