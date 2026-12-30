@@ -249,6 +249,43 @@ private func until(_ condition: () -> Bool) async throws {
   }
 }
 
+private func bitmap(width: Int, height: Int) throws -> NSBitmapImageRep {
+  try #require(
+    NSBitmapImageRep(
+      bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+      samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+      bytesPerRow: width * 4, bitsPerPixel: 32))
+}
+
+private func draw(into rep: NSBitmapImageRep, _ body: () -> Void) throws {
+  let context = try #require(NSGraphicsContext(bitmapImageRep: rep))
+  NSGraphicsContext.saveGraphicsState()
+  defer { NSGraphicsContext.restoreGraphicsState() }
+  NSGraphicsContext.current = context
+  body()
+  context.flushGraphics()
+}
+
+/// Lopsided, so a blank, flipped or cropped copy differs.
+private func standInArtwork() throws -> NSImage {
+  let rep = try bitmap(width: 32, height: 30)
+  try draw(into: rep) {
+    NSColor.black.setFill()
+    NSRect(x: 2, y: 4, width: 9, height: 20).fill()
+    NSRect(x: 18, y: 16, width: 10, height: 6).fill()
+  }
+  let image = NSImage(size: NSSize(width: 32, height: 30))
+  image.addRepresentation(rep)
+  return image
+}
+
+private func renderedPixels(_ image: NSImage) throws -> [UInt8] {
+  let rep = try bitmap(width: 32, height: 30)
+  try draw(into: rep) { image.draw(in: NSRect(x: 0, y: 0, width: 32, height: 30)) }
+  let data = try #require(rep.bitmapData)
+  return Array(UnsafeBufferPointer(start: data, count: rep.bytesPerRow * rep.pixelsHigh))
+}
+
 @MainActor
 @Suite("Menu bar glyph")
 struct IdleScreenMenuBarGlyphTests {
@@ -330,7 +367,7 @@ struct IdleScreenMenuBarGlyphTests {
     let name = selected ? "MenuBarCRTIdle" : "MenuBarCRTSetup"
     // A host-less test bundle may not resolve the asset by name, so stand one in to compare against.
     let found = NSImage(named: name)
-    let shared = found ?? NSImage(size: NSSize(width: 100, height: 100))
+    let shared = try found ?? standInArtwork()
     if found == nil { #expect(shared.setName(name)) }
     defer { if found == nil { shared.setName(nil) } }
     let sharedSize = shared.size
@@ -339,6 +376,9 @@ struct IdleScreenMenuBarGlyphTests {
     let image = fixture.glyph.image
 
     #expect(image !== shared)
+    let pixels = try renderedPixels(image)
+    #expect(pixels.contains { $0 != 0 })
+    #expect(try pixels == renderedPixels(shared))
     #expect(shared.size == sharedSize)
     #expect(image.isTemplate)
     #expect(image.size == NSSize(width: 16, height: 15))
