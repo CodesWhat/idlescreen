@@ -27,6 +27,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
   private let navigation = IdleScreenCompanionNavigation(
     preferences: IdleScreenAppDelegate.navigationPreferences(
       arguments: ProcessInfo.processInfo.arguments))
+  private lazy var keyboardGame = makeKeyboardGame()
   private let displayCoordinator = DisplaySceneCoordinator.shared
   private var displayHostToken: DisplaySceneHostToken?
   private lazy var cameraClient = Self.makeCameraClient(
@@ -45,6 +46,21 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
     else { return .standard }
     suite.removePersistentDomain(forName: "com.idlescreen.app.ui-testing")
     return suite
+  }
+
+  private func makeKeyboardGame() -> KeyboardGameController {
+    let allowed = IdleScreenLaunchPolicy.allowsKeyboardGame(
+      arguments: ProcessInfo.processInfo.arguments)
+    return KeyboardGameController(
+      defaults: allowed ? .standard : nil,
+      isAvailable: allowed,
+      hasBlockingInterface: { [weak self] in
+        self?.navigation.showingSetup == true || NSApp.modalWindow != nil
+          || NSApp.windows.contains { window in
+            window.attachedSheet != nil || (window is NSSavePanel && window.isVisible)
+          }
+      },
+      presentationChanged: { [weak self] in self?.updateMainWindowPresentationState() })
   }
 
   override init() {
@@ -90,6 +106,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
       navigation.workspace.recoverPendingCommit(active: IdleScreenAppModel.shared.configuration)
     }
     showMainWindow()
+    keyboardGame.updateIdlePolling()
   }
 
   private func performCameraAgentUpgradeRebind(
@@ -146,19 +163,23 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
   }
 
   func applicationDidBecomeActive(_ notification: Notification) {
+    keyboardGame.didBecomeActive()
     updateMainWindowPresentationState()
   }
 
   func applicationDidResignActive(_ notification: Notification) {
     cameraClient.settingsPresentationDidChange(isActive: false)
     cameraClient.mainWindowPresentationDidChange(isActive: false)
+    keyboardGame.didResignActive()
   }
 
   func applicationWillTerminate(_ notification: Notification) {
+    keyboardGame.shutdown()
     detachDisplayHost()
   }
 
   func applicationDidChangeScreenParameters(_ notification: Notification) {
+    keyboardGame.displaysChanged()
     guard let mainWindow,
       !mainWindowIsEnteringFullScreen,
       !mainWindow.styleMask.contains(.fullScreen)
@@ -169,6 +190,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
   }
 
   func showMainWindow() {
+    guard !keyboardGame.isOpen else { return }
     logger.info("showMainWindow requested existing=\(self.mainWindow != nil, privacy: .public)")
     // Ordered before activation: an .accessory app cannot take key focus.
     applyDockPresentation(showsMainWindow: true)
@@ -274,10 +296,15 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
     navigation.settings(tab)
   }
 
+  func playKeyboardGame() {
+    DispatchQueue.main.async { [weak self] in self?.keyboardGame.playNow() }
+  }
+
   private func presentSettings() {
+    guard !keyboardGame.isOpen else { return }
     if mainWindow?.isVisible != true { showMainWindow() }
     if preferencesWindow == nil {
-      let content = CompanionSettings()
+      let content = CompanionSettings(keyboardGame: keyboardGame)
         .environment(IdleScreenAppModel.shared)
         .environment(cameraClient)
         .environment(navigation)
@@ -334,7 +361,7 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
       guard let self, let window = self.mainWindow else { return }
       // isVisible is false for a miniaturized window, so both are required:
       // an accessory app loses the minimized tile too, stranding the window.
-      guard !window.isVisible, !window.isMiniaturized else { return }
+      guard !self.keyboardGame.isOpen, !window.isVisible, !window.isMiniaturized else { return }
       self.applyDockPresentation(showsMainWindow: false)
     }
   }
@@ -453,6 +480,11 @@ final class IdleScreenAppDelegate: NSObject, NSApplicationDelegate, NSWindowDele
   }
 
   private func updateMainWindowPresentationState() {
+    guard !keyboardGame.suppressesCompanionPresentation else {
+      cameraClient.settingsPresentationDidChange(isActive: false)
+      cameraClient.mainWindowPresentationDidChange(isActive: false)
+      return
+    }
     cameraClient.settingsPresentationDidChange(
       isActive: NSApp.isActive && !NSApp.isHidden && preferencesWindow?.isVisible == true
         && preferencesWindow?.isMiniaturized == false

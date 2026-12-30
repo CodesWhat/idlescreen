@@ -51,9 +51,14 @@ struct CompanionSettings: View {
   @AppStorage(IdleScreenSetupStore.completedKey) private var setupCompleted = false
   /// Lets a render show a setup state without a status check.
   private let setupStateOverride: SaverSetupState?
+  private let keyboardGame: KeyboardGameController?
 
-  init(setupStateOverride: SaverSetupState? = nil) {
+  init(
+    setupStateOverride: SaverSetupState? = nil,
+    keyboardGame: KeyboardGameController? = nil
+  ) {
     self.setupStateOverride = setupStateOverride
+    self.keyboardGame = keyboardGame
   }
 
   var body: some View {
@@ -68,7 +73,7 @@ struct CompanionSettings: View {
       Divider()
       saveProblemNotice
       switch navigation.settingsTab {
-      case .general: general
+      case .general: ScrollView { general }
       case .displays: DisplaysView()
       case .agents: IntegrationsView()
       case .diagnostics:
@@ -139,8 +144,19 @@ struct CompanionSettings: View {
       DesignHairline()
       Button("macOS Screen Saver Settings…") { model.openScreenSaverSettings() }.buttonStyle(
         .designSecondary)
-      Spacer()
-    }.frame(maxWidth: 620, alignment: .leading).padding(36).frame(
-      maxWidth: .infinity, maxHeight: .infinity)
+      if let keyboardGame {
+        DesignHairline()
+        keyboardGameSection(keyboardGame)
+      }
+    }.frame(maxWidth: 620, alignment: .leading).padding(36)
+      .frame(maxWidth: .infinity, alignment: .top)
+  }
+
+  private func keyboardGameSection(_ game: KeyboardGameController) -> some View {
+    let available = game.isAvailable
+    return KeyboardGameSettingsSection(
+      preferences: game.preferences, play: { game.playNow() }, canPlay: available,
+      screenSaverDelay: { available ? KeyboardGameSystem.screenSaverDelay() : nil },
+      accessibilityAccess: { available && KeyboardGameSystem.hasAccessibilityAccess() })
   }
 }
