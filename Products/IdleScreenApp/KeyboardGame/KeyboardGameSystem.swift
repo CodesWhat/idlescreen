@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import Carbon.HIToolbox
 import CoreGraphics
+import IOKit.hid
 import IOKit.pwr_mgt
 
 enum KeyboardGameSystem {
@@ -20,6 +21,41 @@ enum KeyboardGameSystem {
     .systemDefined, .cursorUpdate,
     NSEvent.EventTypeMask(rawValue: 1 << NSEvent.EventType.quickLook.rawValue),
   ]
+
+  static func externalKeyboard(builtIn: Bool?, transport: String?) -> Bool {
+    guard builtIn != true, let transport else { return false }
+    return [
+      kIOHIDTransportUSBValue, kIOHIDTransportBluetoothValue,
+      kIOHIDTransportBluetoothLowEnergyValue,
+    ].contains(transport)
+  }
+
+  // Read only connected keyboard metadata once per game. No device is opened.
+  static func detectedLayout() -> KeyboardGameLayout {
+    guard let matching = IOServiceMatching(kIOHIDDeviceKey) else { return .macBook }
+    let dictionary = matching as NSMutableDictionary
+    dictionary[kIOPropertyMatchKey] = [
+      kIOHIDPrimaryUsagePageKey: kHIDPage_GenericDesktop,
+      kIOHIDPrimaryUsageKey: kHIDUsage_GD_Keyboard,
+    ]
+    var iterator: io_iterator_t = 0
+    guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator) == KERN_SUCCESS
+    else { return .macBook }
+    defer { IOObjectRelease(iterator) }
+    while case let device = IOIteratorNext(iterator), device != 0 {
+      defer { IOObjectRelease(device) }
+      func value(_ key: String) -> Any? {
+        IORegistryEntryCreateCFProperty(device, key as CFString, kCFAllocatorDefault, 0)?
+          .takeRetainedValue()
+      }
+      if externalKeyboard(
+        builtIn: value(kIOHIDBuiltInKey) as? Bool, transport: value(kIOHIDTransportKey) as? String)
+      {
+        return .compact
+      }
+    }
+    return .macBook
+  }
 
   static func isExit(keyCode: UInt16, modifiers: NSEvent.ModifierFlags) -> Bool {
     let flags = modifiers.intersection(.deviceIndependentFlagsMask)

@@ -37,6 +37,66 @@ struct KeyboardGameSystemTests {
     #expect(reopened.enabled && reopened.delay == .fifteen)
   }
 
+  @Test func layoutChoiceSurvivesStartOverAndSkipsDetectionWhenPinned() throws {
+    let name = "com.idlescreen.game-tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let prefs = KeyboardGamePreferences(defaults: defaults)
+    #expect(prefs.layout == .automatic)
+    var calls = 0
+    for (choice, expected) in [
+      (KeyboardGameLayoutChoice.macBook, KeyboardGameLayout.macBook), (.compact, .compact),
+    ] {
+      prefs.layout = choice
+      prefs.startOver()
+      let reopened = KeyboardGamePreferences(defaults: defaults)
+      let selected = reopened.layout.resolve {
+        calls += 1
+        return .macBook
+      }
+      #expect(selected == expected)
+    }
+    #expect(calls == 0)
+    defaults.set("unknown", forKey: "keyboardGame.layout")
+    #expect(KeyboardGamePreferences(defaults: defaults).layout == .automatic)
+  }
+
+  @Test func automaticLayoutChecksOncePerGameAndFollowsReopening() {
+    let preferences = KeyboardGamePreferences()
+    let clock = LessonClock()
+    var calls = 0
+    for layout in [KeyboardGameLayout.compact, .macBook] {
+      let play = KeyboardGamePlay(
+        preferences: preferences, speech: SilentKeyboardGameSpeech(),
+        detectLayout: {
+          calls += 1
+          return layout
+        }, now: { clock.time })
+      #expect(play.display.layout == layout)
+      for letter in "ABCDEFGHIJKL" {
+        play.press(.letter(String(letter)))
+        #expect(play.display.layout == layout)
+      }
+      clock.time += 1.2
+      play.tick()
+      #expect(play.display.question?.stage == .findLetter)
+      #expect(play.display.layout == layout)
+      play.close()
+    }
+    #expect(calls == 2)
+  }
+
+  @Test func automaticLayoutIgnoresBuiltInAndVirtualKeyboards() {
+    for transport in ["USB", "Bluetooth", "BluetoothLowEnergy"] {
+      #expect(KeyboardGameSystem.externalKeyboard(builtIn: false, transport: transport))
+      #expect(KeyboardGameSystem.externalKeyboard(builtIn: nil, transport: transport))
+      #expect(!KeyboardGameSystem.externalKeyboard(builtIn: true, transport: transport))
+    }
+    for transport in ["Virtual", "FIFO", nil] {
+      #expect(!KeyboardGameSystem.externalKeyboard(builtIn: nil, transport: transport))
+    }
+  }
+
   @Test func corruptAndInvalidProgressStartFresh() throws {
     let suite = try #require(
       UserDefaults(suiteName: "com.idlescreen.game-tests.\(UUID().uuidString)"))

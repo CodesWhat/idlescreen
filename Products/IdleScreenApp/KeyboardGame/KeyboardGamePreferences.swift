@@ -1,6 +1,18 @@
 import Combine
 import Foundation
 
+enum KeyboardGameLayoutChoice: String, CaseIterable {
+  case automatic, macBook, compact
+
+  func resolve(detect: () -> KeyboardGameLayout) -> KeyboardGameLayout {
+    switch self {
+    case .automatic: detect()
+    case .macBook: .macBook
+    case .compact: .compact
+    }
+  }
+}
+
 enum KeyboardGameDelay: Int, CaseIterable {
   case five = 5
   case ten = 10
@@ -48,6 +60,7 @@ final class KeyboardGamePreferences: ObservableObject {
   private let onChange: () -> Void
   static let progressKey = "keyboardGame.progress"
   private static let enabledKey = "keyboardGame.enabled"
+  private static let layoutKey = "keyboardGame.layout"
   private static let delayKey = "keyboardGame.delay"
 
   @Published private(set) var screenSaverSeconds: Int?
@@ -60,6 +73,10 @@ final class KeyboardGamePreferences: ObservableObject {
     }
   }
 
+  @Published var layout: KeyboardGameLayoutChoice {
+    didSet { defaults?.set(layout.rawValue, forKey: Self.layoutKey) }
+  }
+
   @Published var delay: KeyboardGameDelay {
     didSet { defaults?.set(delay.rawValue, forKey: Self.delayKey) }
   }
@@ -67,6 +84,9 @@ final class KeyboardGamePreferences: ObservableObject {
   init(defaults: UserDefaults? = nil, onChange: @escaping () -> Void = {}) {
     self.defaults = defaults
     self.onChange = onChange
+    layout =
+      KeyboardGameLayoutChoice(rawValue: defaults?.string(forKey: Self.layoutKey) ?? "")
+      ?? .automatic
     enabled = defaults?.bool(forKey: Self.enabledKey) ?? false
     delay = KeyboardGameDelay(rawValue: defaults?.integer(forKey: Self.delayKey) ?? 0) ?? .ten
   }

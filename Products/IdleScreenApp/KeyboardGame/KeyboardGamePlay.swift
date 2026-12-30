@@ -1,7 +1,12 @@
 import Combine
 import Foundation
 
+enum KeyboardGameLayout: String, CaseIterable {
+  case macBook, compact
+}
+
 struct KeyboardGameDisplay: Equatable {
+  var layout: KeyboardGameLayout = .macBook
   var question: KeyboardGameQuestion?
   var typedCount = 0
   var showTap = false
@@ -16,7 +21,8 @@ struct KeyboardGameDisplay: Equatable {
 }
 
 extension KeyboardGameDisplay {
-  init(lesson: KeyboardGameLesson, introduce: Bool = false) {
+  init(lesson: KeyboardGameLesson, introduce: Bool = false, layout: KeyboardGameLayout = .macBook) {
+    self.layout = layout
     let progress = lesson.progress
     question = progress.question
     typedCount = progress.typedCount
@@ -70,13 +76,15 @@ final class KeyboardGamePlay: ObservableObject {
 
   init(
     preferences: KeyboardGamePreferences, speech: any KeyboardGameSpeech,
+    detectLayout: () -> KeyboardGameLayout = { .macBook },
     now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
   ) {
     self.preferences = preferences
     self.speech = speech
     self.now = now
     lesson = KeyboardGameLesson(progress: preferences.loadProgress())
-    display = KeyboardGameDisplay(lesson: lesson, introduce: true)
+    display = KeyboardGameDisplay(
+      lesson: lesson, introduce: true, layout: preferences.layout.resolve(detect: detectLayout))
   }
 
   func speakPrompt() {
@@ -97,7 +105,7 @@ final class KeyboardGamePlay: ObservableObject {
       tick()
       return
     case .changed(let lines):
-      var next = KeyboardGameDisplay(lesson: lesson)
+      var next = KeyboardGameDisplay(lesson: lesson, layout: display.layout)
       next.revealKey =
         next.revealKey || (display.revealKey && next.typedCount == display.typedCount)
       next.pressedKey = key
@@ -147,7 +155,7 @@ final class KeyboardGamePlay: ObservableObject {
     if display.celebrating {
       guard elapsed >= 1.1 else { return schedule(at: 1.1) }
       let newStage = display.question?.stage != lesson.progress.stage
-      display = KeyboardGameDisplay(lesson: lesson, introduce: newStage)
+      display = KeyboardGameDisplay(lesson: lesson, introduce: newStage, layout: display.layout)
       speakPrompt()
       return
     }

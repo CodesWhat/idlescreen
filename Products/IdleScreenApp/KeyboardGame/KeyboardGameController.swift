@@ -166,7 +166,9 @@ final class KeyboardGameController {
     NSCursor.hide()
     cleanup.restoreOnClose { NSCursor.unhide() }
 
-    let play = KeyboardGamePlay(preferences: preferences, speech: SpokenKeyboardGameSpeech())
+    let play = KeyboardGamePlay(
+      preferences: preferences, speech: SpokenKeyboardGameSpeech(),
+      detectLayout: KeyboardGameSystem.detectedLayout)
     self.play = play
     cleanup.restoreOnClose { play.close() }
     cleanup.restoreOnClose { [windows] in windows.close() }

@@ -3,13 +3,15 @@ import Foundation
 
 enum KeyboardGameKeyboard {
   private static let rows = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]
-  private static let pitch = 18
-  private static let rowPitch = 18
-  private static let left = 16
+  private static let outerRowHeight = 16
+  private static let typingRowHeight = 20
+  private static let rowGap = 2
+  private static let bottomRowTop = outerRowHeight + rowGap + 4 * (typingRowHeight + rowGap)
 
   enum Legend: Equatable {
     case text(String, shifted: String? = nil)
     case arrow(KeyboardGameArrow)
+    case touchID
     case blank
   }
 
@@ -39,31 +41,58 @@ enum KeyboardGameKeyboard {
     }
   }
 
-  // ANSI 75% layout. Widths are in quarter-key units.
-  static let keys: [Key] = {
-    let functions = ["ESC"] + (1...12).map { "F\($0)" } + ["PRT", "DEL", "LED"]
-    let numberRow =
-      paired("`1234567890-=", "~!@#$%^&*()_+") + [.init("BKSP", quarters: 8), .init("HOM")]
-    let upperRow =
-      [KeySpec("TAB", quarters: 6)] + letters(rows[0]) + paired("[]", "{}")
-      + [.init(.text("\\", shifted: "|"), quarters: 6), .init("PGU")]
-    let homeRow =
-      [KeySpec("CAPS", quarters: 7)] + letters(rows[1]) + paired(";'", ":\"")
-      + [.init("RET", quarters: 9), .init("PGD")]
-    let lowerRow =
-      [KeySpec("SHIFT", quarters: 9)] + letters(rows[2]) + paired(",./", "<>?")
-      + [.init("SHIFT", quarters: 7), arrow(.up), .init("END")]
-    let bottomRow: [KeySpec] = [
-      .init("CTL", quarters: 5), .init("OPT", quarters: 5), .init("CMD", quarters: 5),
-      .init(.blank, quarters: 25, input: .space), .init("CMD"), .init("FN"), .init("CTL"),
-      arrow(.left), arrow(.down), arrow(.right),
+  static func keys(for layout: KeyboardGameLayout) -> [Key] {
+    switch layout {
+    case .macBook: macBookKeys
+    case .compact: compactKeys
+    }
+  }
+
+  private static let functions = (1...12).map { KeySpec("F\($0)") }
+  private static let digits = paired("`1234567890-=", "~!@#$%^&*()_+")
+  private static let upper = [KeySpec("TAB", quarters: 6)] + letters(rows[0]) + paired("[]", "{}")
+  private static let home = [KeySpec("CAPS", quarters: 7)] + letters(rows[1]) + paired(";'", ":\"")
+  private static let lower =
+    [KeySpec("SHIFT", quarters: 9)] + letters(rows[2]) + paired(",./", "<>?")
+
+  // Widths are in quarter-key units.
+  private static let macBookKeys: [Key] = {
+    let rows: [[KeySpec]] = [
+      [.init("ESC", quarters: 6)] + functions + [.init(.touchID)],
+      digits + [.init("DEL", quarters: 6)],
+      upper + [.init(.text("\\", shifted: "|"))],
+      home + [.init("RET", quarters: 7)],
+      lower + [.init("SHIFT", quarters: 9)],
+      [
+        .init("FN"), .init("CTL"), .init("OPT"), .init("CMD", quarters: 5),
+        .init(.blank, quarters: 20, input: .space), .init("CMD", quarters: 5), .init("OPT"),
+      ],
     ]
-    return row(functions.map { KeySpec($0) }, index: 0)
-      + row(numberRow, index: 1)
-      + row(upperRow, index: 2)
-      + row(homeRow, index: 3)
-      + row(lowerRow, index: 4)
-      + row(bottomRow, index: 5)
+    let arrows: [(KeyboardGameArrow, Int, Int)] = [
+      (.up, 1, 4), (.left, 0, 12), (.down, 1, 12), (.right, 2, 12),
+    ]
+    return keys(in: rows, pitch: 20, left: 15)
+      + arrows.map { direction, column, offset in
+        Key(
+          legend: .arrow(direction), input: .arrow(direction), isFunctionRow: false,
+          x: 255 + column * 20, y: bottomRowTop + offset, width: 18, height: 7)
+      }
+  }()
+
+  private static let compactKeys: [Key] = {
+    let rows: [[KeySpec]] = [
+      [KeySpec("ESC")] + functions + ["PRT", "DEL", "LED"].map { KeySpec($0) },
+      digits + [.init("BKSP", quarters: 8), .init("HOM")],
+      upper + [.init(.text("\\", shifted: "|"), quarters: 6), .init("PGU")],
+      home + [.init("RET", quarters: 9), .init("PGD")],
+      lower + [.init("SHIFT", quarters: 7), arrow(.up), .init("END")],
+      [
+        .init("CTL", quarters: 5), .init("OPT", quarters: 5), .init("CMD", quarters: 5),
+        .init(.blank, quarters: 25, input: .space), .init("CMD"), .init("FN"), .init("CTL"),
+        arrow(.left), arrow(.down), arrow(.right),
+      ],
+    ]
+    return keys(in: rows, pitch: 18, left: 16)
   }()
 
   private static func arrow(_ direction: KeyboardGameArrow) -> KeySpec {
@@ -84,16 +113,22 @@ enum KeyboardGameKeyboard {
     row.map { KeySpec(.text(String($0)), input: .letter(String($0))) }
   }
 
-  private static func row(_ keys: [KeySpec], index: Int) -> [Key] {
-    var quarters = 0
-    return keys.map { key in
-      let start = left + quarters * pitch / 4
-      quarters += key.quarters
-      let span = left + quarters * pitch / 4 - start
-      return Key(
-        legend: key.legend, input: key.input, isFunctionRow: index == 0,
-        x: start + span / 2, y: index * rowPitch + 8,
-        width: span - 2, height: 16)
+  private static func keys(in rows: [[KeySpec]], pitch: Int, left: Int) -> [Key] {
+    var top = 0
+    return rows.enumerated().flatMap { index, row in
+      let height = (1...4).contains(index) ? typingRowHeight : outerRowHeight
+      let y = top + height / 2
+      top += height + rowGap
+      var quarters = 0
+      return row.map { key in
+        let start = left + quarters * pitch / 4
+        quarters += key.quarters
+        let span = left + quarters * pitch / 4 - start
+        let keyHeight = if case .arrow = key.legend { outerRowHeight } else { height }
+        return Key(
+          legend: key.legend, input: key.input, isFunctionRow: index == 0,
+          x: start + span / 2, y: y, width: span - 2, height: keyHeight)
+      }
     }
   }
 
@@ -114,22 +149,63 @@ private let black: UInt32 = 0xff00_0000
 
 // Departure Mono's native grid. Rasterize the bundled outlines only on first use.
 private struct Glyph {
-  static let alphabet: [Character: Glyph] = {
+  static let alphabet = rasterize(
+    #"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`~!@#$%^&*()-_=+[]{}\|;:'",.<>/?"#, size: 11)
+  static let keyboardSymbols: [Character: Glyph] = {
+    let rows: [Character: [UInt8]] = [
+      "`": [0b010, 0b001], "~": [0b01001, 0b10110],
+      "!": [0b00100, 0b00100, 0b00100, 0, 0b00100],
+      "@": [0b01110, 0b10001, 0b10111, 0b10101, 0b10010, 0b01110],
+      "#": [0b01010, 0b11111, 0b01010, 0b11111, 0b01010],
+      "$": [0b00100, 0b01111, 0b10100, 0b01110, 0b00101, 0b11110],
+      "%": [0b11001, 0b11010, 0b00100, 0b01011, 0b10011],
+      "^": [0b00100, 0b01010, 0b10001],
+      "&": [0b01100, 0b10010, 0b01100, 0b10101, 0b10010, 0b01101],
+      "*": [0b00100, 0b10101, 0b01110, 0b10101, 0b00100],
+      "(": [0b001, 0b010, 0b010, 0b010, 0b001],
+      ")": [0b100, 0b010, 0b010, 0b010, 0b100],
+      "-": [0b01110], "_": [0b11111],
+      "=": [0b11111, 0, 0b11111], "+": [0b00100, 0b00100, 0b11111, 0b00100, 0b00100],
+      "[": [0b111, 0b100, 0b100, 0b100, 0b111],
+      "]": [0b111, 0b001, 0b001, 0b001, 0b111],
+      "{": [0b00011, 0b00100, 0b01000, 0b00100, 0b00011],
+      "}": [0b11000, 0b00100, 0b00010, 0b00100, 0b11000],
+      "\\": [0b10000, 0b01000, 0b00100, 0b00010, 0b00001],
+      "|": [0b00100, 0b00100, 0b00100, 0b00100, 0b00100],
+      ";": [0b010, 0, 0b010, 0b100], ":": [0b010, 0, 0b010],
+      "'": [0b011, 0b010], "\"": [0b01010, 0b01010],
+      ",": [0b010, 0b100], ".": [0b010],
+      "<": [0b00001, 0b00010, 0b00100, 0b00010, 0b00001],
+      ">": [0b10000, 0b01000, 0b00100, 0b01000, 0b10000],
+      "/": [0b00001, 0b00010, 0b00100, 0b01000, 0b10000],
+      "?": [0b01110, 0b10001, 0b00110, 0, 0b00100],
+    ]
+    return rows.compactMapValues { rows in
+      let dots = rows.enumerated().flatMap { y, row in
+        (0..<5).compactMap { x in row & (1 << (4 - x)) == 0 ? nil : (x, y) }
+      }
+      return Glyph(dots: dots)
+    }
+  }()
+
+  private static func rasterize(_ labels: String, size: CGFloat) -> [Character: Glyph] {
     guard
       let url = KeyboardGameResources.bundle.url(
         forResource: "DepartureMono-Regular", withExtension: "otf", subdirectory: "Fonts"),
       let provider = CGDataProvider(url: url as CFURL), let face = CGFont(provider)
     else { return [:] }
-    let font = CTFontCreateWithGraphicsFont(face, 11, nil, nil)
+    let font = CTFontCreateWithGraphicsFont(face, size, nil, nil)
     var result = [Character: Glyph]()
-    for letter in #"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`~!@#$%^&*()-_=+[]{}\|;:'",.<>/?"# {
-      result[letter] = Glyph(letter, font: font)
+    for character in labels {
+      result[character] = Glyph(character, font: font)
     }
     return result
-  }()
+  }
 
   let dots: [(Int, Int)]
   let center: Int
+  let top: Int
+  let height: Int
 
   init?(_ letter: Character, font: CTFont) {
     var glyph: CGGlyph = 0
@@ -147,11 +223,20 @@ private struct Glyph {
     gray.translateBy(x: 2, y: 3)
     gray.addPath(path)
     gray.fillPath()
-    dots = withExtendedLifetime(gray) {
+    let dots = withExtendedLifetime(gray) {
       (0..<256).filter { bytes[$0] != 0 }.map { ($0 % 16 - 2, $0 / 16 - 5) }
     }
-    guard let left = dots.map(\.0).min(), let right = dots.map(\.0).max() else { return nil }
+    self.init(dots: dots)
+  }
+
+  private init?(dots: [(Int, Int)]) {
+    guard let left = dots.map(\.0).min(), let right = dots.map(\.0).max(),
+      let first = dots.map(\.1).min(), let last = dots.map(\.1).max()
+    else { return nil }
+    self.dots = dots
     center = left + right + 1
+    top = first
+    height = last - first + 1
   }
 }
 
@@ -168,6 +253,10 @@ private let compactGlyphs: [Character: UInt16] = [
   "S": 0b011_100_010_001_110, "T": 0b111_010_010_010_010,
   "U": 0b101_101_101_101_111, "0": 0b111_101_101_101_111,
   "1": 0b010_110_010_010_111, "2": 0b110_001_010_100_111,
+  "3": 0b110_001_010_001_110, "4": 0b101_101_111_001_001,
+  "5": 0b111_100_110_001_110, "6": 0b011_100_110_101_010,
+  "7": 0b111_001_010_010_010, "8": 0b010_101_010_101_010,
+  "9": 0b010_101_011_001_110,
 ]
 
 extension KeyboardGameRenderer.Frame {
@@ -215,7 +304,7 @@ extension KeyboardGameRenderer.Frame {
     let w = length ?? size
     let x0 = x - w / 2
     let y0 = y - size / 2
-    let bevel = max(2, size / 13)
+    let bevel = size < 12 ? 1 : max(2, size / 13)
     let travel = keyTravel(size)
     let shift = pressed ? travel : 0
     let h = size - travel
@@ -280,7 +369,8 @@ extension KeyboardGameRenderer.Frame {
   }
 
   mutating func keyboard(
-    target: KeyboardGameKey, top: Int, exact: Bool, pressed: KeyboardGameKey? = nil,
+    target: KeyboardGameKey, layout: KeyboardGameLayout, top: Int, exact: Bool,
+    pressed: KeyboardGameKey? = nil,
     lift: Int? = nil, showFunctionLegends: Bool = true
   ) {
     let region: Set<String>
@@ -289,7 +379,8 @@ extension KeyboardGameRenderer.Frame {
     } else {
       region = []
     }
-    for key in KeyboardGameKeyboard.keys {
+    let keys = KeyboardGameKeyboard.keys(for: layout)
+    for key in keys {
       let matches = key.input == target
       let active: Bool
       if exact {
@@ -304,7 +395,7 @@ extension KeyboardGameRenderer.Frame {
         key, top: top, active ? .target : down ? .blue : .keyboard, pressed: down,
         showLegend: showFunctionLegends || !key.isFunctionRow)
     }
-    if let lift, let key = KeyboardGameKeyboard.keys.first(where: { $0.input == target }) {
+    if let lift, let key = keys.first(where: { $0.input == target }) {
       let mirror = key.x > width - 34
       let reach = 6 + lift / 3
       hand(x: key.x + (mirror ? -reach : reach), y: top + key.y + 3 + lift / 2, mirrored: mirror)
@@ -323,20 +414,46 @@ extension KeyboardGameRenderer.Frame {
     let travel = keyTravel(key.height)
     let center = y - travel / 2 + (pressed ? travel : 0)
     let ink = style.ink[5]
+    let secondaryInk = KeyboardGameRenderer.inks[5][4]
     switch key.legend {
     case .blank:
       break
+    case .touchID:
+      rect(key.x - 2, center - 3, 5, 1, secondaryInk)
+      rect(key.x - 2, center + 3, 5, 1, secondaryInk)
+      rect(key.x - 3, center - 2, 1, 5, secondaryInk)
+      rect(key.x + 3, center - 2, 1, 5, secondaryInk)
     case .text(let label, let shifted):
       if let shifted {
-        text(shifted, key.x - 4, center - 2, 1, KeyboardGameRenderer.inks[0][1])
-        text(label, key.x + 4, center + 2, 1, ink)
-      } else if label.count >= 3 {
-        compactText(label, x: key.x, y: center, ink)
+        keyboardPair(
+          label, shifted: shifted, x: key.x, y: center, primary: ink, secondary: secondaryInk)
       } else {
-        text(label, key.x, center, 1, ink)
+        let legendInk = key.input == nil ? secondaryInk : ink
+        if key.input == nil {
+          compactText(label, x: key.x, y: center, legendInk)
+        } else {
+          text(label, key.x, center, 1, legendInk)
+        }
       }
     case .arrow(let direction):
       keyboardArrow(direction, x: key.x, y: center, ink)
+    }
+  }
+
+  private mutating func keyboardPair(
+    _ label: String, shifted: String, x: Int, y: Int, primary: UInt32, secondary: UInt32
+  ) {
+    guard let alternate = shifted.first.flatMap({ Glyph.keyboardSymbols[$0] }),
+      let main = label.first.flatMap({ Glyph.keyboardSymbols[$0] ?? Glyph.alphabet[$0] })
+    else { return }
+    let mainTop = y - (alternate.height + main.height + 1) / 2 + alternate.height + 1
+    for (u, v) in alternate.dots {
+      rect(
+        x + u - alternate.center / 2, mainTop - alternate.height - 1 + v - alternate.top, 1, 1,
+        secondary)
+    }
+    for (u, v) in main.dots {
+      rect(x + u - main.center / 2, mainTop + v - main.top, 1, 1, primary)
     }
   }
 
@@ -368,5 +485,5 @@ extension KeyboardGameRenderer.Frame {
 }
 
 private func keyTravel(_ size: Int) -> Int {
-  max(3, size / 7)
+  size < 12 ? 2 : max(3, size / 7)
 }
