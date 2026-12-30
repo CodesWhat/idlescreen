@@ -1210,7 +1210,7 @@ targets:
           - "**/*.swift"
         excludes:
           - "Info.plist"
-      - path: Products/IdleScreenApp/KeyboardGame/Resources/Pictures
+      - path: Products/IdleScreenApp/KeyboardGame/Resources/Meshes
         type: folder
         buildPhase: resources
       - path: Products/IdleScreenApp/KeyboardGame/Resources/Voice
@@ -1265,7 +1265,7 @@ targets:
         excludes:
           - "Resources/**"
           - "KeyboardGame/Resources/**"
-      - path: Products/IdleScreenApp/KeyboardGame/Resources/Pictures
+      - path: Products/IdleScreenApp/KeyboardGame/Resources/Meshes
         type: folder
         buildPhase: resources
       - path: Products/IdleScreenApp/KeyboardGame/Resources/Voice
@@ -1371,7 +1371,7 @@ targets:
         excludes:
           - "Resources/**"
           - "KeyboardGame/Resources/**"
-      - path: Products/IdleScreenApp/KeyboardGame/Resources/Pictures
+      - path: Products/IdleScreenApp/KeyboardGame/Resources/Meshes
         type: folder
         buildPhase: resources
       - path: Products/IdleScreenApp/KeyboardGame/Resources/Voice

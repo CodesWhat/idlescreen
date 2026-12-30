@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @Suite("Keyboard game lessons")
@@ -151,6 +152,57 @@ struct KeyboardGameLessonTests {
     #expect(!progress.isValid)
     progress.question = .matchWord("CAT", choices: [])
     #expect(!progress.isValid)
+  }
+
+  @MainActor
+  @Test(arguments: [
+    KeyboardGameQuestion.spellWord("LIP"),
+    .matchWord("LEG", choices: ["EAR", "LEG", "GEM"]),
+    .matchWord("EGG", choices: ["PEN", "EGG", "TUB"]),
+    .readAndDo(.word("MAP"), picture: "DOG"),
+    .readAndDo(.space, picture: "ICE"),
+  ])
+  func removedWordsReplaceOnlyTheSavedRound(question: KeyboardGameQuestion) throws {
+    let name = "com.idlescreen.game-tests.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let preferences = KeyboardGamePreferences(defaults: defaults)
+    let saved = KeyboardGameProgress(
+      stage: question.stage, letterGroup: 3, exploredLetters: ["A", "B", "C", "D", "E", "F"],
+      explorationPresses: 12, firstTryHistory: [true, false],
+      question: question, misses: 1, typedCount: question.length - 1,
+      fadedChoices: question.stage == .matchWord ? [1] : nil)
+    #expect(!saved.isValid)
+    preferences.saveProgress(saved)
+
+    let restored = preferences.loadProgress()
+    #expect(restored.isValid)
+    #expect(restored.question?.stage == question.stage)
+    #expect(restored.question != saved.question)
+    var expected = saved
+    expected.question = restored.question
+    expected.misses = 0
+    expected.typedCount = 0
+    expected.fadedChoices = nil
+    #expect(restored == expected)
+    #expect(KeyboardGameLesson(progress: restored).progress == expected)
+  }
+
+  @Test func removedWordsDoNotRescueInvalidRounds() {
+    let rounds: [(KeyboardGameQuestion, Set<Int>)] = [
+      (.matchWord("LEG", choices: ["EAR", "LEG", "TUB"]), [1]),
+      (.matchWord("LEG", choices: ["EAR", "LEG", "EAR"]), [1]),
+      (.matchWord("LEG", choices: ["EAR", "LEG", "GEM"]), [2]),
+    ]
+    for (question, fades) in rounds {
+      let saved = KeyboardGameProgress(
+        stage: .matchWord, letterGroup: 3, firstTryHistory: [true],
+        question: question, misses: 1, fadedChoices: fades)
+      #expect(KeyboardGameLesson.restoredProgress(saved) == .init())
+    }
+    let overtyped = KeyboardGameProgress(
+      stage: .spellWord, letterGroup: 3, question: .spellWord("LIP"), typedCount: 3)
+    #expect(KeyboardGameLesson.restoredProgress(overtyped) == .init())
   }
 
   @Test(arguments: [

@@ -8,10 +8,10 @@ struct KeyboardGamePicture: Equatable {
   let word: String
 
   static let words = [
-    "ANT", "APE", "AXE", "BAG", "BAT", "BED", "BEE", "BOX", "BUS", "CAR",
-    "CAT", "COW", "CUP", "DOG", "EAR", "EGG", "FAN", "FLY", "FOX", "GEM",
-    "HAT", "HEN", "ICE", "JET", "KEY", "LOG", "MAP", "MOP", "NET", "NUT",
-    "OWL", "PEN", "PIE", "PIG", "RAM", "RAT", "SAW", "SUN", "TUB", "WEB",
+    "ANT", "APE", "AXE", "BAG", "BAT", "BED", "BEE", "BIB", "BOX", "BUS",
+    "CAN", "CAR", "CAT", "COW", "CUP", "DOG", "EGG", "EYE", "FAN", "FOX",
+    "GEM", "HAT", "HEN", "JAR", "JET", "KEY", "LOG", "MOP", "OWL", "PAN",
+    "PIE", "PIG", "RAT", "SAW", "SUB", "SUN", "TIE", "TOP", "TUB", "VAN",
   ].map(Self.init)
 
   static let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ").map(String.init)
@@ -23,16 +23,16 @@ struct KeyboardGamePicture: Equatable {
     uniqueKeysWithValues: zip(
       alphabet,
       [
-        "APPLE", "BALL", "CAT", "DOG", "EGG", "FISH", "GOAT", "HAT", "ICE", "JET", "KEY",
+        "APPLE", "BALL", "CAT", "DOG", "EGG", "FISH", "GOAT", "HAT", "IGLOO", "JET", "KEY",
         "LION", "MOON", "NEST", "OWL", "PIG", "QUEEN", "RABBIT", "SUN", "TREE", "UMBRELLA",
-        "VIOLIN", "WHALE", "FOX", "YARN", "ZEBRA",
+        "VOLCANO", "WHALE", "FOX", "YOYO", "ZEBRA",
       ].map(Self.init)))
 
   static let wordsByName = Dictionary(uniqueKeysWithValues: words.map { ($0.word, $0) })
 
   var url: URL? {
     KeyboardGameResources.bundle.url(
-      forResource: word.lowercased(), withExtension: "webp", subdirectory: "Pictures")
+      forResource: word.lowercased(), withExtension: "json", subdirectory: "Meshes")
   }
 
   var spokenName: String { word.capitalized }

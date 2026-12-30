@@ -78,10 +78,9 @@ final class KeyboardGamePreferences: ObservableObject {
 
   func loadProgress() -> KeyboardGameProgress {
     guard let data = defaults?.data(forKey: Self.progressKey),
-      let progress = try? JSONDecoder().decode(KeyboardGameProgress.self, from: data),
-      progress.isValid
+      let progress = try? JSONDecoder().decode(KeyboardGameProgress.self, from: data)
     else { return .init() }
-    return progress
+    return KeyboardGameLesson.restoredProgress(progress)
   }
 
   func saveProgress(_ progress: KeyboardGameProgress) {

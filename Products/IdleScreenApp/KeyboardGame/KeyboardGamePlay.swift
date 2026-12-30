@@ -81,7 +81,7 @@ final class KeyboardGamePlay: ObservableObject {
 
   func speakPrompt() {
     guard !closed else { return }
-    if !lesson.openingPrompt.isEmpty { speech.say(lesson.openingPrompt) }
+    speech.enqueue(lesson.openingPrompt)
     restartClock()
   }
 
@@ -103,7 +103,7 @@ final class KeyboardGamePlay: ObservableObject {
       next.pressedKey = key
       next.pressedHint = pressedHint
       display = next
-      if !lines.isEmpty { speech.say(lines) }
+      speech.say(lines)
     case .completed(let question, let lines):
       var result = display
       result.question = question
@@ -115,7 +115,7 @@ final class KeyboardGamePlay: ObservableObject {
       result.pressCount = lesson.pressCount
       result.pressEffect = lesson.pressEffect
       display = result
-      if !lines.isEmpty { speech.say(lines) }
+      speech.say(lines)
     }
     preferences.saveProgress(lesson.progress)
     restartClock()

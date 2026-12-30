@@ -14,32 +14,104 @@ import SwiftUI
       #expect(invitation.tiffRepresentation != firstA.tiffRepresentation)
     }
 
-    @Test func reduceMotionUsesOpacityWithNoOffset() {
-      let movement = KeyboardGamePulse(pressCount: 1, active: true, size: 100, reduceMotion: false)
-      let reduced = KeyboardGamePulse(pressCount: 1, active: true, size: 100, reduceMotion: true)
-      #expect(movement.appearance(at: 1).offset < 0)
-      #expect(movement.appearance(at: 1).opacity == 1)
-      #expect(reduced.appearance(at: 1).offset == 0)
-      #expect(reduced.appearance(at: 1).opacity < 1)
-      #expect(reduced.appearance(at: 0).opacity == 1)
+    @Test func reducedMotionCutsDirectlyToTheRestingFrame() throws {
+      for fixture in KeyboardGameRenderFixture.allCases {
+        guard let display = fixture.display else { continue }
+        let board = KeyboardGameBoard(display: display, reduceMotion: true)
+        for time in [0.0, 0.15, 0.4, 1.5, 4.5] {
+          #expect(!board.moves(at: time))
+          #expect(board.pose(at: time, waiting: time) == .init())
+        }
+      }
     }
 
-    @Test func picturesDecodeAtDisplayResolutionWithTransparency() throws {
-      let pictures = KeyboardGamePicture.words + KeyboardGamePicture.letterPictures.values
-      var urls: Set<URL> = []
-      var bytes = 0
-      for picture in pictures {
-        let url = try #require(picture.url)
-        if !urls.insert(url).inserted { continue }
-        let data = try Data(contentsOf: url)
-        bytes += data.count
-        let image = try #require(NSBitmapImageRep(data: data))
-        #expect(image.pixelsWide >= 1_300 && image.pixelsHigh >= 1_300)
-        #expect(image.hasAlpha)
-        #expect(image.colorAt(x: 0, y: 0)?.alphaComponent == 0)
-        #expect(NSImage(contentsOf: url)?.isValid == true)
+    @Test func swingIsBoundedAndOnlyARewardTurnsThroughTheBack() {
+      let board = KeyboardGameBoard(
+        display: .init(question: .spellWord("CAT")), reduceMotion: false)
+      let swing = KeyboardGameBoard.swing
+      #expect(board.pose(at: 1.5, waiting: 1.5).angle == swing)
+      #expect(board.pose(at: 4.5, waiting: 4.5).angle == -swing)
+      var answer = board.display
+      answer.celebrating = true
+      answer.typedCount = 3
+      let reward = KeyboardGameBoard(display: answer, reduceMotion: false)
+      let duration = KeyboardGameBoard.turnDuration
+      let halfway = reward.pose(at: duration / 2, waiting: 0)
+      #expect(abs(halfway.angle - .pi) < 0.0001)
+      #expect(reward.pose(at: duration, waiting: 1).angle == 0)
+      #expect(!reward.moves(at: duration))
+      #expect(reward.render().pixels == reward.render(reward.pose(at: 1, waiting: 1)).pixels)
+      let reading = KeyboardGameBoard(
+        display: .init(question: .readAndDo(.space, picture: "CAT")), reduceMotion: false)
+      #expect(!reading.moves(at: 0))
+      let invitation = KeyboardGameBoard(display: .init(), reduceMotion: false)
+      #expect(invitation.moves(at: 0))
+      #expect(invitation.pose(at: 0.85, waiting: 0).lift > 0)
+    }
+
+    @Test func closingTheWindowStopsTheAnimation() throws {
+      _ = NSApplication.shared
+      let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800),
+        styleMask: .borderless, backing: .buffered, defer: false)
+      let board = KeyboardGameBoard(
+        display: .init(question: .spellWord("CAT")), reduceMotion: false)
+      let canvas = KeyboardGameCanvas()
+      canvas.show(board)
+      #expect(canvas.wake == nil)
+      window.contentView = canvas
+      let pending = try #require(canvas.wake)
+      #expect(!pending.isCancelled)
+      canvas.show(board)
+      #expect(canvas.wake == pending)
+      window.contentView = nil
+      #expect(pending.isCancelled)
+      #expect(canvas.wake == nil)
+      let still = KeyboardGameCanvas()
+      still.show(KeyboardGameBoard(display: board.display, reduceMotion: true))
+      window.contentView = still
+      #expect(still.wake == nil)
+      window.contentView = nil
+    }
+
+    @Test func integerScalingFitsTheBackingPixels() {
+      for (width, height) in [
+        (1280, 800), (1440, 900), (1513, 983), (2560, 1440), (3024, 1964), (5120, 2880),
+      ] {
+        let pixels = CGRect(x: 0, y: 0, width: width, height: height)
+        let target = KeyboardGameCanvas.target(in: pixels)
+        let scale = target.width / 320
+        #expect(target == target.integral && pixels.contains(target))
+        #expect(scale == floor(scale) && target.height == 200 * scale)
+        #expect((scale + 1) * 320 > pixels.width || (scale + 1) * 200 > pixels.height)
       }
-      #expect(bytes < 12_000_000)
+    }
+
+    @Test func hostedGamePreservesExactPixelBlocksInBothAppearances() throws {
+      let size = NSSize(width: 1_280, height: 800)
+      let fixture = KeyboardGameRenderFixture.findExact
+      let light = try fixture.render(size: size)
+      let dark = try fixture.render(size: size, dark: true)
+      for bitmap in [light, dark] {
+        // One source pixel spans four output pixels. Test across the big key's edge.
+        let outside = try #require(bitmap.colorAt(x: 515, y: 148)?.usingColorSpace(.sRGB))
+        let edge = try #require(bitmap.colorAt(x: 516, y: 148))
+        let inside = try #require(bitmap.colorAt(x: 519, y: 148))
+        #expect(
+          outside.redComponent == 0 && outside.greenComponent == 0 && outside.blueComponent == 0)
+        #expect(edge == inside && edge.greenComponent > 0.5)
+      }
+    }
+
+    @Test func keyboardAndPromptsUseDistinctGlyphs() {
+      var glyphs = Set<[UInt32]>()
+      for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ123" {
+        var tile = KeyboardGameRenderer.Frame(width: 16, height: 16)
+        tile.text(String(letter), 8, 8)
+        let distinct = glyphs.insert(tile.pixels)
+        #expect(distinct.inserted)
+        #expect(tile.pixels.contains { $0 != 0xff00_0000 })
+      }
     }
 
     @Test func largestLayoutsFitAtFiveK() throws {
@@ -80,13 +152,17 @@ import SwiftUI
 
 enum KeyboardGameRenderFixture: String, CaseIterable {
   case invitation, explore, explorePressed, exploreTap, exploreReduced
-  case findLetter, findTap, findLetterWrong, findSecondMiss, findExact, findSuccess
-  case spellStart, spellWord, spellPressed, spellWrong, spellLast, spellSuccess
-  case matchWord, matchTap, matchWordWrong, matchRetry, matchTwoWrong, matchSuccess
+  case findLetter, findTap, findWrongPressed, findLetterWrong, findSecondMiss, findExact,
+    findSuccess, findReward
+  case spellStart, spellWord, spellPressed, spellMiddle, spellWrong, spellLast, spellLastPressed,
+    spellSuccess
+  case matchWord, matchStudy, matchTap, matchWrongPressed, matchWordWrong, matchRetry,
+    matchTwoWrong, matchSuccess, matchReward
   case readAndDo, readWrong, readSpaceHint, readSpacePressed, readSpaceSuccess
-  case readArrow, readUpHint, readDownHint, readLeftHint, readRightHint, readArrowSuccess
-  case readLetter, readLetterHint, readLetterSuccess
-  case typeCat, typeCatHalfway, typeCatHint, typeCatLast, typeCatSuccess
+  case readArrow, readUpHint, readDownHint, readLeftHint, readRightHint, readArrowPressed,
+    readArrowSuccess
+  case readLetter, readLetterHint, readLetterPressed, readLetterSuccess
+  case typeCat, typeCatHalfway, typeCatHint, typeCatPressed, typeCatLast, typeCatSuccess
   case settingsOff, settingsWithoutAccessibility, settingsWithAccessibility
 
   static let sizes = [NSSize(width: 1_280, height: 800), NSSize(width: 2_560, height: 1_440)]
@@ -107,7 +183,7 @@ enum KeyboardGameRenderFixture: String, CaseIterable {
     }
   }
 
-  private var display: KeyboardGameDisplay? {
+  fileprivate var display: KeyboardGameDisplay? {
     let find = KeyboardGameQuestion.findLetter("B")
     let cat = KeyboardGameQuestion.spellWord("CAT")
     let match = KeyboardGameQuestion.matchWord("CAT", choices: ["DOG", "CAT", "PIG"])
@@ -121,23 +197,35 @@ enum KeyboardGameRenderFixture: String, CaseIterable {
     case .exploreTap: return .init(question: .explore("B"), showTap: true, exampleLetter: "C")
     case .findLetter: return .init(question: find)
     case .findTap: return .init(question: find, showTap: true)
+    case .findWrongPressed:
+      return .init(
+        question: find, pressedKey: .letter("D"), pressCount: 1, pressEffect: .compare("D"))
     case .findLetterWrong: return .init(question: find, pressCount: 1, pressEffect: .compare("D"))
     case .findSecondMiss:
       return .init(question: find, revealKey: true, pressCount: 2, pressEffect: .compare("P"))
     case .findExact: return .init(question: find, showTap: true, revealKey: true)
     case .findSuccess: return .init(question: find, celebrating: true, pressedKey: .letter("B"))
+    case .findReward: return .init(question: find, celebrating: true)
     case .spellStart: return .init(question: cat, showTap: true)
     case .spellWord: return .init(question: cat, typedCount: 1, showTap: true)
     case .spellPressed: return .init(question: cat, typedCount: 1, pressedKey: .letter("C"))
+    case .spellMiddle: return .init(question: cat, typedCount: 1)
     case .spellWrong: return .init(question: cat, typedCount: 1, pressEffect: .retry)
     case .spellLast: return .init(question: cat, typedCount: 2, showTap: true)
+    case .spellLastPressed:
+      return .init(question: cat, typedCount: 3, celebrating: true, pressedKey: .letter("T"))
     case .spellSuccess: return .init(question: cat, typedCount: 3, celebrating: true)
     case .matchWord: return .init(question: match)
+    case .matchStudy:
+      return .init(question: .matchWord("CAT", choices: ["BUS", "CAT", "KEY"]), showTap: true)
     case .matchTap: return .init(question: match, showTap: true)
+    case .matchWrongPressed:
+      return .init(question: match, pressedKey: .number(1), fadedChoices: [1])
     case .matchWordWrong: return .init(question: match, fadedChoices: [1])
     case .matchRetry: return .init(question: match, showTap: true, fadedChoices: [1])
     case .matchTwoWrong: return .init(question: match, fadedChoices: [1, 3])
     case .matchSuccess: return .init(question: match, celebrating: true, pressedKey: .number(2))
+    case .matchReward: return .init(question: match, celebrating: true)
     case .readAndDo: return instruction(.space)
     case .readWrong: return .init(question: .readAndDo(.space, picture: "FOX"), pressEffect: .retry)
     case .readSpaceHint: return instruction(.space, hint: true)
@@ -151,13 +239,24 @@ enum KeyboardGameRenderFixture: String, CaseIterable {
     case .readDownHint: return instruction(.arrow(.down), hint: true)
     case .readLeftHint: return instruction(.arrow(.left), hint: true)
     case .readRightHint: return instruction(.arrow(.right), hint: true)
+    case .readArrowPressed:
+      return .init(
+        question: .readAndDo(.arrow(.right), picture: "FOX"), typedCount: 1, revealKey: true,
+        celebrating: true, pressedKey: .arrow(.right), pressedHint: .arrow(.right))
     case .readArrowSuccess: return instruction(.arrow(.up), success: true)
     case .readLetter: return instruction(.letter("M"))
     case .readLetterHint: return instruction(.letter("M"), hint: true)
+    case .readLetterPressed:
+      return .init(
+        question: .readAndDo(.letter("M"), picture: "FOX"), typedCount: 1, revealKey: true,
+        celebrating: true, pressedKey: .letter("M"), pressedHint: .letter("M"))
     case .readLetterSuccess: return instruction(.letter("M"), success: true)
     case .typeCat: return .init(question: type)
     case .typeCatHalfway: return .init(question: type, typedCount: 1)
     case .typeCatHint: return .init(question: type, typedCount: 1, revealKey: true)
+    case .typeCatPressed:
+      return .init(
+        question: type, typedCount: 2, pressedKey: .letter("A"), pressedHint: .letter("A"))
     case .typeCatLast: return .init(question: type, typedCount: 2, revealKey: true)
     case .typeCatSuccess: return .init(question: type, typedCount: 3, celebrating: true)
     case .settingsOff, .settingsWithoutAccessibility, .settingsWithAccessibility: return nil

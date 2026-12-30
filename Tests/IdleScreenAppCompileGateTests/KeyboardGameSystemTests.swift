@@ -54,10 +54,8 @@ struct KeyboardGameSystemTests {
   @Test(arguments: [
     KeyboardGameQuestion.spellWord("BUG"),
     .matchWord("TEA", choices: ["CUP", "TEA", "DOG"]),
-    .matchWord("EGG", choices: ["PAN", "EGG", "DOG"]),
     .readAndDo(.word("JAM"), picture: "CAT"),
     .readAndDo(.space, picture: "POT"),
-    .spellWord("LIP"), .matchWord("LEG", choices: ["EAR", "LEG", "GEM"]),
   ])
   func savedQuestionsWithRemovedWordsUseTheCorruptProgressFallback(
     question: KeyboardGameQuestion
@@ -379,9 +377,12 @@ struct KeyboardGameSystemTests {
     #expect(play.display.pressedKey == nil)
     clock.time = 1.1
     play.tick()
-    #expect(play.display.question?.stage == .spellWord)
     #expect(play.display.showTap && !play.display.celebrating)
-    #expect(speech.lines.last == "Let's spell it!")
+    guard case .spellWord(let word) = play.display.question else {
+      Issue.record("Expected a spelling round")
+      return
+    }
+    #expect(speech.enqueued == ["\(word.capitalized).", "Let's spell it!"])
     #expect(play.display.hint != nil)
   }
 
@@ -548,8 +549,13 @@ struct KeyboardGameSystemTests {
 private final class RecordedKeyboardGameSpeech: KeyboardGameSpeech {
   private(set) var lines: [String] = []
   private(set) var didStop = false
+  private(set) var enqueued: [String] = []
 
   func say(_ phrase: [String]) { lines.append(contentsOf: phrase) }
+  func enqueue(_ phrase: [String]) {
+    enqueued.append(contentsOf: phrase)
+    lines.append(contentsOf: phrase)
+  }
   func stop() { didStop = true }
 }
 

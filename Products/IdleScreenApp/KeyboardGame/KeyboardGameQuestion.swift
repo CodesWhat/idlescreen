@@ -51,10 +51,10 @@ enum KeyboardGameInstruction: Equatable, Codable {
     }
   }
 
-  var isValid: Bool {
+  fileprivate func isValid(wordExists: (String) -> Bool) -> Bool {
     switch self {
     case .letter(let letter): KeyboardGamePicture.alphabet.contains(letter)
-    case .word(let word): KeyboardGamePicture.wordsByName[word] != nil
+    case .word(let word): wordExists(word)
     case .space, .arrow: true
     }
   }
@@ -94,20 +94,21 @@ enum KeyboardGameQuestion: Equatable, Codable {
     }
   }
 
-  func isValid(for group: Int) -> Bool {
-    let words = KeyboardGamePicture.wordsByName
+  func isValid(
+    for group: Int, wordExists: (String) -> Bool = { KeyboardGamePicture.wordsByName[$0] != nil }
+  ) -> Bool {
     switch self {
     case .explore(let letter):
       return KeyboardGamePicture.alphabet.contains(letter)
     case .findLetter(let letter):
       return KeyboardGamePicture.groups.prefix(group + 1).joined().contains(letter)
     case .spellWord(let word):
-      return words[word] != nil
+      return wordExists(word)
     case .matchWord(let word, let choices):
-      let pictures = Set(choices.compactMap { words[$0]?.word })
-      return choices.count == 3 && pictures.count == 3 && choices.contains(word)
+      return choices.count == 3 && Set(choices).count == 3 && choices.contains(word)
+        && choices.allSatisfy(wordExists)
     case .readAndDo(let instruction, let picture):
-      return instruction.isValid && words[picture] != nil
+      return instruction.isValid(wordExists: wordExists) && wordExists(picture)
     }
   }
 }

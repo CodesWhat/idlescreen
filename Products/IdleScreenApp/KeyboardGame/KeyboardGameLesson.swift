@@ -9,14 +9,17 @@ struct KeyboardGameProgress: Codable, Equatable {
   var typedCount = 0
   var fadedChoices: Set<Int>?
 
-  var isValid: Bool {
+  var isValid: Bool { isValid { KeyboardGamePicture.wordsByName[$0] != nil } }
+
+  fileprivate func isValid(wordExists: (String) -> Bool) -> Bool {
     guard KeyboardGamePicture.groups.indices.contains(letterGroup),
       exploredLetters.isSubset(of: KeyboardGamePicture.alphabet),
       (0...12).contains(explorationPresses),
       firstTryHistory.count <= 10, (0...2).contains(misses), typedCount >= 0
     else { return false }
     guard let question else { return self == Self() }
-    guard question.stage == stage, question.isValid(for: letterGroup), typedCount < question.length
+    guard question.stage == stage, question.isValid(for: letterGroup, wordExists: wordExists),
+      typedCount < question.length
     else { return false }
     guard let fadedChoices else { return true }
     guard case .matchWord(let word, let choices) = question else { return false }
@@ -52,6 +55,30 @@ struct KeyboardGameLesson {
 
   init(progress: KeyboardGameProgress = .init()) {
     self.progress = progress.isValid ? progress : .init()
+  }
+
+  private static let previousWordLists: [Set<String>] = {
+    let emojiWords: Set<String> = [
+      "ANT", "APE", "AXE", "BAG", "BAT", "BED", "BEE", "BOX", "BUS", "CAR",
+      "CAT", "COW", "CUP", "DOG", "EAR", "EGG", "FAN", "FLY", "FOX", "GEM",
+      "HAT", "HEN", "ICE", "JET", "KEY", "LEG", "LIP", "LOG", "MAP", "NET",
+      "NUT", "OWL", "PEN", "PIE", "PIG", "RAM", "RAT", "SAW", "SUN", "WEB",
+    ]
+    let illustratedWords = emojiWords.subtracting(["LEG", "LIP"]).union(["MOP", "TUB"])
+    return [emojiWords, illustratedWords]
+  }()
+
+  static func restoredProgress(_ saved: KeyboardGameProgress) -> KeyboardGameProgress {
+    if saved.isValid { return saved }
+    // Replace the round only if the entire save was valid with an earlier word list.
+    guard previousWordLists.contains(where: { saved.isValid(wordExists: $0.contains) })
+    else { return .init() }
+
+    var random = SystemRandomNumberGenerator()
+    var lesson = KeyboardGameLesson()
+    lesson.progress = saved
+    lesson.nextQuestion(using: &random)
+    return lesson.progress
   }
 
   mutating func press(

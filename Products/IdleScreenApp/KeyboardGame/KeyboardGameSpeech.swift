@@ -4,11 +4,13 @@ import Foundation
 @MainActor
 protocol KeyboardGameSpeech {
   func say(_ lines: [String])
+  func enqueue(_ lines: [String])
   func stop()
 }
 
 struct SilentKeyboardGameSpeech: KeyboardGameSpeech {
   func say(_ lines: [String]) {}
+  func enqueue(_ lines: [String]) {}
   func stop() {}
 }
 
@@ -26,7 +28,7 @@ enum KeyboardGameVoice {
 
 @MainActor
 protocol KeyboardGameClip: AnyObject {
-  var finished: (@MainActor () -> Void)? { get set }
+  var finished: (@MainActor (Bool) -> Void)? { get set }
   func play(_ url: URL) -> Bool
   func synthesize(_ line: String)
   func stop()
@@ -37,6 +39,7 @@ final class SpokenKeyboardGameSpeech: KeyboardGameSpeech {
   private let recording: (String) -> URL?
   private let makeClip: () -> any KeyboardGameClip
   private var current: (any KeyboardGameClip)?
+  private var pending: ArraySlice<String> = []
 
   init(
     recording: @escaping (String) -> URL? = KeyboardGameVoice.recording,
@@ -48,23 +51,42 @@ final class SpokenKeyboardGameSpeech: KeyboardGameSpeech {
 
   func say(_ lines: [String]) {
     stop()
-    play(lines[...])
+    enqueue(lines)
   }
 
-  private func play(_ lines: ArraySlice<String>) {
-    guard let line = lines.first else { return }
+  func enqueue(_ lines: [String]) {
+    pending.append(contentsOf: lines)
+    if current == nil { playNext() }
+  }
+
+  private func playNext() {
+    guard let line = pending.popFirst() else { return }
+    play(line, from: recording(line))
+  }
+
+  private func play(_ line: String, from url: URL?) {
     let clip = makeClip()
     current = clip
-    clip.finished = { [weak self, weak clip] in
+    clip.finished = { [weak self, weak clip] succeeded in
       guard let self, let clip, current === clip else { return }
       current = nil
-      play(lines.dropFirst())
+      clip.finished = nil
+      if !succeeded && url != nil {
+        clip.stop()
+        play(line, from: nil)
+      } else {
+        playNext()
+      }
     }
-    if let url = recording(line), clip.play(url) { return }
-    clip.synthesize(line)
+    if let url {
+      if !clip.play(url) { clip.finished?(false) }
+    } else {
+      clip.synthesize(line)
+    }
   }
 
   func stop() {
+    pending = []
     let previous = current
     current = nil
     previous?.finished = nil
@@ -76,7 +98,7 @@ final class SpokenKeyboardGameSpeech: KeyboardGameSpeech {
 private final class AudioClip: NSObject, KeyboardGameClip, AVAudioPlayerDelegate,
   AVSpeechSynthesizerDelegate
 {
-  var finished: (@MainActor () -> Void)?
+  var finished: (@MainActor (Bool) -> Void)?
   private var player: AVAudioPlayer?
   private var synthesizer: AVSpeechSynthesizer?
 
@@ -103,12 +125,16 @@ private final class AudioClip: NSObject, KeyboardGameClip, AVAudioPlayerDelegate
   }
 
   nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-    Task { @MainActor [weak self] in self?.finished?() }
+    Task { @MainActor [weak self] in self?.finished?(flag) }
+  }
+
+  nonisolated func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {
+    Task { @MainActor [weak self] in self?.finished?(false) }
   }
 
   nonisolated func speechSynthesizer(
     _ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance
   ) {
-    Task { @MainActor [weak self] in self?.finished?() }
+    Task { @MainActor [weak self] in self?.finished?(true) }
   }
 }

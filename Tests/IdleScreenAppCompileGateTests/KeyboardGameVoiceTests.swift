@@ -76,13 +76,15 @@ struct KeyboardGameVoiceTests {
 
   @MainActor
   @Test func anUnreadableRecordingFallsBackToTheSameLine() {
-    let clip = FakeClip()
-    clip.canPlay = false
+    let recording = FakeClip()
+    let fallback = FakeClip()
+    recording.canPlay = false
     let speech = SpokenKeyboardGameSpeech(
-      recording: { _ in URL(fileURLWithPath: "/unreadable.m4a") }, makeClip: { clip })
+      recording: { _ in URL(fileURLWithPath: "/unreadable.m4a") },
+      makeClip: { recording.played == nil ? recording : fallback })
     speech.say(["Can you find B?"])
-    #expect(clip.played != nil)
-    #expect(clip.spoken == "Can you find B?")
+    #expect(recording.played != nil)
+    #expect(fallback.spoken == "Can you find B?")
     speech.stop()
   }
 
@@ -100,7 +102,7 @@ struct KeyboardGameVoiceTests {
     speech.say(["T.", "Cat."])
     #expect(clips.count == 1)
     #expect(clips.first?.spoken == "T.")
-    clips.first?.finished?()
+    clips.first?.finished?(true)
     #expect(clips.count == 2)
     #expect(clips.last?.played == url)
     #expect(clips.last?.spoken == nil)
@@ -108,20 +110,72 @@ struct KeyboardGameVoiceTests {
     let delayed = old?.finished
     speech.say(["T.", "Cat."])
     #expect(old?.stopped == true)
-    delayed?()
+    delayed?(false)
     #expect(clips.count == 3)
     let interrupted = clips.last
     let lateFinish = interrupted?.finished
     speech.stop()
-    lateFinish?()
+    lateFinish?(false)
     #expect(interrupted?.stopped == true)
     #expect(clips.count == 3)
+  }
+
+  @MainActor
+  @Test func aPlaybackFailureSynthesizesTheSameLineOnceBeforeAdvancing() {
+    var clips: [FakeClip] = []
+    let path = URL(fileURLWithPath: "/fixture.m4a")
+    let speech = SpokenKeyboardGameSpeech(
+      recording: { _ in path },
+      makeClip: {
+        let clip = FakeClip()
+        clips.append(clip)
+        return clip
+      })
+    speech.say(["T.", "Cat."])
+    let completion = clips.first?.finished
+    completion?(false)
+    #expect(clips.count == 2)
+    #expect(clips.first?.stopped == true)
+    #expect(clips.last?.spoken == "T.")
+    completion?(false)
+    #expect(clips.count == 2)
+    clips.last?.finished?(true)
+    #expect(clips.count == 3)
+    #expect(clips.last?.played == path)
+    speech.stop()
+  }
+
+  @MainActor
+  @Test func queuedPromptWaitsForCompletionAndANewAnswerReplacesTheQueue() {
+    var clips: [FakeClip] = []
+    let speech = SpokenKeyboardGameSpeech(
+      recording: { _ in nil },
+      makeClip: {
+        let clip = FakeClip()
+        clips.append(clip)
+        return clip
+      })
+    speech.say(["T.", "Cat."])
+    speech.enqueue(["Let's spell it!", "Dog."])
+    #expect(clips.map(\.spoken) == ["T."])
+    clips.last?.finished?(true)
+    #expect(clips.map(\.spoken) == ["T.", "Cat."])
+    clips.last?.finished?(true)
+    #expect(clips.map(\.spoken) == ["T.", "Cat.", "Let's spell it!"])
+    let previous = clips.last
+    let completion = previous?.finished
+    speech.say(["D."])
+    #expect(previous?.stopped == true)
+    completion?(true)
+    clips.last?.finished?(true)
+    #expect(clips.map(\.spoken) == ["T.", "Cat.", "Let's spell it!", "D."])
+    speech.stop()
   }
 }
 
 @MainActor
 private final class FakeClip: KeyboardGameClip {
-  var finished: (@MainActor () -> Void)?
+  var finished: (@MainActor (Bool) -> Void)?
   var played: URL?
   var spoken: String?
   var stopped = false
