@@ -1,3 +1,5 @@
+import Foundation
+
 enum KeyboardGameStage: Int, CaseIterable, Codable {
   case explore, findLetter, spellWord, matchWord, readAndDo
 }
@@ -83,9 +85,13 @@ enum KeyboardGameQuestion: Equatable, Codable {
     }
   }
 
-  var prompt: String? {
-    if case .findLetter(let letter) = self { return "Find \(letter)." }
-    return nil
+  var prompt: [String] {
+    switch self {
+    case .explore: ["Press any letter!"]
+    case .findLetter(let letter): ["Can you find \(letter)?"]
+    case .spellWord(let word): ["\(word.capitalized).", "Let's spell it!"]
+    case .matchWord, .readAndDo: []
+    }
   }
 
   func isValid(for group: Int) -> Bool {
@@ -98,7 +104,7 @@ enum KeyboardGameQuestion: Equatable, Codable {
     case .spellWord(let word):
       return words[word] != nil
     case .matchWord(let word, let choices):
-      let pictures = Set(choices.compactMap { words[$0]?.emoji })
+      let pictures = Set(choices.compactMap { words[$0]?.word })
       return choices.count == 3 && pictures.count == 3 && choices.contains(word)
     case .readAndDo(let instruction, let picture):
       return instruction.isValid && words[picture] != nil

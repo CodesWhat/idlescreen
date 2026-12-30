@@ -26,8 +26,8 @@ struct KeyboardGameProgress: Codable, Equatable {
 
 enum KeyboardGameFeedback: Equatable {
   case ignored
-  case changed(speech: String?)
-  case completed(KeyboardGameQuestion, speech: String?)
+  case changed(speech: [String])
+  case completed(KeyboardGameQuestion, speech: [String])
 }
 
 enum KeyboardGamePressEffect: Equatable {
@@ -46,9 +46,8 @@ struct KeyboardGameLesson {
   private(set) var pressCount = 0
   private(set) var pressEffect: KeyboardGamePressEffect?
 
-  var openingPrompt: String? {
-    guard let question = progress.question else { return "Press a letter." }
-    return question.prompt
+  var openingPrompt: [String] {
+    progress.question?.prompt ?? ["Press any letter!"]
   }
 
   init(progress: KeyboardGameProgress = .init()) {
@@ -67,24 +66,24 @@ struct KeyboardGameLesson {
 
     switch (question, key) {
     case (.findLetter(let target), .letter(let letter)):
-      if letter == target { return complete(question, using: &random) }
-      return miss("That's \(letter). Find \(target).", effect: .compare(letter))
+      if letter == target { return complete(question, speech: ["\(letter)."], using: &random) }
+      return miss(["That's \(letter).", "Let's find \(target)."], effect: .compare(letter))
     case (.spellWord(let word), .letter(let letter)):
       guard letter == String(Array(word)[progress.typedCount]) else { return miss(effect: .retry) }
       progress.typedCount += 1
       if progress.typedCount == word.count {
         let spoken = KeyboardGamePicture.wordsByName[word]?.spokenName ?? word
-        return complete(question, speech: "\(letter). \(spoken).", using: &random)
+        return complete(question, speech: ["\(letter).", "\(spoken)."], using: &random)
       }
       recordPress()
-      return .changed(speech: "\(letter).")
+      return .changed(speech: ["\(letter)."])
     case (.matchWord(let word, let choices), .number(let number)) where (1...3).contains(number):
       guard choices[number - 1] == word else {
         progress.fadedChoices = (progress.fadedChoices ?? []).union([number])
         return miss()
       }
       let spoken = KeyboardGamePicture.wordsByName[word]?.spokenName ?? word
-      return complete(question, speech: "\(spoken).", using: &random)
+      return complete(question, speech: ["\(spoken)."], using: &random)
     case (.readAndDo(let instruction, _), .letter),
       (.readAndDo(let instruction, _), .space),
       (.readAndDo(let instruction, _), .arrow):
@@ -92,10 +91,10 @@ struct KeyboardGameLesson {
       guard key == answer[progress.typedCount] else { return miss(effect: .retry) }
       progress.typedCount += 1
       if progress.typedCount == answer.count {
-        return complete(question, speech: instruction.spoken, using: &random)
+        return complete(question, speech: [instruction.spoken], using: &random)
       }
       recordPress()
-      return .changed(speech: nil)
+      return .changed(speech: [])
     default:
       return .ignored
     }
@@ -116,13 +115,14 @@ struct KeyboardGameLesson {
     progress.question = .explore(letter)
     progress.explorationPresses = min(12, progress.explorationPresses + 1)
     progress.exploredLetters.insert(letter)
-    let speech = "\(letter). \(picture.spokenName)."
+    let name = picture.word.lowercased()
+    let speech = [letter == "X" ? "X is in fox!" : "\(letter) is for \(name)!"]
     guard progress.explorationPresses == 12, progress.exploredLetters.count >= 6 else {
       return .changed(speech: speech)
     }
     progress.stage = .findLetter
     nextQuestion(using: &random)
-    return .completed(.explore(letter), speech: withNextPrompt(speech))
+    return .completed(.explore(letter), speech: speech)
   }
 
   private mutating func recordPress(_ effect: KeyboardGamePressEffect? = nil) {
@@ -131,7 +131,7 @@ struct KeyboardGameLesson {
   }
 
   private mutating func miss(
-    _ speech: String? = nil, effect: KeyboardGamePressEffect? = nil
+    _ speech: [String] = [], effect: KeyboardGamePressEffect? = nil
   ) -> KeyboardGameFeedback {
     recordPress(effect)
     progress.misses = min(2, progress.misses + 1)
@@ -139,19 +139,14 @@ struct KeyboardGameLesson {
   }
 
   private mutating func complete(
-    _ question: KeyboardGameQuestion, speech: String? = nil,
+    _ question: KeyboardGameQuestion, speech: [String] = [],
     using random: inout some RandomNumberGenerator
   ) -> KeyboardGameFeedback {
     recordPress()
     progress.firstTryHistory = Array((progress.firstTryHistory + [progress.misses == 0]).suffix(10))
     advanceIfEarned()
     nextQuestion(using: &random)
-    return .completed(question, speech: withNextPrompt(speech))
-  }
-
-  private func withNextPrompt(_ speech: String?) -> String? {
-    let lines = [speech, progress.question?.prompt].compactMap { $0 }
-    return lines.isEmpty ? nil : lines.joined(separator: " ")
+    return .completed(question, speech: speech)
   }
 
   private mutating func advanceIfEarned() {
@@ -210,7 +205,7 @@ struct KeyboardGameLesson {
         }
       }
       guard let picture = candidates.randomElement(using: &random) else { return }
-      let distractors = words.filter { $0.emoji != picture.emoji }
+      let distractors = words.filter { $0 != picture }
         .shuffled(using: &random).prefix(2).map(\.word)
       let choices = ([picture.word] + distractors).shuffled(using: &random)
       progress.question = .matchWord(picture.word, choices: choices)

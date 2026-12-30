@@ -94,6 +94,7 @@
 		0FC687F72DC76FA333763567 /* DisplaySettingsAndMenuBarTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E632D184B7C09E14F598360 /* DisplaySettingsAndMenuBarTests.swift */; };
 		10D460E5D5BDAA2CDEE9C5BF /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8437E276A7A16A7C0AA6F8B /* main.swift */; };
 		11504D6F70AEACEFFEA09C50 /* SceneLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25AB18F6B418410C99A19DDD /* SceneLibrary.swift */; };
+		1185FED673C32EE9A7DD89CA /* KeyboardGameKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = B679EB5574812ED4A0498E24 /* KeyboardGameKeys.swift */; };
 		11AE3C055A0B3141DAFDDA8D /* IdleScreenSaverAquarium3D.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42FB4188B8C4F2651AE10393 /* IdleScreenSaverAquarium3D.swift */; };
 		11FE837FE76E66DA196C4A80 /* AgentSignalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25F7E0442A9AD381CAD83316 /* AgentSignalTests.swift */; };
 		124EEBACB2915309DF2466F1 /* CoreVideo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7EE85391BE8A694AB764F34B /* CoreVideo.framework */; };
@@ -104,6 +105,7 @@
 		15B3D2BCBDA9F03D05467570 /* IdleScreenSaverView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD70F8E5E74037F8C39ED941 /* IdleScreenSaverView.swift */; };
 		15ED0E68B6955D98DE13E264 /* IdleScreenAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A506A626F41E2CC3E5E1E1B5 /* IdleScreenAppModel.swift */; };
 		166BC14ABC6BC966E0CB2580 /* CameraClientRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03A69500C6A02B97CBC0358A /* CameraClientRuntime.swift */; };
+		16D9E459F4B75153E5201729 /* Pictures in Resources */ = {isa = PBXBuildFile; fileRef = 83EF59ABA772ED4D5D18915C /* Pictures */; };
 		16E613B50AE930BF9259012B /* IdleScreenMenuBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC9AEB64E61C99DCDD266C61 /* IdleScreenMenuBar.swift */; };
 		175722CF316D23DA05DA9237 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C3AF53BFF89848725F37787 /* main.swift */; };
 		18F89A2DF96A041F6ABE86EE /* Workbench.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CF0CDCADCE48EDE99E32F2 /* Workbench.swift */; };
@@ -221,6 +223,7 @@
 		4D30CF827D1E99B0AF3F7613 /* StatusPageContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB03224EC088B855E8331120 /* StatusPageContent.swift */; };
 		4D65536A103D9C1186D2F9FD /* IdleScreenCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 36B2E35EB7EC8E7688BC3B4B /* IdleScreenCore.framework */; };
 		4DD6172F7D5F7540B2FF51C6 /* PixelMaterialsRendererTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAAFE521AB78ED56D4F7F751 /* PixelMaterialsRendererTests.swift */; };
+		4E7E32C5E3AA0E4E9BE606A3 /* Pictures in Resources */ = {isa = PBXBuildFile; fileRef = 83EF59ABA772ED4D5D18915C /* Pictures */; };
 		4E933B070B3EF4389228CF43 /* IdleScreenRenderer.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0FC91852518A33A8988F7FE5 /* IdleScreenRenderer.framework */; };
 		4E93F00E50AB0FF53EF24D7B /* KeyboardGameSettingsSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F014F8913B6C4118E3D36678 /* KeyboardGameSettingsSection.swift */; };
 		4ED20EF5336C916DB822D622 /* DesignPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = A22B400CE501804DCF9C8FAA /* DesignPalette.swift */; };
@@ -281,6 +284,7 @@
 		65B84FB6DCE7FE549352AE67 /* AgentIntegrationConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B393987841BA424B9BBBA2C /* AgentIntegrationConfigurationTests.swift */; };
 		65E1E53A75ED309308951A8E /* IdleScreenRenderer.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 0FC91852518A33A8988F7FE5 /* IdleScreenRenderer.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		65FF021C78DF6988E8A3B875 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 229F7EDF5A9548AF91DD4D9D /* QuartzCore.framework */; };
+		6601000A8A9F76AC17174F9C /* KeyboardGameVoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F4A44671BBA1CA47C781F69 /* KeyboardGameVoiceTests.swift */; };
 		6657F06AD632B0C09A635E04 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = C962CD5C2B8B7F8286CC95C1 /* WebKit.framework */; };
 		673B54D02D37C5CD28855B5A /* AquariumWebGLLifecycleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF3012227E5020021726370B /* AquariumWebGLLifecycleTests.swift */; };
 		67986D57346E4BC52C097B3F /* DisplayScenePlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5DA66DF912A9EAF4DC5CC3B /* DisplayScenePlanner.swift */; };
@@ -290,10 +294,12 @@
 		68EAA5446A5BE955D3560DFD /* DesignMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7BDE60D5ED7922FCAFF3B8A /* DesignMetrics.swift */; };
 		698D5ACF5DC7EAC139541E11 /* IdleScreenSaverCameraClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 061CACB90E67B0D503BC0A5F /* IdleScreenSaverCameraClient.swift */; };
 		69AA521BD99A0A8AF6CBCB99 /* IdleScreenPerformance.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 39ACDF561B9DC1DBE755E3A3 /* IdleScreenPerformance.framework */; };
+		69C2892D38D84BC1F43DDB31 /* Voice in Resources */ = {isa = PBXBuildFile; fileRef = C153E2C615500D09E5D10F49 /* Voice */; };
 		6A5769A7EB421515324461A1 /* DesignTypography.swift in Sources */ = {isa = PBXBuildFile; fileRef = 412549E58CFAC57866544814 /* DesignTypography.swift */; };
 		6A6946E727B9DB15598D3DE3 /* IdleScreenRenderer.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0FC91852518A33A8988F7FE5 /* IdleScreenRenderer.framework */; };
 		6B001499FAD0C2FEB7347999 /* WebGLProcessLoss.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81883BD30C2BB45BC4C0FF6F /* WebGLProcessLoss.swift */; };
 		6B3B255F3514AFA075ACDFAD /* IdleScreenMenuBarGlyph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0350C805B6BC6985B50BA744 /* IdleScreenMenuBarGlyph.swift */; };
+		6BD4D09BE5F7480AF34018C9 /* KeyboardGameKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = B679EB5574812ED4A0498E24 /* KeyboardGameKeys.swift */; };
 		6BE9C7BF4579E38E366A2938 /* IdleScreenMenuBarGlyph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0350C805B6BC6985B50BA744 /* IdleScreenMenuBarGlyph.swift */; };
 		6D3E9EACB5A96A19F755F561 /* KeyboardGameController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 336C85D81CBE764C536D73EE /* KeyboardGameController.swift */; };
 		6DC47BA13700B9B9CF9582D5 /* ScreenSaverHostRefresh.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35687BFDFD8E622D8064DE87 /* ScreenSaverHostRefresh.swift */; };
@@ -337,6 +343,7 @@
 		7E3524DF1EE55C81C4422553 /* PixelMaterialsConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F376FA7C3ADDDE41023E992A /* PixelMaterialsConfigurationTests.swift */; };
 		7E420DE1C7660E7C130E1A42 /* IdleScreenCamera.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9068229D1CD3299655B7C94 /* IdleScreenCamera.framework */; };
 		7FED9D6ED317B947E0E31D7C /* PixelMaterialsReferenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49601798937E6AD79DA64C04 /* PixelMaterialsReferenceTests.swift */; };
+		7FF0F88FDBC50FB2944EF307 /* Voice in Resources */ = {isa = PBXBuildFile; fileRef = C153E2C615500D09E5D10F49 /* Voice */; };
 		803B579056C07AEBEED054B0 /* StudioCameraPreviewReconciliation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058BBBFE753B432DEBB102FC /* StudioCameraPreviewReconciliation.swift */; };
 		80594CDEE07190F15EFD230B /* CoreVideo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7EE85391BE8A694AB764F34B /* CoreVideo.framework */; };
 		81070AA94262F1745942E8E8 /* AnimationContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F157C1C0001C5ADCA55581F4 /* AnimationContractTests.swift */; };
@@ -406,6 +413,7 @@
 		9F13894166C68D4A4353AAEE /* ScreenSaver.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1DEE34107949A4CA21F629B8 /* ScreenSaver.framework */; };
 		9F8FC7E2FA330DF43C8364C8 /* group.com.idlescreen.shared.camera-agent.plist in CopyFiles */ = {isa = PBXBuildFile; fileRef = A3D66D50931C1795435B9134 /* group.com.idlescreen.shared.camera-agent.plist */; };
 		9F9F31EC23751DC36D338DEE /* DisplayScenePlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BAEB5CDFF8CB4420B17218F /* DisplayScenePlannerTests.swift */; };
+		A00B40DD5094D5510DA10075 /* KeyboardGameKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = B679EB5574812ED4A0498E24 /* KeyboardGameKeys.swift */; };
 		A01521DAFF6C32B3C9EB5180 /* KeyboardGameController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 336C85D81CBE764C536D73EE /* KeyboardGameController.swift */; };
 		A05E0409EFF2F0CDA41D3149 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5B439A4726BCD0FC4969E4A3 /* Security.framework */; };
 		A0C5423CCEC127740E72FD78 /* CameraConsumerStateMachineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CF616AD2A07388C6AD2051F /* CameraConsumerStateMachineTests.swift */; };
@@ -414,6 +422,7 @@
 		A16F24F1D7A63AD7EF8383D8 /* KeyboardGameSpeech.swift in Sources */ = {isa = PBXBuildFile; fileRef = 696C2A54A96ADF8FE5514A58 /* KeyboardGameSpeech.swift */; };
 		A1BF55E4AB42D283D9410CEB /* AquariumSceneClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4D7EAA3EBE2FBC08B49041A /* AquariumSceneClock.swift */; };
 		A1C102DC4979241C4240E2DB /* CameraCardGuidance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D786C3D728D99A294F921FD /* CameraCardGuidance.swift */; };
+		A2A54D45E219206039A0C882 /* Pictures in Resources */ = {isa = PBXBuildFile; fileRef = 83EF59ABA772ED4D5D18915C /* Pictures */; };
 		A2EF4BFDAC857579B4FBE74C /* AgentSpriteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6415B33D3FD518EDEC428AB /* AgentSpriteTests.swift */; };
 		A3344455DA5840BA4E7A63ED /* IdleScreenCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 36B2E35EB7EC8E7688BC3B4B /* IdleScreenCore.framework */; };
 		A3824843D68BFC268FF5FB08 /* IdleScreenCameraAgentCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 03FA84C857C950C23D256438 /* IdleScreenCameraAgentCore.framework */; };
@@ -461,6 +470,7 @@
 		B4409E40E042631CC1687390 /* AVFoundationCameraCaptureComposition.swift in Sources */ = {isa = PBXBuildFile; fileRef = C79F20369C2FF46A1DE5EB6B /* AVFoundationCameraCaptureComposition.swift */; };
 		B47AC19AD838E59B3E45E54E /* KeyboardGameContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 865C21AF5C4773ABB7A919E9 /* KeyboardGameContent.swift */; };
 		B5020EAB841183F400E3D50F /* IdleScreenSaverCameraClientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0732BE4C66EDBC6DF3DB91E7 /* IdleScreenSaverCameraClientTests.swift */; };
+		B52219CBE2FA3E03494A795E /* Voice in Resources */ = {isa = PBXBuildFile; fileRef = C153E2C615500D09E5D10F49 /* Voice */; };
 		B5668AE087BF9F895B2525D4 /* IdleScreenPreviewWindowGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B6BD214FB3A162EC5BA6280 /* IdleScreenPreviewWindowGeometry.swift */; };
 		B5C651897D20B09D53F31CE0 /* KeyboardGamePreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A79C752ACA788B25878C564 /* KeyboardGamePreferences.swift */; };
 		B5E4B0C9BC0900AB72276620 /* IdleScreenProceduralPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA530F987B30C9947A4E6792 /* IdleScreenProceduralPatterns.swift */; };
@@ -1669,6 +1679,7 @@
 		5D4516DBD4F8A6657D924134 /* IdleScreenSaverHostActivity.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = IdleScreenSaverHostActivity.h; sourceTree = "<group>"; };
 		5DDA88FAA2C4A5A0A060EC2B /* PerformanceMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceMain.swift; sourceTree = "<group>"; };
 		5E2567EA26DFF769337116EB /* IdleScreenScreenSaverViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenScreenSaverViewController.swift; sourceTree = "<group>"; };
+		5F4A44671BBA1CA47C781F69 /* KeyboardGameVoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardGameVoiceTests.swift; sourceTree = "<group>"; };
 		5F673A9ECF20C59147AD9EFC /* AVFoundationCameraAgentComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AVFoundationCameraAgentComposition.swift; sourceTree = "<group>"; };
 		61BBE280BDE43B09030AE565 /* IdleScreenC4SyntheticHelperArchiveBundle.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IdleScreenC4SyntheticHelperArchiveBundle.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
 		61F132022B69FDCF99049744 /* IdleScreenSystem.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = IdleScreenSystem.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -1709,6 +1720,7 @@
 		81165C0F8ADE820C9AD3C48A /* AquariumTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AquariumTests.swift; sourceTree = "<group>"; };
 		81339BF41C705D744AC76072 /* SaverActionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SaverActionTests.swift; sourceTree = "<group>"; };
 		81883BD30C2BB45BC4C0FF6F /* WebGLProcessLoss.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebGLProcessLoss.swift; sourceTree = "<group>"; };
+		83EF59ABA772ED4D5D18915C /* Pictures */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Pictures; path = Products/IdleScreenApp/KeyboardGame/Resources/Pictures; sourceTree = SOURCE_ROOT; };
 		859F1411CDD66BC3F13DE199 /* PlantedTankEditorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlantedTankEditorTests.swift; sourceTree = "<group>"; };
 		85A8C7F822271CE02D6C9C5D /* CameraAgentSystemSourcesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraAgentSystemSourcesTests.swift; sourceTree = "<group>"; };
 		865C21AF5C4773ABB7A919E9 /* KeyboardGameContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardGameContent.swift; sourceTree = "<group>"; };
@@ -1768,6 +1780,7 @@
 		B519BCA851EEBFA613656685 /* CameraLeaseControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraLeaseControllerTests.swift; sourceTree = "<group>"; };
 		B5DA66DF912A9EAF4DC5CC3B /* DisplayScenePlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayScenePlanner.swift; sourceTree = "<group>"; };
 		B62DBCFCC204AAFB15EB4F54 /* IdleScreenScreenSaver.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = IdleScreenScreenSaver.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		B679EB5574812ED4A0498E24 /* KeyboardGameKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardGameKeys.swift; sourceTree = "<group>"; };
 		B70687D92E674C044E9D0B62 /* IdleScreenLaunchPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenLaunchPolicy.swift; sourceTree = "<group>"; };
 		B835535CA119C0EE718793B2 /* CameraAgentMappingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraAgentMappingTests.swift; sourceTree = "<group>"; };
 		B8A0AB81414A7B310E220EAD /* IdleScreenC4SyntheticHostedExtensionArchiveBundle.bundle */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IdleScreenC4SyntheticHostedExtensionArchiveBundle.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -1784,6 +1797,7 @@
 		C03815AEEB38865008ECE7AB /* AgentSignalMonitorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSignalMonitorTests.swift; sourceTree = "<group>"; };
 		C0382190ED7BDCFD263FC2BF /* AquariumRuntimeBundleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AquariumRuntimeBundleTests.swift; sourceTree = "<group>"; };
 		C0B0E279DEE3A69D8AF6354A /* IdleScreenSaverAquarium3DHostTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleScreenSaverAquarium3DHostTests.swift; sourceTree = "<group>"; };
+		C153E2C615500D09E5D10F49 /* Voice */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Voice; path = Products/IdleScreenApp/KeyboardGame/Resources/Voice; sourceTree = SOURCE_ROOT; };
 		C15C7C1628D3BFBF5DC23354 /* StatusSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusSummary.swift; sourceTree = "<group>"; };
 		C2253D7A35264E6B20CCE855 /* IdleScreenCoreTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = IdleScreenCoreTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C3E7FC72EF275BB41DE98723 /* AquariumBehavior.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AquariumBehavior.swift; sourceTree = "<group>"; };
@@ -2288,7 +2302,9 @@
 			children = (
 				ABC561565115831F9F5A77EA /* AquariumRuntime */,
 				06016EBBC34EA3D6635C7A1D /* Fonts */,
+				83EF59ABA772ED4D5D18915C /* Pictures */,
 				5A219DDB172F17530AF87554 /* THIRD_PARTY_NOTICES.md */,
+				C153E2C615500D09E5D10F49 /* Voice */,
 				5469AB16F03ADC33443E1604 /* WebSurfaceProof */,
 				6E4590B1C0338052DF93A214 /* Core */,
 				D2A4AB690431ECFB4F868FDF /* Executable */,
@@ -2429,6 +2445,7 @@
 				012F588E7BC6DDA27314A64B /* KeyboardGameLessonTests.swift */,
 				56381AEE7E89B5D6B3DC5E29 /* KeyboardGameRenderTests.swift */,
 				AE09430B8F54666F261E4A0F /* KeyboardGameSystemTests.swift */,
+				5F4A44671BBA1CA47C781F69 /* KeyboardGameVoiceTests.swift */,
 				859F1411CDD66BC3F13DE199 /* PlantedTankEditorTests.swift */,
 				000DA127F658D647E6A246B1 /* PlantedTankStoreTests.swift */,
 				81339BF41C705D744AC76072 /* SaverActionTests.swift */,
@@ -2758,6 +2775,7 @@
 				FD67237F6CE1A90D51BEADD6 /* KeyboardGameCleanup.swift */,
 				865C21AF5C4773ABB7A919E9 /* KeyboardGameContent.swift */,
 				336C85D81CBE764C536D73EE /* KeyboardGameController.swift */,
+				B679EB5574812ED4A0498E24 /* KeyboardGameKeys.swift */,
 				F48E461B89F2EEBDAAA89647 /* KeyboardGameLesson.swift */,
 				29983F7FCAD650E79327587F /* KeyboardGamePlay.swift */,
 				2A79C752ACA788B25878C564 /* KeyboardGamePreferences.swift */,
@@ -3810,7 +3828,9 @@
 				A7E7BAEB14D63F54904F06EB /* AppIcon.icon in Resources */,
 				C206ADF12AEE43CFE1384277 /* Assets.xcassets in Resources */,
 				027DF9A57D8AF1DD24EB9F74 /* Fonts in Resources */,
+				4E7E32C5E3AA0E4E9BE606A3 /* Pictures in Resources */,
 				2CB81653C643BE3B8105547F /* THIRD_PARTY_NOTICES.md in Resources */,
+				7FF0F88FDBC50FB2944EF307 /* Voice in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3829,6 +3849,8 @@
 			files = (
 				77B85F3D1A6261408CCC2B6A /* Assets.xcassets in Resources */,
 				0AE87B14FBB1447BCAEB08A6 /* Fonts in Resources */,
+				16D9E459F4B75153E5201729 /* Pictures in Resources */,
+				69C2892D38D84BC1F43DDB31 /* Voice in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -3855,6 +3877,8 @@
 				7A126FA6F157C96E944604A9 /* AppIcon.icon in Resources */,
 				795C9B3CC26A0F075D2CE31E /* Assets.xcassets in Resources */,
 				AD707DFC25F514E28AD4C87D /* Fonts in Resources */,
+				A2A54D45E219206039A0C882 /* Pictures in Resources */,
+				B52219CBE2FA3E03494A795E /* Voice in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4179,6 +4203,7 @@
 				E016510C2684B6845A6289A4 /* KeyboardGameCleanup.swift in Sources */,
 				B47AC19AD838E59B3E45E54E /* KeyboardGameContent.swift in Sources */,
 				0BAA59A53A7A21DD8D96D525 /* KeyboardGameController.swift in Sources */,
+				A00B40DD5094D5510DA10075 /* KeyboardGameKeys.swift in Sources */,
 				62D76EA77BFE81D8F98CB5EF /* KeyboardGameLesson.swift in Sources */,
 				2FBE581DA4B3794C5EC5D925 /* KeyboardGamePlay.swift in Sources */,
 				B5C651897D20B09D53F31CE0 /* KeyboardGamePreferences.swift in Sources */,
@@ -4329,6 +4354,7 @@
 				96C342AD81A4CA0BB270E068 /* KeyboardGameCleanup.swift in Sources */,
 				BB8D4C06B5CB7638A0F044D3 /* KeyboardGameContent.swift in Sources */,
 				A01521DAFF6C32B3C9EB5180 /* KeyboardGameController.swift in Sources */,
+				6BD4D09BE5F7480AF34018C9 /* KeyboardGameKeys.swift in Sources */,
 				23C743BDFFE2997207EB022C /* KeyboardGameLesson.swift in Sources */,
 				E3E4C9256C11B5BF7BB970FE /* KeyboardGamePlay.swift in Sources */,
 				071580964832E5003581ABC8 /* KeyboardGamePreferences.swift in Sources */,
@@ -4445,6 +4471,7 @@
 				A5EEF7E67C3822D8167A4D49 /* KeyboardGameCleanup.swift in Sources */,
 				F52E8FA015D18F1B90B16FC0 /* KeyboardGameContent.swift in Sources */,
 				6D3E9EACB5A96A19F755F561 /* KeyboardGameController.swift in Sources */,
+				1185FED673C32EE9A7DD89CA /* KeyboardGameKeys.swift in Sources */,
 				EB1CEC519C48E9EB3B1E6AA9 /* KeyboardGameLesson.swift in Sources */,
 				0433807707A1592E95327B93 /* KeyboardGameLessonTests.swift in Sources */,
 				00F27576B2427FD5BC20E1ED /* KeyboardGamePlay.swift in Sources */,
@@ -4456,6 +4483,7 @@
 				4D2CFC33A1F6C19F507F8E34 /* KeyboardGameSystem.swift in Sources */,
 				DB81F52A7EBD9EC3AD1B8195 /* KeyboardGameSystemTests.swift in Sources */,
 				28CFC52F75D6762A54DAB497 /* KeyboardGameView.swift in Sources */,
+				6601000A8A9F76AC17174F9C /* KeyboardGameVoiceTests.swift in Sources */,
 				156880FD3CEED4E0352B1027 /* KeyboardGameWindows.swift in Sources */,
 				1E52738A34659CCD9D23106E /* PlantedTankEditor.swift in Sources */,
 				1EC6093A74640B681B443F34 /* PlantedTankEditorTests.swift in Sources */,

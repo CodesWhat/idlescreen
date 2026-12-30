@@ -1,0 +1,123 @@
+import Foundation
+import Testing
+
+@Suite("Keyboard game voice")
+struct KeyboardGameVoiceTests {
+  struct Recording: Decodable, Hashable {
+    let filename: String
+    let text: String
+  }
+
+  @Test func manifestMatchesEveryLessonAndInstruction() throws {
+    let file = try #require(
+      KeyboardGameResources.bundle.url(
+        forResource: "lines", withExtension: "json", subdirectory: "Voice"))
+    let manifest = try JSONDecoder().decode([Recording].self, from: Data(contentsOf: file))
+    #expect(manifest.count < 250)
+    #expect(Set(manifest.map(\.filename)).count == manifest.count)
+    #expect(KeyboardGameVoice.filename(for: "That's D.") == "thats-d.m4a")
+    #expect(KeyboardGameVoice.filename(for: "Can you find B?") == "can-you-find-b.m4a")
+
+    var lines = Set(KeyboardGameLesson().openingPrompt)
+    for letter in KeyboardGamePicture.alphabet {
+      lines.formUnion(play(.explore(letter), keys: [.letter(letter)]))
+      for guess in KeyboardGamePicture.alphabet {
+        lines.formUnion(play(.findLetter(letter), keys: [.letter(guess)]))
+      }
+      lines.formUnion(read(.letter(letter)))
+    }
+    for picture in KeyboardGamePicture.words {
+      let word = picture.word
+      let other = KeyboardGamePicture.words.filter { $0 != picture }.prefix(2).map(\.word)
+      let miss: KeyboardGameKey = .letter(word.first == "A" ? "Z" : "A")
+      lines.formUnion(play(.spellWord(word), keys: [miss] + word.map { .letter(String($0)) }))
+      let match = KeyboardGameQuestion.matchWord(word, choices: other + [word])
+      lines.formUnion(play(match, keys: [.number(1), .number(2), .number(3)]))
+      lines.formUnion(read(.word(word)))
+    }
+    lines.formUnion(read(.space))
+    for arrow in KeyboardGameArrow.allCases { lines.formUnion(read(.arrow(arrow))) }
+    let expected = lines.map { Recording(filename: KeyboardGameVoice.filename(for: $0), text: $0) }
+    #expect(Set(manifest) == Set(expected))
+  }
+
+  private func read(_ instruction: KeyboardGameInstruction) -> [String] {
+    let miss: KeyboardGameKey = instruction == .space ? .arrow(.right) : .space
+    return play(.readAndDo(instruction, picture: "CAT"), keys: [miss] + instruction.answer)
+  }
+
+  private func play(_ question: KeyboardGameQuestion, keys: [KeyboardGameKey]) -> [String] {
+    var lesson = KeyboardGameLesson(
+      progress: .init(stage: question.stage, letterGroup: 3, question: question))
+    var random = LessonRandom()
+    var lines = lesson.openingPrompt
+    for key in keys {
+      switch lesson.press(key, using: &random) {
+      case .ignored: Issue.record("Unexpected ignored key for \(question)")
+      case .changed(let phrase), .completed(_, let phrase): lines += phrase
+      }
+    }
+    return lines
+  }
+
+  @MainActor
+  @Test func anUnreadableRecordingFallsBackToTheSameLine() {
+    let clip = FakeClip()
+    clip.canPlay = false
+    let speech = SpokenKeyboardGameSpeech(
+      recording: { _ in URL(fileURLWithPath: "/unreadable.m4a") }, makeClip: { clip })
+    speech.say(["Can you find B?"])
+    #expect(clip.played != nil)
+    #expect(clip.spoken == "Can you find B?")
+    speech.stop()
+  }
+
+  @MainActor
+  @Test func recordingsAndFallbackCanAlternateAndLateCompletionsCannotRestartOldSpeech() {
+    var clips: [FakeClip] = []
+    let url = URL(fileURLWithPath: "/fixture.m4a")
+    let speech = SpokenKeyboardGameSpeech(
+      recording: { $0 == "T." ? nil : url },
+      makeClip: {
+        let clip = FakeClip()
+        clips.append(clip)
+        return clip
+      })
+    speech.say(["T.", "Cat."])
+    #expect(clips.count == 1)
+    #expect(clips.first?.spoken == "T.")
+    clips.first?.finished?()
+    #expect(clips.count == 2)
+    #expect(clips.last?.played == url)
+    #expect(clips.last?.spoken == nil)
+    let old = clips.last
+    let delayed = old?.finished
+    speech.say(["T.", "Cat."])
+    #expect(old?.stopped == true)
+    delayed?()
+    #expect(clips.count == 3)
+    let interrupted = clips.last
+    let lateFinish = interrupted?.finished
+    speech.stop()
+    lateFinish?()
+    #expect(interrupted?.stopped == true)
+    #expect(clips.count == 3)
+  }
+}
+
+@MainActor
+private final class FakeClip: KeyboardGameClip {
+  var finished: (@MainActor () -> Void)?
+  var played: URL?
+  var spoken: String?
+  var stopped = false
+  var canPlay = true
+
+  func play(_ url: URL) -> Bool {
+    played = url
+    return canPlay
+  }
+
+  func synthesize(_ line: String) { spoken = line }
+  func stop() { stopped = true }
+}
