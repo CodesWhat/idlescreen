@@ -78,4 +78,4 @@ Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrumen
 
 ## Keyboard game
 
-The illustrations in `Products/IdleScreenApp/KeyboardGame/Resources/Pictures/` were generated for IdleScreen with OpenAI’s image generation tool. The game uses the system speech synthesizer for lines without a recording.
+The illustrations in `Products/IdleScreenApp/KeyboardGame/Resources/Pictures/` were generated for IdleScreen with OpenAI’s image generation tool. The recordings in `Products/IdleScreenApp/KeyboardGame/Resources/Voice/` were generated for IdleScreen with the Heart voice of [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), which is under the Apache License 2.0. The model isn't bundled. The game uses the system speech synthesizer for lines without a recording.

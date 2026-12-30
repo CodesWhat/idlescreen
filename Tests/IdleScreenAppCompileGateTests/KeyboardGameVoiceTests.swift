@@ -1,3 +1,4 @@
+import AVFAudio
 import Foundation
 import Testing
 
@@ -39,6 +40,19 @@ struct KeyboardGameVoiceTests {
     for arrow in KeyboardGameArrow.allCases { lines.formUnion(read(.arrow(arrow))) }
     let expected = lines.map { Recording(filename: KeyboardGameVoice.filename(for: $0), text: $0) }
     #expect(Set(manifest) == Set(expected))
+  }
+
+  @Test func everyLineHasAReadableRecording() throws {
+    let file = try #require(
+      KeyboardGameResources.bundle.url(
+        forResource: "lines", withExtension: "json", subdirectory: "Voice"))
+    let manifest = try JSONDecoder().decode([Recording].self, from: Data(contentsOf: file))
+    for line in manifest {
+      let url = try #require(KeyboardGameVoice.recording(for: line.text), "no clip: \(line.text)")
+      let clip = try AVAudioFile(forReading: url)
+      let seconds = Double(clip.length) / clip.processingFormat.sampleRate
+      #expect((0.2...3).contains(seconds), "\(line.text) lasts \(seconds) seconds")
+    }
   }
 
   private func read(_ instruction: KeyboardGameInstruction) -> [String] {
