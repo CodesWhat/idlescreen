@@ -1,0 +1,71 @@
+import SwiftUI
+
+struct KeyboardGameSettingsSection: View {
+  @Environment(\.openURL) private var openURL
+  @ObservedObject var preferences: KeyboardGamePreferences
+  let play: () -> Void
+  var canPlay = true
+  var screenSaverDelay: () -> Int? = { nil }
+  var accessibilityAccess: () -> Bool = { false }
+
+  private static let accessibilitySettingsURL = URL(
+    string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text("Keyboard game")
+        .font(DesignFont.sans(18, .semibold))
+        .accessibilityAddTraits(.isHeader)
+      Toggle("Open when the Mac is idle", isOn: $preferences.enabled)
+        .toggleStyle(.switch)
+        .fixedSize()
+      Picker("Idle for", selection: $preferences.delay) {
+        ForEach(KeyboardGameDelay.allCases, id: \.self) { delay in
+          Text("\(delay.rawValue) minutes").tag(delay)
+        }
+      }
+      .fixedSize()
+      .disabled(!preferences.enabled)
+      if preferences.delay.screenSaverStartsFirst(after: preferences.screenSaverSeconds) {
+        Text("The screen saver will start first.")
+          .foregroundStyle(DesignPalette.ink2)
+      }
+      Text(
+        "The game opens only while IdleScreen is running. The Mac stays unlocked while you play."
+      )
+      .foregroundStyle(DesignPalette.ink2)
+      Text("The first lessons use a voice, so keep your Mac’s sound on.")
+        .foregroundStyle(DesignPalette.ink2)
+      Text("To exit, hold Control, Option and Command, then press K.")
+        .foregroundStyle(DesignPalette.ink2)
+      if preferences.hasAccessibilityAccess {
+        Text("Shortcuts like Spotlight are blocked during the game.")
+          .foregroundStyle(DesignPalette.ink2)
+      } else {
+        Text(
+          "Some shortcuts, like Spotlight, can still open. To block them, allow IdleScreen in Accessibility settings."
+        )
+        .foregroundStyle(DesignPalette.ink2)
+        if let url = Self.accessibilitySettingsURL {
+          Button("Accessibility Settings…") { openURL(url) }
+            .buttonStyle(.designSecondary)
+        }
+      }
+      HStack(spacing: 10) {
+        Button("Play Now", action: play)
+          .buttonStyle(.designPrimary)
+          .disabled(!canPlay)
+        Button("Start Over") { preferences.startOver() }
+          .buttonStyle(.designSecondary)
+      }
+    }
+    .onAppear { refreshSystemState() }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
+    { _ in refreshSystemState() }
+  }
+
+  private func refreshSystemState() {
+    preferences.refreshSystemState(
+      screenSaverDelay: screenSaverDelay, accessibilityAccess: accessibilityAccess)
+  }
+}

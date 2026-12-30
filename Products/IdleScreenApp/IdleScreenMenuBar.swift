@@ -25,6 +25,12 @@ struct IdleScreenMenuBar: View {
 
     Divider()
 
+    Button("Play Keyboard Game") {
+      (NSApp.delegate as? IdleScreenAppDelegate)?.playKeyboardGame()
+    }
+    .disabled(
+      !IdleScreenLaunchPolicy.allowsKeyboardGame(arguments: ProcessInfo.processInfo.arguments))
+
     Button("Choose Screen Saver…") {
       (NSApp.delegate as? IdleScreenAppDelegate)?.showStudio()
     }

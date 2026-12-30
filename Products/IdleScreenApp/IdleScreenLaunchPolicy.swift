@@ -59,6 +59,10 @@ enum IdleScreenLaunchPolicy {
     return arguments[index + 1] == "YES"
   }
 
+  static func allowsKeyboardGame(arguments: [String]) -> Bool {
+    !isUITesting(arguments: arguments) && backgroundProbe(arguments: arguments) == nil
+  }
+
   static func shouldShowMainWindow(arguments: [String]) -> Bool {
     backgroundProbe(arguments: arguments) == nil
   }

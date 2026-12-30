@@ -1,0 +1,311 @@
+import Testing
+
+@Suite("Keyboard game lessons")
+struct KeyboardGameLessonTests {
+  @Test func exploreNeedsTwelvePressesAndSixDifferentLetters() {
+    var random = LessonRandom()
+    var lesson = KeyboardGameLesson()
+    #expect(lesson.press(.letter("B"), using: &random) == .changed(speech: "B. Ball."))
+    for _ in 0..<11 { _ = lesson.press(.letter("B"), using: &random) }
+    #expect(lesson.progress.stage == .explore)
+    #expect(lesson.progress.explorationPresses == 12)
+    #expect(lesson.pressCount == 12)
+    #expect(lesson.press(.space, using: &random) == .ignored)
+    #expect(lesson.press(.letter("A"), isRepeat: true, using: &random) == .ignored)
+    #expect(lesson.pressCount == 12)
+    for letter in ["A", "C", "D", "E"] { _ = lesson.press(.letter(letter), using: &random) }
+    #expect(lesson.progress.stage == .explore)
+    _ = lesson.press(.letter("F"), using: &random)
+    #expect(lesson.progress.stage == .findLetter)
+    #expect(lesson.progress.letterGroup == 0)
+    #expect(lesson.progress.firstTryHistory.isEmpty)
+    #expect(lesson.progress.question?.isValid(for: 0) == true)
+
+    var fresh = KeyboardGameLesson()
+    for letter in ["A", "B", "C", "D", "E", "F", "A", "B", "C", "D", "E"] {
+      _ = fresh.press(.letter(letter), using: &random)
+    }
+    #expect(fresh.progress.stage == .explore)
+    _ = fresh.press(.letter("A"), using: &random)
+    #expect(fresh.progress.stage == .findLetter)
+  }
+
+  @Test func comparisonExpiresOnlyForThePressThatShowedIt() {
+    var random = LessonRandom()
+    var lesson = lesson(for: .findLetter("B"))
+    _ = lesson.press(.letter("D"), using: &random)
+    let firstPress = lesson.pressCount
+    #expect(lesson.pressEffect?.comparedLetter == "D")
+    #expect(lesson.press(.number(1), using: &random) == .ignored)
+    #expect(lesson.pressCount == firstPress)
+    #expect(lesson.pressEffect?.comparedLetter == "D")
+
+    _ = lesson.press(.letter("P"), using: &random)
+    let clearedByOldPress = lesson.clearComparison(afterPress: firstPress)
+    #expect(!clearedByOldPress)
+    #expect(lesson.pressEffect?.comparedLetter == "P")
+    let clearedByLatestPress = lesson.clearComparison(afterPress: lesson.pressCount)
+    #expect(clearedByLatestPress)
+    #expect(lesson.pressEffect == nil)
+    #expect(lesson.progress.question == .findLetter("B"))
+    #expect(lesson.progress.misses == 2)
+
+    _ = lesson.press(.letter("D"), using: &random)
+    _ = lesson.press(.letter("B"), using: &random)
+    #expect(lesson.pressEffect == nil)
+  }
+
+  @Test func findLetterHintsOnSecondMissAndCountsOnlyTheFirstTry() {
+    var random = LessonRandom()
+    var lesson = lesson(for: .findLetter("B"), group: 2)
+    #expect(lesson.progress.question?.prompt == "Find B.")
+    #expect(lesson.press(.number(1), using: &random) == .ignored)
+    #expect(lesson.press(.letter("D"), using: &random) == .changed(speech: "That's D. Find B."))
+    #expect(lesson.progress.misses == 1)
+    #expect(lesson.press(.letter("D"), isRepeat: true, using: &random) == .ignored)
+    #expect(lesson.progress.misses == 1)
+    _ = lesson.press(.letter("D"), using: &random)
+    let play = lesson.progress
+    #expect(play.misses == 2)
+    #expect(play.question == .findLetter("B"))
+    if case .completed(.findLetter("B"), _) = lesson.press(.letter("B"), using: &random) {
+      #expect(lesson.progress.firstTryHistory == [false])
+      #expect(lesson.progress.misses == 0)
+      #expect(lesson.progress.question != play.question)
+    } else {
+      Issue.record("Expected a completed B prompt")
+    }
+  }
+
+  @Test func spellingTracksTheNextLetterAndSpeaksTheCompletedWord() {
+    var random = LessonRandom()
+    var lesson = lesson(for: .spellWord("CAT"))
+    #expect(lesson.press(.arrow(.left), using: &random) == .ignored)
+    #expect(lesson.press(.letter("C"), using: &random) == .changed(speech: "C."))
+    #expect(lesson.progress.typedCount == 1)
+    #expect(lesson.press(.letter("A"), isRepeat: true, using: &random) == .ignored)
+    #expect(lesson.press(.letter("D"), using: &random) == .changed(speech: nil))
+    #expect(lesson.progress.typedCount == 1)
+    #expect(lesson.pressEffect == .retry)
+    let wrongPress = lesson.pressCount
+    #expect(lesson.press(.letter("D"), using: &random) == .changed(speech: nil))
+    #expect(lesson.pressCount == wrongPress + 1)
+    #expect(lesson.press(.letter("A"), using: &random) == .changed(speech: "A."))
+    #expect(lesson.pressEffect == nil)
+    #expect(
+      lesson.press(.letter("T"), using: &random) == .completed(.spellWord("CAT"), speech: "T. Cat.")
+    )
+    #expect(lesson.progress.firstTryHistory == [false])
+    #expect(lesson.progress.typedCount == 0)
+    #expect(lesson.progress.question != .spellWord("CAT"))
+  }
+
+  @Test func matchWordStaysSilentUntilTheCorrectNumber() {
+    var random = LessonRandom()
+    let question = KeyboardGameQuestion.matchWord("CAT", choices: ["DOG", "CAT", "PIG"])
+    var lesson = lesson(for: question)
+    #expect(question.prompt == nil)
+    #expect(lesson.press(.letter("C"), using: &random) == .ignored)
+    #expect(lesson.press(.number(0), using: &random) == .ignored)
+    #expect(lesson.press(.number(2), isRepeat: true, using: &random) == .ignored)
+    #expect(lesson.progress.fadedChoices == nil)
+    #expect(lesson.press(.number(1), using: &random) == .changed(speech: nil))
+    #expect(lesson.progress.fadedChoices == [1])
+    #expect(lesson.press(.number(3), using: &random) == .changed(speech: nil))
+    #expect(lesson.press(.space, using: &random) == .ignored)
+    #expect(lesson.progress.fadedChoices == [1, 3])
+    #expect(lesson.progress.question == question)
+    #expect(lesson.press(.number(2), using: &random) == .completed(question, speech: "Cat."))
+    #expect(lesson.progress.fadedChoices == nil)
+    #expect(lesson.progress.firstTryHistory == [false])
+  }
+
+  @Test func savedFadesMustBelongToAnIncorrectChoiceInAValidRound() {
+    let question = KeyboardGameQuestion.matchWord("CAT", choices: ["DOG", "CAT", "PIG"])
+    var progress = KeyboardGameProgress(stage: .matchWord, question: question, fadedChoices: [1])
+    #expect(progress.isValid)
+    progress.fadedChoices = [2]
+    #expect(!progress.isValid)
+    progress.fadedChoices = [Int.min]
+    #expect(!progress.isValid)
+    progress.question = .matchWord("CAT", choices: [])
+    #expect(!progress.isValid)
+  }
+
+  @Test(arguments: [
+    KeyboardGameInstruction.space, .arrow(.up), .letter("M"), .word("CAT"),
+  ])
+  func readAndDoReactsAndSpeaksOnlyAfterTheInstruction(instruction: KeyboardGameInstruction) {
+    var random = LessonRandom()
+    let question = KeyboardGameQuestion.readAndDo(instruction, picture: "DOG")
+    var lesson = lesson(for: question)
+    #expect(question.prompt == nil)
+    #expect(lesson.press(nil, using: &random) == .ignored)
+    #expect(lesson.press(.number(1), using: &random) == .ignored)
+    #expect(lesson.press(.arrow(.right), using: &random) == .changed(speech: nil))
+    #expect(lesson.progress.typedCount == 0)
+    #expect(lesson.pressEffect == .retry)
+    for (offset, key) in instruction.answer.dropLast().enumerated() {
+      #expect(lesson.press(key, using: &random) == .changed(speech: nil))
+      #expect(lesson.progress.typedCount == offset + 1)
+      #expect(lesson.pressEffect == nil)
+    }
+    #expect(
+      lesson.press(instruction.answer.last, using: &random)
+        == .completed(question, speech: instruction.spoken))
+    #expect(lesson.progress.firstTryHistory == [false])
+  }
+
+  @Test func firstTryAnswersAdvanceThroughGroupsAndEveryStage() {
+    let ready = Array(repeating: true, count: 7) + [false, false]
+    let steps: [(KeyboardGameQuestion, Int, KeyboardGameStage, Int)] = [
+      (.findLetter("S"), 0, .findLetter, 1),
+      (.findLetter("M"), 1, .findLetter, 2),
+      (.findLetter("E"), 2, .findLetter, 3),
+      (.findLetter("J"), 3, .spellWord, 3),
+      (.spellWord("CAT"), 3, .matchWord, 3),
+      (.matchWord("CAT", choices: ["CAT", "DOG", "PIG"]), 3, .readAndDo, 3),
+    ]
+    var random = LessonRandom()
+    for (question, group, nextStage, nextGroup) in steps {
+      var lesson = lesson(for: question, group: group, firstTryHistory: ready)
+      complete(question, in: &lesson, using: &random)
+      #expect(lesson.progress.stage == nextStage)
+      #expect(lesson.progress.letterGroup == nextGroup)
+      #expect(lesson.progress.firstTryHistory.isEmpty)
+      if nextStage == .matchWord, case .matchWord(let word, _) = lesson.progress.question {
+        #expect(word != "CAT")
+      }
+    }
+  }
+
+  @Test func lowFirstTryAccuracyStepsBackOneAndNeverReturnsToExplore() {
+    let struggling = [true, true] + Array(repeating: false, count: 7)
+    let steps: [(KeyboardGameQuestion, Int, KeyboardGameStage, Int)] = [
+      (.readAndDo(.space, picture: "CAT"), 3, .matchWord, 3),
+      (.matchWord("CAT", choices: ["CAT", "DOG", "PIG"]), 3, .spellWord, 3),
+      (.spellWord("CAT"), 3, .findLetter, 3),
+      (.findLetter("J"), 3, .findLetter, 2),
+      (.findLetter("S"), 0, .findLetter, 0),
+    ]
+    var random = LessonRandom()
+    for (question, group, nextStage, nextGroup) in steps {
+      var lesson = lesson(for: question, group: group, firstTryHistory: struggling)
+      complete(question, in: &lesson, using: &random)
+      #expect(lesson.progress.stage == nextStage)
+      #expect(lesson.progress.letterGroup == nextGroup)
+      #expect(lesson.progress.firstTryHistory.count == (group == 0 ? 10 : 0))
+    }
+  }
+
+  @Test func firstTryHistoryUsesOnlyTheMostRecentTenCompletedRounds() {
+    let middle = [false, false, true, true, true, true, true, true, true, false]
+    var random = LessonRandom()
+    var lesson = lesson(for: .findLetter("S"), group: 0, firstTryHistory: middle)
+    _ = lesson.press(.letter("D"), using: &random)
+    #expect(lesson.progress.firstTryHistory == middle)
+    _ = lesson.press(.letter("S"), using: &random)
+    #expect(lesson.progress.firstTryHistory == Array(middle.dropFirst()) + [false])
+    #expect(lesson.progress.letterGroup == 0)
+    if let next = lesson.progress.question {
+      complete(next, in: &lesson, using: &random)
+    }
+    #expect(lesson.progress.letterGroup == 1)
+    #expect(lesson.progress.firstTryHistory.isEmpty)
+  }
+
+  @Test func laterGroupsMixInEarlierLetters() {
+    var random = LessonRandom()
+    var lesson = lesson(for: .findLetter("J"), group: 3)
+    var earlier = 0
+    for _ in 0..<120 {
+      guard case .findLetter(let letter) = lesson.progress.question else {
+        Issue.record("Expected a letter question")
+        return
+      }
+      if !KeyboardGamePicture.groups[3].contains(letter) { earlier += 1 }
+      // Each round has a miss, so reset the window each time to stay in this group.
+      _ = lesson.press(.letter(letter == "A" ? "B" : "A"), using: &random)
+      _ = lesson.press(.letter(letter), using: &random)
+      var saved = lesson.progress
+      saved.firstTryHistory = []
+      lesson = KeyboardGameLesson(progress: saved)
+    }
+    #expect((18...42).contains(earlier))
+  }
+
+  @Test func picturesCoverTheAlphabetAndAllWords() {
+    let alphabet = Set(KeyboardGamePicture.alphabet)
+    let letterPictures = KeyboardGamePicture.letterPictures
+    let words = KeyboardGamePicture.words
+    #expect(
+      KeyboardGamePicture.groups.map { $0.joined() } == ["SATPIN", "MDGOCK", "EURHBFL", "JVWXYZQ"])
+    #expect(Set(letterPictures.keys) == alphabet)
+    #expect(words.count == 40)
+    #expect(Set(words.map(\.emoji)).count == words.count)
+    #expect(Set(words.map(\.word)).count == words.count)
+    for entry in Array(letterPictures.values) + words {
+      #expect(!entry.word.isEmpty && entry.word.allSatisfy { alphabet.contains(String($0)) })
+      #expect(
+        entry.emoji.count == 1 && entry.emoji.unicodeScalars.contains { $0.properties.isEmoji })
+    }
+    for (letter, picture) in letterPictures {
+      #expect(letter == "X" ? picture.word == "FOX" : picture.word.hasPrefix(letter))
+    }
+    #expect(words.allSatisfy { $0.word.count == 3 })
+  }
+
+  @Test func generatedMatchChoicesHaveThreeDistinctPictures() {
+    var random = LessonRandom()
+    var lesson = lesson(for: .matchWord("CAT", choices: ["CAT", "DOG", "PIG"]))
+    for _ in 0..<50 {
+      guard case .matchWord(let word, let choices) = lesson.progress.question,
+        let answer = choices.firstIndex(of: word)
+      else {
+        Issue.record("Expected a match with the answer among its choices")
+        return
+      }
+      #expect(choices.count == 3)
+      #expect(Set(choices.compactMap { KeyboardGamePicture.wordsByName[$0]?.emoji }).count == 3)
+      let different = choices.indices.first { $0 != answer } ?? 0
+      _ = lesson.press(.number(different + 1), using: &random)
+      _ = lesson.press(.number(answer + 1), using: &random)
+      var saved = lesson.progress
+      saved.firstTryHistory = []
+      lesson = KeyboardGameLesson(progress: saved)
+    }
+  }
+
+  private func lesson(
+    for question: KeyboardGameQuestion, group: Int = 3, firstTryHistory: [Bool] = []
+  ) -> KeyboardGameLesson {
+    KeyboardGameLesson(
+      progress: .init(
+        stage: question.stage, letterGroup: group, firstTryHistory: firstTryHistory,
+        question: question))
+  }
+
+  private func complete(
+    _ question: KeyboardGameQuestion, in lesson: inout KeyboardGameLesson,
+    using random: inout LessonRandom
+  ) {
+    let keys: [KeyboardGameKey]
+    switch question {
+    case .explore(let letter), .findLetter(let letter): keys = [.letter(letter)]
+    case .spellWord(let word): keys = word.map { .letter(String($0)) }
+    case .matchWord(let word, let choices):
+      keys = choices.firstIndex(of: word).map { [.number($0 + 1)] } ?? []
+    case .readAndDo(let instruction, _): keys = instruction.answer
+    }
+    for key in keys { _ = lesson.press(key, using: &random) }
+  }
+}
+
+struct LessonRandom: RandomNumberGenerator {
+  private var state: UInt64 = 753
+
+  mutating func next() -> UInt64 {
+    state = 2_862_933_555_777_941_757 &* state &+ 3_037_000_493
+    return state
+  }
+}
