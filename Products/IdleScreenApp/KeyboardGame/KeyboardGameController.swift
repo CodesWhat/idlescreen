@@ -145,9 +145,9 @@ final class KeyboardGameController {
         self.didBecomeActive()
         return
       }
-      NSApp.activate()
+      NSApp.activate(ignoringOtherApps: true)
       try? await Task.sleep(for: .milliseconds(250))
-      if retry && !Task.isCancelled && !NSApp.isActive { NSApp.activate() }
+      if retry && !Task.isCancelled && !NSApp.isActive { Self.reopenApp() }
       try? await Task.sleep(for: .milliseconds(1750))
       guard !Task.isCancelled else { return }
       if NSApp.isActive { self.didBecomeActive() } else { self.close() }
@@ -243,6 +243,15 @@ final class KeyboardGameController {
     previousApp = nil
     previousWindow = nil
     if returnsToCompanion { presentationChanged() }
+  }
+
+  /// macOS can refuse a background app that activates itself. Opening the app again,
+  /// like a click on its Dock icon, brings it forward.
+  private static func reopenApp() {
+    let configuration = NSWorkspace.OpenConfiguration()
+    configuration.activates = true
+    configuration.addsToRecentItems = false
+    NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
   }
 
   private static var uptime: TimeInterval { ProcessInfo.processInfo.systemUptime }

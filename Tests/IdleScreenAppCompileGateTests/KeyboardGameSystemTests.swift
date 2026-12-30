@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import Combine
 import Testing
 
 @MainActor
@@ -240,11 +241,82 @@ struct KeyboardGameSystemTests {
     play.speakPrompt()
     play.press(.letter("D"))
     #expect(!play.display.showKeyboard)
+    #expect(play.display.pressEffect?.comparedLetter == "D")
     play.press(.letter("P"))
     #expect(play.display.showKeyboard)
+    #expect(play.display.pressEffect?.comparedLetter == "P")
     #expect(speech.lines == ["Find S.", "That's D. Find S.", "That's P. Find S."])
     play.close()
     #expect(speech.didStop)
+  }
+
+  @Test func invitationSpeaksAndTheFirstAndSecondAPressesBothChangeTheDisplay() {
+    let speech = RecordedKeyboardGameSpeech()
+    let play = KeyboardGamePlay(preferences: KeyboardGamePreferences(), speech: speech)
+    defer { play.close() }
+    play.speakPrompt()
+    #expect(play.display.question == nil)
+    #expect(play.display.pressCount == 0)
+    #expect(speech.lines == ["Press a letter."])
+
+    let invitation = play.display
+    play.press(nil)
+    play.press(.number(1))
+    #expect(play.display == invitation)
+    #expect(speech.lines == ["Press a letter."])
+
+    play.press(.letter("A"))
+    #expect(play.display.question == .explore("A"))
+    #expect(play.display.pressEffect == .explore)
+    #expect(play.display.pressCount == 1)
+    play.press(.letter("A"))
+    #expect(play.display.question == .explore("A"))
+    #expect(play.display.pressEffect == .explore)
+    #expect(play.display.pressCount == 2)
+    #expect(speech.lines == ["Press a letter.", "A. Apple.", "A. Apple."])
+  }
+
+  @Test func fadedChoicesSurviveResumeAndStayFadedDuringCelebration() throws {
+    let suite = try #require(
+      UserDefaults(suiteName: "com.idlescreen.game-tests.\(UUID().uuidString)"))
+    let preferences = KeyboardGamePreferences(defaults: suite)
+    let question = KeyboardGameQuestion.matchWord("CAT", choices: ["DOG", "CAT", "PIG"])
+    preferences.saveProgress(.init(stage: .matchWord, question: question))
+    let speech = RecordedKeyboardGameSpeech()
+    let play = KeyboardGamePlay(preferences: preferences, speech: speech)
+    play.speakPrompt()
+    play.press(.number(1))
+    #expect(play.display.fadedChoices == [1])
+    #expect(speech.lines.isEmpty)
+    play.close()
+
+    let resumed = KeyboardGamePlay(preferences: preferences, speech: speech)
+    defer { resumed.close() }
+    #expect(resumed.display.fadedChoices == [1])
+    resumed.press(.number(2))
+    #expect(resumed.display.celebrating)
+    #expect(resumed.display.fadedChoices == [1])
+    #expect(preferences.loadProgress().fadedChoices == nil)
+    #expect(speech.lines == ["Cat."])
+  }
+
+  @Test(.timeLimit(.minutes(1))) func comparisonClearsWithoutAnotherPress() async throws {
+    let suite = try #require(
+      UserDefaults(suiteName: "com.idlescreen.game-tests.\(UUID().uuidString)"))
+    let preferences = KeyboardGamePreferences(defaults: suite)
+    preferences.saveProgress(.init(stage: .findLetter, question: .findLetter("S")))
+    let play = KeyboardGamePlay(preferences: preferences, speech: SilentKeyboardGameSpeech())
+    defer { play.close() }
+    let clock = ContinuousClock()
+    let start = clock.now
+    play.press(.letter("D"))
+    #expect(play.display.pressEffect?.comparedLetter == "D")
+    for await display in play.$display.values where display.pressEffect == nil {
+      #expect(start.duration(to: clock.now) >= .milliseconds(1_500))
+      #expect(display.question == .findLetter("S"))
+      return
+    }
+    Issue.record("The comparison did not clear.")
   }
 }
 

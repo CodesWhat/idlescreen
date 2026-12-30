@@ -7,6 +7,7 @@ struct KeyboardGameProgress: Codable, Equatable {
   var question: KeyboardGameQuestion?
   var misses = 0
   var typedCount = 0
+  var fadedChoices: Set<Int>?
 
   var isValid: Bool {
     guard KeyboardGamePicture.groups.indices.contains(letterGroup),
@@ -15,8 +16,11 @@ struct KeyboardGameProgress: Codable, Equatable {
       firstTryHistory.count <= 10, (0...2).contains(misses), typedCount >= 0
     else { return false }
     guard let question else { return self == Self() }
-    return question.stage == stage && question.isValid(for: letterGroup)
-      && typedCount < question.length
+    guard question.stage == stage, question.isValid(for: letterGroup), typedCount < question.length
+    else { return false }
+    guard let fadedChoices else { return true }
+    guard case .matchWord(let word, let choices) = question else { return false }
+    return fadedChoices.allSatisfy { (1...choices.count).contains($0) && choices[$0 - 1] != word }
   }
 }
 
@@ -26,8 +30,26 @@ enum KeyboardGameFeedback: Equatable {
   case completed(KeyboardGameQuestion, speech: String?)
 }
 
+enum KeyboardGamePressEffect: Equatable {
+  case explore
+  case compare(String)
+  case retry
+
+  var comparedLetter: String? {
+    if case .compare(let letter) = self { return letter }
+    return nil
+  }
+}
+
 struct KeyboardGameLesson {
   private(set) var progress: KeyboardGameProgress
+  private(set) var pressCount = 0
+  private(set) var pressEffect: KeyboardGamePressEffect?
+
+  var openingPrompt: String? {
+    guard let question = progress.question else { return "Press a letter." }
+    return question.prompt
+  }
 
   init(progress: KeyboardGameProgress = .init()) {
     self.progress = progress.isValid ? progress : .init()
@@ -37,37 +59,52 @@ struct KeyboardGameLesson {
     _ key: KeyboardGameKey?, isRepeat: Bool = false, using random: inout some RandomNumberGenerator
   ) -> KeyboardGameFeedback {
     guard !isRepeat, let key else { return .ignored }
+    if case .letter(let letter) = key, !KeyboardGamePicture.alphabet.contains(letter) {
+      return .ignored
+    }
     if progress.stage == .explore { return explore(key, using: &random) }
     guard let question = progress.question else { return .ignored }
 
     switch (question, key) {
     case (.findLetter(let target), .letter(let letter)):
       if letter == target { return complete(question, using: &random) }
-      return miss("That's \(letter). Find \(target).")
+      return miss("That's \(letter). Find \(target).", effect: .compare(letter))
     case (.spellWord(let word), .letter(let letter)):
-      guard letter == String(Array(word)[progress.typedCount]) else { return miss() }
+      guard letter == String(Array(word)[progress.typedCount]) else { return miss(effect: .retry) }
       progress.typedCount += 1
       if progress.typedCount == word.count {
         let spoken = KeyboardGamePicture.wordsByName[word]?.spokenName ?? word
         return complete(question, speech: "\(letter). \(spoken).", using: &random)
       }
+      recordPress()
       return .changed(speech: "\(letter).")
     case (.matchWord(let word, let choices), .number(let number)) where (1...3).contains(number):
-      guard choices[number - 1] == word else { return miss() }
+      guard choices[number - 1] == word else {
+        progress.fadedChoices = (progress.fadedChoices ?? []).union([number])
+        return miss()
+      }
       let spoken = KeyboardGamePicture.wordsByName[word]?.spokenName ?? word
       return complete(question, speech: "\(spoken).", using: &random)
     case (.readAndDo(let instruction, _), .letter),
       (.readAndDo(let instruction, _), .space),
       (.readAndDo(let instruction, _), .arrow):
       let answer = instruction.answer
-      guard key == answer[progress.typedCount] else { return miss() }
+      guard key == answer[progress.typedCount] else { return miss(effect: .retry) }
       progress.typedCount += 1
-      return progress.typedCount == answer.count
-        ? complete(question, speech: instruction.spoken, using: &random)
-        : .changed(speech: nil)
+      if progress.typedCount == answer.count {
+        return complete(question, speech: instruction.spoken, using: &random)
+      }
+      recordPress()
+      return .changed(speech: nil)
     default:
       return .ignored
     }
+  }
+
+  mutating func clearComparison(afterPress count: Int) -> Bool {
+    guard count == pressCount, pressEffect?.comparedLetter != nil else { return false }
+    pressEffect = nil
+    return true
   }
 
   private mutating func explore(
@@ -75,6 +112,7 @@ struct KeyboardGameLesson {
   ) -> KeyboardGameFeedback {
     guard case .letter(let letter) = key, let picture = KeyboardGamePicture.letterPictures[letter]
     else { return .ignored }
+    recordPress(.explore)
     progress.question = .explore(letter)
     progress.explorationPresses = min(12, progress.explorationPresses + 1)
     progress.exploredLetters.insert(letter)
@@ -87,7 +125,15 @@ struct KeyboardGameLesson {
     return .completed(.explore(letter), speech: withNextPrompt(speech))
   }
 
-  private mutating func miss(_ speech: String? = nil) -> KeyboardGameFeedback {
+  private mutating func recordPress(_ effect: KeyboardGamePressEffect? = nil) {
+    pressCount += 1
+    pressEffect = effect
+  }
+
+  private mutating func miss(
+    _ speech: String? = nil, effect: KeyboardGamePressEffect? = nil
+  ) -> KeyboardGameFeedback {
+    recordPress(effect)
     progress.misses = min(2, progress.misses + 1)
     return .changed(speech: speech)
   }
@@ -96,6 +142,7 @@ struct KeyboardGameLesson {
     _ question: KeyboardGameQuestion, speech: String? = nil,
     using random: inout some RandomNumberGenerator
   ) -> KeyboardGameFeedback {
+    recordPress()
     progress.firstTryHistory = Array((progress.firstTryHistory + [progress.misses == 0]).suffix(10))
     advanceIfEarned()
     nextQuestion(using: &random)
@@ -135,6 +182,7 @@ struct KeyboardGameLesson {
   private mutating func nextQuestion(using random: inout some RandomNumberGenerator) {
     progress.misses = 0
     progress.typedCount = 0
+    progress.fadedChoices = nil
     let words = KeyboardGamePicture.words
     let previous = progress.question
     switch progress.stage {

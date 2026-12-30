@@ -9,6 +9,7 @@ final class KeyboardGamePlay: ObservableObject {
   private var lesson: KeyboardGameLesson
   private var random = SystemRandomNumberGenerator()
   private var celebration: Task<Void, Never>?
+  private var comparison: Task<Void, Never>?
 
   init(preferences: KeyboardGamePreferences, speech: any KeyboardGameSpeech) {
     self.preferences = preferences
@@ -18,7 +19,7 @@ final class KeyboardGamePlay: ObservableObject {
   }
 
   func speakPrompt() {
-    if let prompt = lesson.progress.question?.prompt { speech.say(prompt) }
+    if let prompt = lesson.openingPrompt { speech.say(prompt) }
   }
 
   func press(_ key: KeyboardGameKey?) {
@@ -28,9 +29,15 @@ final class KeyboardGamePlay: ObservableObject {
       return
     case .changed(let line):
       refresh()
+      scheduleComparisonClear()
       if let line { speech.say(line) }
     case .completed(let question, let line):
-      display = KeyboardGameDisplay(question: question, celebrating: true)
+      comparison?.cancel()
+      comparison = nil
+      display = KeyboardGameDisplay(
+        question: question, typedCount: question.length, celebrating: true,
+        pressCount: lesson.pressCount, pressEffect: lesson.pressEffect,
+        fadedChoices: display.fadedChoices)
       if let line { speech.say(line) }
       celebration = Task { [weak self] in
         try? await Task.sleep(for: .milliseconds(450))
@@ -44,13 +51,25 @@ final class KeyboardGamePlay: ObservableObject {
   func close() {
     celebration?.cancel()
     celebration = nil
+    comparison?.cancel()
+    comparison = nil
     speech.stop()
   }
 
   private func refresh() {
-    let progress = lesson.progress
-    display = KeyboardGameDisplay(
-      question: progress.question, typedCount: progress.typedCount,
-      showKeyboard: progress.stage == .findLetter && progress.misses >= 2)
+    display = KeyboardGameDisplay(lesson: lesson)
+  }
+
+  private func scheduleComparisonClear() {
+    comparison?.cancel()
+    comparison = nil
+    guard lesson.pressEffect?.comparedLetter != nil else { return }
+    let press = lesson.pressCount
+    comparison = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(1_500))
+      guard !Task.isCancelled, let self else { return }
+      if lesson.clearComparison(afterPress: press) { refresh() }
+      comparison = nil
+    }
   }
 }

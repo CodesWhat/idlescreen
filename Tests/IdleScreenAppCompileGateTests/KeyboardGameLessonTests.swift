@@ -9,8 +9,10 @@ struct KeyboardGameLessonTests {
     for _ in 0..<11 { _ = lesson.press(.letter("B"), using: &random) }
     #expect(lesson.progress.stage == .explore)
     #expect(lesson.progress.explorationPresses == 12)
+    #expect(lesson.pressCount == 12)
     #expect(lesson.press(.space, using: &random) == .ignored)
     #expect(lesson.press(.letter("A"), isRepeat: true, using: &random) == .ignored)
+    #expect(lesson.pressCount == 12)
     for letter in ["A", "C", "D", "E"] { _ = lesson.press(.letter(letter), using: &random) }
     #expect(lesson.progress.stage == .explore)
     _ = lesson.press(.letter("F"), using: &random)
@@ -26,6 +28,31 @@ struct KeyboardGameLessonTests {
     #expect(fresh.progress.stage == .explore)
     _ = fresh.press(.letter("A"), using: &random)
     #expect(fresh.progress.stage == .findLetter)
+  }
+
+  @Test func comparisonExpiresOnlyForThePressThatShowedIt() {
+    var random = LessonRandom()
+    var lesson = lesson(for: .findLetter("B"))
+    _ = lesson.press(.letter("D"), using: &random)
+    let firstPress = lesson.pressCount
+    #expect(lesson.pressEffect?.comparedLetter == "D")
+    #expect(lesson.press(.number(1), using: &random) == .ignored)
+    #expect(lesson.pressCount == firstPress)
+    #expect(lesson.pressEffect?.comparedLetter == "D")
+
+    _ = lesson.press(.letter("P"), using: &random)
+    let clearedByOldPress = lesson.clearComparison(afterPress: firstPress)
+    #expect(!clearedByOldPress)
+    #expect(lesson.pressEffect?.comparedLetter == "P")
+    let clearedByLatestPress = lesson.clearComparison(afterPress: lesson.pressCount)
+    #expect(clearedByLatestPress)
+    #expect(lesson.pressEffect == nil)
+    #expect(lesson.progress.question == .findLetter("B"))
+    #expect(lesson.progress.misses == 2)
+
+    _ = lesson.press(.letter("D"), using: &random)
+    _ = lesson.press(.letter("B"), using: &random)
+    #expect(lesson.pressEffect == nil)
   }
 
   @Test func findLetterHintsOnSecondMissAndCountsOnlyTheFirstTry() {
@@ -59,7 +86,12 @@ struct KeyboardGameLessonTests {
     #expect(lesson.press(.letter("A"), isRepeat: true, using: &random) == .ignored)
     #expect(lesson.press(.letter("D"), using: &random) == .changed(speech: nil))
     #expect(lesson.progress.typedCount == 1)
+    #expect(lesson.pressEffect == .retry)
+    let wrongPress = lesson.pressCount
+    #expect(lesson.press(.letter("D"), using: &random) == .changed(speech: nil))
+    #expect(lesson.pressCount == wrongPress + 1)
     #expect(lesson.press(.letter("A"), using: &random) == .changed(speech: "A."))
+    #expect(lesson.pressEffect == nil)
     #expect(
       lesson.press(.letter("T"), using: &random) == .completed(.spellWord("CAT"), speech: "T. Cat.")
     )
@@ -76,10 +108,28 @@ struct KeyboardGameLessonTests {
     #expect(lesson.press(.letter("C"), using: &random) == .ignored)
     #expect(lesson.press(.number(0), using: &random) == .ignored)
     #expect(lesson.press(.number(2), isRepeat: true, using: &random) == .ignored)
+    #expect(lesson.progress.fadedChoices == nil)
     #expect(lesson.press(.number(1), using: &random) == .changed(speech: nil))
+    #expect(lesson.progress.fadedChoices == [1])
+    #expect(lesson.press(.number(3), using: &random) == .changed(speech: nil))
+    #expect(lesson.press(.space, using: &random) == .ignored)
+    #expect(lesson.progress.fadedChoices == [1, 3])
     #expect(lesson.progress.question == question)
     #expect(lesson.press(.number(2), using: &random) == .completed(question, speech: "Cat."))
+    #expect(lesson.progress.fadedChoices == nil)
     #expect(lesson.progress.firstTryHistory == [false])
+  }
+
+  @Test func savedFadesMustBelongToAnIncorrectChoiceInAValidRound() {
+    let question = KeyboardGameQuestion.matchWord("CAT", choices: ["DOG", "CAT", "PIG"])
+    var progress = KeyboardGameProgress(stage: .matchWord, question: question, fadedChoices: [1])
+    #expect(progress.isValid)
+    progress.fadedChoices = [2]
+    #expect(!progress.isValid)
+    progress.fadedChoices = [Int.min]
+    #expect(!progress.isValid)
+    progress.question = .matchWord("CAT", choices: [])
+    #expect(!progress.isValid)
   }
 
   @Test(arguments: [
@@ -94,8 +144,11 @@ struct KeyboardGameLessonTests {
     #expect(lesson.press(.number(1), using: &random) == .ignored)
     #expect(lesson.press(.arrow(.right), using: &random) == .changed(speech: nil))
     #expect(lesson.progress.typedCount == 0)
-    for key in instruction.answer.dropLast() {
+    #expect(lesson.pressEffect == .retry)
+    for (offset, key) in instruction.answer.dropLast().enumerated() {
       #expect(lesson.press(key, using: &random) == .changed(speech: nil))
+      #expect(lesson.progress.typedCount == offset + 1)
+      #expect(lesson.pressEffect == nil)
     }
     #expect(
       lesson.press(instruction.answer.last, using: &random)

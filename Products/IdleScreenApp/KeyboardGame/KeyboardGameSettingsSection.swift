@@ -34,6 +34,8 @@ struct KeyboardGameSettingsSection: View {
         "The game opens only while IdleScreen is running. The Mac stays unlocked while you play."
       )
       .foregroundStyle(DesignPalette.ink2)
+      Text("The first lessons use a voice, so keep your Mac’s sound on.")
+        .foregroundStyle(DesignPalette.ink2)
       Text("To exit, hold Control, Option and Command, then press K.")
         .foregroundStyle(DesignPalette.ink2)
       if preferences.hasAccessibilityAccess {

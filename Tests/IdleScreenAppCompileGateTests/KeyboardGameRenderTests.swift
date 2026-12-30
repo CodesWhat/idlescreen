@@ -7,6 +7,23 @@ import SwiftUI
   @MainActor
   @Suite("Keyboard game offscreen views")
   struct KeyboardGameRenderTests {
+    @Test func invitationLooksDifferentFromTheFirstA() throws {
+      let size = try #require(KeyboardGameRenderFixture.sizes.first)
+      let invitation = try KeyboardGameRenderFixture.invitation.render(size: size)
+      let firstA = try KeyboardGameRenderFixture.explore.render(size: size)
+      #expect(invitation.tiffRepresentation != firstA.tiffRepresentation)
+    }
+
+    @Test func reduceMotionUsesOpacityWithNoOffset() {
+      let movement = KeyboardGamePulse(pressCount: 1, active: true, size: 100, reduceMotion: false)
+      let reduced = KeyboardGamePulse(pressCount: 1, active: true, size: 100, reduceMotion: true)
+      #expect(movement.appearance(at: 1).offset < 0)
+      #expect(movement.appearance(at: 1).opacity == 1)
+      #expect(reduced.appearance(at: 1).offset == 0)
+      #expect(reduced.appearance(at: 1).opacity < 1)
+      #expect(reduced.appearance(at: 0).opacity == 1)
+    }
+
     @Test(arguments: KeyboardGameRenderFixture.allCases)
     func viewsFitBothDisplaySizes(fixture: KeyboardGameRenderFixture) throws {
       for size in KeyboardGameRenderFixture.sizes {
@@ -25,6 +42,7 @@ import SwiftUI
 #endif
 
 enum KeyboardGameRenderFixture: String, CaseIterable {
+  case invitation, findLetterWrong, matchWordWrong, typeCatHalfway, settingsVoice
   case explore, findLetter, spellWord, readAndDo
   case matchWordWithoutAccessibility, matchWordWithAccessibility
   case settingsWithoutAccessibility, settingsWithAccessibility
@@ -35,8 +53,12 @@ enum KeyboardGameRenderFixture: String, CaseIterable {
   private var content: some View {
     Group {
       switch self {
+      case .invitation:
+        KeyboardGameView(display: .init(lesson: KeyboardGameLesson()))
       case .explore:
-        KeyboardGameView(display: .init(question: .explore("B")))
+        KeyboardGameView(display: display(after: [.letter("A")]))
+      case .findLetterWrong:
+        KeyboardGameView(display: display(for: .findLetter("B"), after: [.letter("D")]))
       case .findLetter:
         KeyboardGameView(display: .init(question: .findLetter("B"), showKeyboard: true))
       case .spellWord:
@@ -44,9 +66,16 @@ enum KeyboardGameRenderFixture: String, CaseIterable {
       case .matchWordWithoutAccessibility, .matchWordWithAccessibility:
         KeyboardGameView(
           display: .init(question: .matchWord("LEG", choices: ["EAR", "LEG", "GEM"])))
+      case .matchWordWrong:
+        KeyboardGameView(
+          display: display(
+            for: .matchWord("CAT", choices: ["DOG", "CAT", "PIG"]), after: [.number(1)]))
       case .readAndDo:
         KeyboardGameView(display: .init(question: .readAndDo(.space, picture: "FOX")))
-      case .settingsWithoutAccessibility, .settingsWithAccessibility:
+      case .typeCatHalfway:
+        KeyboardGameView(
+          display: display(for: .readAndDo(.word("CAT"), picture: "CAT"), after: [.letter("C")]))
+      case .settingsWithoutAccessibility, .settingsWithAccessibility, .settingsVoice:
         let hasAccess = self == .settingsWithAccessibility
         KeyboardGameSettingsSection(
           preferences: testPreferences(hasAccess: hasAccess), play: {}, screenSaverDelay: { 600 },
@@ -57,6 +86,16 @@ enum KeyboardGameRenderFixture: String, CaseIterable {
         .background(DesignPalette.surface)
       }
     }
+  }
+
+  private func display(
+    for question: KeyboardGameQuestion? = nil, after keys: [KeyboardGameKey]
+  ) -> KeyboardGameDisplay {
+    var lesson = KeyboardGameLesson(
+      progress: question.map { .init(stage: $0.stage, letterGroup: 3, question: $0) } ?? .init())
+    var random = LessonRandom()
+    for key in keys { _ = lesson.press(key, using: &random) }
+    return KeyboardGameDisplay(lesson: lesson)
   }
 
   @MainActor
