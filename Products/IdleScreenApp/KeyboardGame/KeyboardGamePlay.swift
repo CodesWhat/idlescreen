@@ -321,7 +321,7 @@ extension KeyboardGamePlay {
     if state.round.counted < state.round.target {
       state.round.counted += 1
       speech.enqueue([KeyboardGameNumberPlay.name(state.round.counted)])
-    } else if !state.round.demonstration && display.revealKey {
+    } else if state.round.demonstration || display.revealKey {
       return
     }
     if state.round.counted == state.round.target {

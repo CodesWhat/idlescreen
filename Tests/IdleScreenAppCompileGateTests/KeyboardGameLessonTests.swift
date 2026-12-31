@@ -364,6 +364,28 @@ struct KeyboardGameLessonTests {
     #expect(words.allSatisfy { $0.word.count == 3 })
   }
 
+  @Test func pictureMatchingChecksBeyondTheFirstLetterAfterIndependentSuccess() {
+    var random = LessonRandom()
+    let question = KeyboardGameQuestion.matchWord("CAT", choices: ["CAT", "DOG", "PIG"])
+    let cases = [
+      ([true, true], 1), ([true, true, true], 2), ([false, true, true, true], 2),
+      ([true, true, true, false, false], 1),
+    ]
+    for (history, expected) in cases {
+      for _ in 0..<40 {
+        var lesson = lesson(for: question, firstTryHistory: history)
+        complete(question, in: &lesson, using: &random)
+        guard case .matchWord(let target, let choices) = lesson.progress.question else {
+          Issue.record("Expected a picture match")
+          return
+        }
+        #expect(target != "CAT" && lesson.progress.isValid)
+        let matches = choices.filter { $0.first == target.first }
+        #expect(matches.count == expected)
+      }
+    }
+  }
+
   @Test func generatedMatchChoicesHaveThreeDistinctPictures() {
     var random = LessonRandom()
     var lesson = lesson(for: .matchWord("CAT", choices: ["CAT", "DOG", "PIG"]))

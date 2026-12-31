@@ -264,6 +264,33 @@ struct KeyboardGameLesson {
     }
   }
 
+  private func pictureMatch(
+    after previous: KeyboardGameQuestion?, using random: inout some RandomNumberGenerator
+  ) -> KeyboardGameQuestion? {
+    let words = KeyboardGamePicture.words.map(\.word)
+    let practiced = progress.firstTryHistory.suffix(5).filter { $0 }.count >= 4
+    let families = Dictionary(grouping: words, by: { $0.prefix(1) })
+    let candidates = words.filter { word in
+      if practiced && (families[word.prefix(1)]?.count ?? 0) < 2 { return false }
+      switch previous {
+      case .matchWord(let last, _), .spellWord(let last): return word != last
+      default: return true
+      }
+    }
+    guard let target = candidates.randomElement(using: &random) else { return nil }
+    let others = words.filter { $0.first != target.first }.shuffled(using: &random)
+    let similar = families[target.prefix(1)]?.filter { $0 != target } ?? []
+    let near = similar.filter {
+      $0.dropFirst().first == target.dropFirst().first || $0.last == target.last
+    }
+    var choices = [target]
+    if practiced, let foil = (near.isEmpty ? similar : near).randomElement(using: &random) {
+      choices.append(foil)
+    }
+    choices.append(contentsOf: others.prefix(3 - choices.count))
+    return .matchWord(target, choices: choices.shuffled(using: &random))
+  }
+
   private mutating func nextQuestion(using random: inout some RandomNumberGenerator) {
     progress.misses = 0
     progress.assisted = nil
@@ -290,17 +317,7 @@ struct KeyboardGameLesson {
         progress.question = .spellWord(picture.word)
       }
     case .matchWord:
-      let candidates = words.filter {
-        switch previous {
-        case .matchWord(let word, _), .spellWord(let word): word != $0.word
-        default: true
-        }
-      }
-      guard let picture = candidates.randomElement(using: &random) else { return }
-      let distractors = words.filter { $0 != picture }
-        .shuffled(using: &random).prefix(2).map(\.word)
-      let choices = ([picture.word] + distractors).shuffled(using: &random)
-      progress.question = .matchWord(picture.word, choices: choices)
+      progress.question = pictureMatch(after: previous, using: &random)
     case .readAndDo:
       guard let picture = words.randomElement(using: &random),
         let arrow = KeyboardGameArrow.allCases.randomElement(using: &random),

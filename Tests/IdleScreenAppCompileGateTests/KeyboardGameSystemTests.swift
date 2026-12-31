@@ -81,7 +81,12 @@ struct KeyboardGameSystemTests {
       #expect(game.display.counting?.counted == count)
     }
     #expect(speech.lines.suffix(4) == ["One.", "Two.", "Three.", "Three altogether."])
-    clock.time += 1.9
+    let completed = speech.lines
+    clock.time += 1
+    game.press(.space)
+    game.press(.space)
+    #expect(speech.lines == completed)
+    clock.time += 0.9
     game.tick()
     let question = try #require(game.display.counting)
     #expect(!question.demonstration && !question.helped)
