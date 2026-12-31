@@ -16,6 +16,7 @@ struct KeyboardGameSystemTests {
     ] {
       let saved = KeyboardGameProgress(
         stage: question.stage, firstTryHistory: [true], question: question)
+      prefs.level = question.stage == .findLetter ? .firstLetters : .instructions
       prefs.saveProgress(saved)
       let clock = LessonClock()
       let game = KeyboardGamePlay(
@@ -41,27 +42,58 @@ struct KeyboardGameSystemTests {
     }
   }
 
-  @Test func aHighScoreCannotSkipUnseenLettersOrLowercase() throws {
-    let old = KeyboardGameProgress(
-      stage: .findLetter, firstTryHistory: Array(repeating: true, count: 9),
-      question: .findLetter("S"))
-    let data = try JSONEncoder().encode(old)
-    let saved = try JSONDecoder().decode(KeyboardGameProgress.self, from: data)
-    var lesson = KeyboardGameLesson(progress: saved)
-    var random = LessonRandom()
-    for i in 0..<12 {
-      let display = KeyboardGameDisplay(lesson: lesson)
-      guard case .findLetter(let target) = display.question else {
-        Issue.record("Expected a letter")
-        return
+  @Test func selectedLevelsStayFixedThroughHintsAndRepeatedSuccess() throws {
+    for level in KeyboardGameLevel.allCases {
+      let name = "keyboard.level.\(UUID().uuidString)"
+      let defaults = try #require(UserDefaults(suiteName: name))
+      defer { defaults.removePersistentDomain(forName: name) }
+      let prefs = KeyboardGamePreferences(defaults: defaults)
+      #expect(prefs.level == .freePlay)
+      prefs.level = level
+      let clock = LessonClock()
+      let game = KeyboardGamePlay(
+        preferences: prefs, speech: SilentKeyboardGameSpeech(), now: { clock.time })
+      defer { game.close() }
+      for i in 0..<30 {
+        let question = game.display.question
+        let target = game.display.counting?.target
+        if i % 2 == 0 {
+          clock.time += 600
+          game.tick()
+          #expect(game.display.question == question && game.display.counting?.target == target)
+          #expect(game.display.typedCount == 0 && !game.display.celebrating)
+        }
+        if let band = level.band {
+          let digit = try #require(target)
+          #expect(band.digits.contains(digit))
+          #expect(game.display.counting?.counted == 0)
+          game.press(.number(digit))
+        } else if level == .freePlay {
+          game.press(.letter(KeyboardGamePicture.alphabet[i % 26]))
+          #expect(game.display.question?.stage == .explore)
+          continue
+        } else {
+          #expect(question?.stage == level.stage)
+          switch question {
+          case .findLetter(let letter):
+            #expect(game.display.lowercase == (level == .lowercase))
+            game.press(.letter(letter))
+          case .matchWord(let word, let choices):
+            game.press(.number(try #require(choices.firstIndex(of: word)) + 1))
+          case .spellWord(let word):
+            for letter in word { game.press(.letter(String(letter))) }
+          case .readAndDo(let instruction, _):
+            for key in instruction.answer { game.press(key) }
+          default: Issue.record("Missing practice question")
+          }
+        }
+        #expect(game.display.celebrating)
+        clock.time += 2
+        game.tick()
+        #expect(!game.display.celebrating)
       }
-      #expect(display.independent)
-      #expect(lesson.progress.letterGroup == 0)
-      _ = lesson.press(.letter(target), using: &random)
-      if i < 6 { #expect(!display.lowercase) }
+      #expect(KeyboardGamePreferences(defaults: defaults).level == level)
     }
-    #expect(lesson.progress.letterGroup == 1)
-    #expect(lesson.progress.letters?.lowercase == Set(KeyboardGamePicture.groups[0]))
   }
 
   @Test func digitsDemonstrateThenSpaceCountsExactlyOncePerPress() throws {
@@ -76,6 +108,10 @@ struct KeyboardGameSystemTests {
     game.press(.number(3))
     #expect(game.display.counting?.demonstration == true)
     for count in 1...3 {
+      clock.time += 120
+      game.tick()
+      #expect(game.display.counting?.counted == count - 1)
+      game.press(.space)
       clock.time += 0.86
       game.tick()
       #expect(game.display.counting?.counted == count)
@@ -86,34 +122,13 @@ struct KeyboardGameSystemTests {
     game.press(.space)
     game.press(.space)
     #expect(speech.lines == completed)
-    clock.time += 0.9
+    clock.time += 120
     game.tick()
-    let question = try #require(game.display.counting)
-    #expect(!question.demonstration && !question.helped)
-    #expect((1...3).contains(question.target))
-    for count in 1...question.target {
-      game.press(.space)
-      #expect(game.display.counting?.counted == count)
-    }
-    #expect(game.display.revealKey)
-    game.press(.space)
-    #expect(game.display.counting?.counted == question.target)
+    #expect(game.display.counting?.demonstration == true)
+    game.press(.letter("A"))
+    #expect(game.display.question == .explore("A"))
+    #expect(prefs.numbers == nil)
     game.close()
-    let next = KeyboardGamePlay(preferences: prefs, speech: speech, now: { clock.time })
-    defer { next.close() }
-    #expect(next.display.counting?.helped == true && next.display.revealKey)
-    next.press(.number(question.target))
-    #expect(next.display.celebrating)
-    #expect(prefs.numbers?.round.target != question.target)
-    clock.time += 2
-    next.tick()
-    #expect(!next.display.celebrating)
-    next.press(.letter("A"))
-    #expect(next.display.counting == nil)
-    #expect(next.display.question == .explore("A"))
-    #expect(prefs.numbers?.active == false)
-    prefs.startOver()
-    #expect(prefs.numbers == nil && prefs.loadProgress() == .init())
   }
 
   @Test func countingAndLettersKeepSeparateSavedProgress() throws {
@@ -121,63 +136,43 @@ struct KeyboardGameSystemTests {
     let defaults = try #require(UserDefaults(suiteName: suite))
     defer { defaults.removePersistentDomain(forName: suite) }
     let prefs = KeyboardGamePreferences(defaults: defaults)
+    prefs.level = .firstLetters
     let saved = KeyboardGameProgress(stage: .findLetter, question: .findLetter("T"))
     prefs.saveProgress(saved)
     let clock = LessonClock()
-    let game = KeyboardGamePlay(
-      preferences: prefs, speech: SilentKeyboardGameSpeech(), now: { clock.time })
-    defer { game.close() }
-    game.press(.number(0))
-    #expect(game.display.counting?.target == 0)
-    clock.time = 2
-    game.tick()
+    let speech = SilentKeyboardGameSpeech()
+    let letters = KeyboardGamePlay(preferences: prefs, speech: speech)
+    letters.press(.number(0))
+    #expect(letters.display.question == saved.question && letters.display.counting == nil)
+    letters.close()
+    prefs.level = .countThree
+    let game = KeyboardGamePlay(preferences: prefs, speech: speech, now: { clock.time })
     let question = try #require(game.display.counting)
-    #expect(!question.demonstration)
     game.press(.number(question.target + 1))
+    game.press(.letter("T"))
     #expect(game.display.counting?.misses == 1)
     clock.time = 13
     game.tick()
-    #expect(!game.display.revealKey && prefs.numbers?.round.helped == true)
-    for count in 1...question.target {
-      clock.time += 0.86
-      game.tick()
-      #expect(game.display.counting?.counted == count)
-      #expect(game.display.revealKey == (count == question.target))
-    }
-    game.press(.letter("T"))
-    #expect(game.display.question == saved.question && !game.display.celebrating)
-    #expect(prefs.loadProgress() == saved)
-  }
-
-  @Test func spaceTakesOverGuidedCountingWithoutSkippingOrDoubleCounting() throws {
-    let suite = "keyboard.guided.\(UUID().uuidString)"
-    let defaults = try #require(UserDefaults(suiteName: suite))
-    defer { defaults.removePersistentDomain(forName: suite) }
-    let prefs = KeyboardGamePreferences(defaults: defaults)
-    var round = KeyboardGameCounting(demonstrating: 3)
-    round.demonstration = false
-    prefs.numbers = KeyboardGameNumberPlay(round: round)
-    let clock = LessonClock()
-    let speech = RecordedKeyboardGameSpeech()
-    let game = KeyboardGamePlay(preferences: prefs, speech: speech, now: { clock.time })
-    defer { game.close() }
-    game.speakPrompt()
-    clock.time = 5
-    game.tick()
-    #expect(prefs.numbers?.round.helped == false)
-    clock.time = 10
-    game.tick()
-    #expect(speech.lines.last == "Let's count.")
-    clock.time = 11
-    game.tick()
-    #expect(game.display.counting?.counted == 1)
-    game.press(.space)
-    clock.time = 12
-    game.tick()
-    #expect(game.display.counting?.counted == 2)
-    game.press(.space)
-    #expect(speech.lines.suffix(4) == ["One.", "Two.", "Three.", "Three altogether."])
     #expect(game.display.revealKey && prefs.numbers?.round.helped == true)
+    #expect(game.display.counting?.counted == 0)
+    game.close()
+    prefs.level = .firstLetters
+    #expect(prefs.loadProgress() == saved)
+    prefs.level = .countThree
+    let next = KeyboardGamePlay(preferences: prefs, speech: speech, now: { clock.time })
+    defer { next.close() }
+    #expect(next.display.counting?.target == question.target && next.display.revealKey)
+    for count in 1...question.target {
+      next.press(.space)
+      #expect(next.display.counting?.counted == count && !next.display.celebrating)
+    }
+    next.press(.number(question.target))
+    #expect(next.display.celebrating)
+    #expect(prefs.numbers?.round.target != question.target)
+    prefs.startOver()
+    #expect(prefs.numbers == nil && prefs.level == .countThree)
+    prefs.level = .firstLetters
+    #expect(prefs.loadProgress() == .init())
   }
 
   @Test func topRowDigitEventsIncludeZeroThroughNine() throws {
@@ -264,7 +259,7 @@ struct KeyboardGameSystemTests {
       }
       clock.time += 1.2
       play.tick()
-      #expect(play.display.question?.stage == .findLetter)
+      #expect(play.display.question?.stage == .explore)
       #expect(play.display.layout == layout)
       play.close()
     }
@@ -490,6 +485,7 @@ struct KeyboardGameSystemTests {
   @Test func hintAndSilentSpeechCanBeUsedWithoutOpeningTheGame() {
     let suite = UserDefaults(suiteName: "com.idlescreen.game-tests.\(UUID().uuidString)")
     let preferences = KeyboardGamePreferences(defaults: suite)
+    preferences.level = .firstLetters
     preferences.saveProgress(.init(stage: .findLetter, question: .findLetter("S")))
     let speech = RecordedKeyboardGameSpeech()
     let play = KeyboardGamePlay(preferences: preferences, speech: speech)
@@ -531,7 +527,7 @@ struct KeyboardGameSystemTests {
     #expect(play.display.question == .explore("A"))
     #expect(play.display.pressEffect == .explore)
     #expect(play.display.pressCount == 2)
-    #expect(speech.lines == ["Press any letter or number!", "A is for apple!", "A is for apple!"])
+    #expect(speech.lines == ["Press any letter or number!", "A is for apple!", "A is for ant!"])
   }
 
   @Test func fadedChoicesSurviveResumeAndStayFadedDuringCelebration() throws {
@@ -539,6 +535,7 @@ struct KeyboardGameSystemTests {
       UserDefaults(suiteName: "com.idlescreen.game-tests.\(UUID().uuidString)"))
     let preferences = KeyboardGamePreferences(defaults: suite)
     let question = KeyboardGameQuestion.matchWord("CAT", choices: ["DOG", "CAT", "PIG"])
+    preferences.level = .matchWords
     preferences.saveProgress(.init(stage: .matchWord, question: question))
     let speech = RecordedKeyboardGameSpeech()
     let play = KeyboardGamePlay(preferences: preferences, speech: speech)
@@ -562,6 +559,7 @@ struct KeyboardGameSystemTests {
     let suite = try #require(
       UserDefaults(suiteName: "com.idlescreen.game-tests.\(UUID().uuidString)"))
     let preferences = KeyboardGamePreferences(defaults: suite)
+    preferences.level = .firstLetters
     preferences.saveProgress(.init(stage: .findLetter, question: .findLetter("S")))
     let speech = RecordedKeyboardGameSpeech()
     let clock = LessonClock()
@@ -599,10 +597,11 @@ struct KeyboardGameSystemTests {
     #expect(speech.lines.count == 5)
   }
 
-  @Test func completedRoundHoldsItsPictureBeforeIntroducingTheNewStage() throws {
+  @Test func completedRoundHoldsItsPictureThenStaysAtTheSelectedLevel() throws {
     let suite = try #require(
       UserDefaults(suiteName: "com.idlescreen.game-tests.\(UUID().uuidString)"))
     let preferences = KeyboardGamePreferences(defaults: suite)
+    preferences.level = .capitals
     preferences.saveProgress(
       .init(
         stage: .findLetter, letterGroup: 3, firstTryHistory: Array(repeating: true, count: 9),
@@ -625,19 +624,16 @@ struct KeyboardGameSystemTests {
     #expect(play.display.pressedKey == nil)
     clock.time = 1.1
     play.tick()
-    #expect(play.display.showTap && !play.display.celebrating)
-    guard case .spellWord(let word) = play.display.question else {
-      Issue.record("Expected a spelling round")
-      return
-    }
-    #expect(speech.enqueued == ["\(word.capitalized).", "Let's spell it!"])
-    #expect(play.display.hint != nil)
+    #expect(!play.display.showTap && !play.display.celebrating)
+    #expect(play.display.question?.stage == .findLetter)
+    #expect(!play.display.lowercase)
   }
 
   @Test func readingStartsUnaidedAndSilentThenShowsOnlyTheNextKey() throws {
     let suite = try #require(
       UserDefaults(suiteName: "com.idlescreen.game-tests.\(UUID().uuidString)"))
     let preferences = KeyboardGamePreferences(defaults: suite)
+    preferences.level = .instructions
     let instructions: [KeyboardGameInstruction] = [
       .space, .arrow(.left), .letter("M"), .word("CAT"),
     ]
@@ -688,6 +684,7 @@ struct KeyboardGameSystemTests {
     let suite = try #require(
       UserDefaults(suiteName: "com.idlescreen.game-tests.\(UUID().uuidString)"))
     let preferences = KeyboardGamePreferences(defaults: suite)
+    preferences.level = .spellWords
     preferences.saveProgress(.init(stage: .spellWord, question: .spellWord("CAT")))
     let speech = RecordedKeyboardGameSpeech()
     let clock = LessonClock()
@@ -719,27 +716,27 @@ struct KeyboardGameSystemTests {
     #expect(play.display.question != .spellWord("CAT"))
   }
 
-  @Test func followingTheSilentExamplesCanFinishExplore() {
+  @Test func freePlayStaysOnTheLastPictureAndRemembersEachLetter() throws {
+    let suite = "keyboard.pictures.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let preferences = KeyboardGamePreferences(defaults: defaults)
     let clock = LessonClock()
     let play = KeyboardGamePlay(
-      preferences: KeyboardGamePreferences(), speech: SilentKeyboardGameSpeech(),
-      now: { clock.time })
-    defer { play.close() }
-    var seen: Set<String> = []
-    for _ in 0..<12 {
-      #expect(play.display.showTap)
-      #expect(play.display.visibleQuestion == nil)
-      let letter = play.display.exampleLetter
-      if seen.count < 6 { #expect(!seen.contains(letter)) }
-      seen.insert(letter)
-      play.press(.letter(letter))
-      #expect(play.display.question == .explore(letter))
-      #expect(!play.display.showTap)
-      clock.time += 5
+      preferences: preferences, speech: SilentKeyboardGameSpeech(), now: { clock.time })
+    for letter in "ABCDEFGHIJKLMNOPQRSTUVWXYZ" {
+      play.press(.letter(String(letter)))
+      clock.time += 60
       play.tick()
+      #expect(play.display.visibleQuestion == .explore(String(letter)))
+      #expect(!play.display.celebrating)
     }
-    #expect(play.display.question?.stage == .findLetter)
-    #expect(play.display.independent && !play.display.showTap)
+    play.close()
+    let reopened = KeyboardGamePlay(preferences: preferences, speech: SilentKeyboardGameSpeech())
+    defer { reopened.close() }
+    reopened.press(.letter("D"))
+    #expect(reopened.display.reward?.word == "DRUM")
+    #expect(preferences.loadProgress().firstTryHistory.isEmpty)
   }
 
   @Test func nonAnswerKeysPostponeRemindersWithoutAffectingTheLesson() {
@@ -777,6 +774,7 @@ struct KeyboardGameSystemTests {
     let suite = try #require(
       UserDefaults(suiteName: "com.idlescreen.game-tests.\(UUID().uuidString)"))
     let preferences = KeyboardGamePreferences(defaults: suite)
+    preferences.level = .firstLetters
     preferences.saveProgress(.init(stage: .findLetter, question: .findLetter("S")))
     let play = KeyboardGamePlay(preferences: preferences, speech: SilentKeyboardGameSpeech())
     defer { play.close() }
@@ -791,6 +789,193 @@ struct KeyboardGameSystemTests {
     }
     Issue.record("The comparison did not clear.")
   }
+
+  @Test func freePlaySuggestsFirstLettersWithoutEarningCredit() throws {
+    let name = "keyboard.free-play-progress.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let prefs = KeyboardGamePreferences(defaults: defaults)
+    #expect(prefs.practiceProgress.suggestedLevel(after: prefs.level) == .firstLetters)
+    let game = KeyboardGamePlay(preferences: prefs, speech: SilentKeyboardGameSpeech())
+    for _ in 0..<20 {
+      game.press(.letter("S"))
+      game.press(.number(1))
+    }
+    game.close()
+    #expect(prefs.level == .freePlay)
+    #expect(prefs.practiceProgress == .freePlay)
+    #expect(prefs.practiceProgress.suggestedLevel(after: prefs.level) == .firstLetters)
+
+    prefs.level = .countNine
+    #expect(prefs.practiceProgress == .counting(independent: 0, required: 20))
+    prefs.level = .firstLetters
+    #expect(prefs.practiceProgress == .letters(recognized: 0, total: 6))
+  }
+
+  @Test func lettersEarnReadinessForEachTargetInTheSelectedCase() throws {
+    let name = "keyboard.letter-progress.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let prefs = KeyboardGamePreferences(defaults: defaults)
+
+    let levels: [(KeyboardGameLevel, KeyboardGameLevel)] = [
+      (.firstLetters, .capitals), (.capitals, .lowercase), (.lowercase, .countThree),
+    ]
+    for (level, next) in levels {
+      prefs.level = level
+      let targets =
+        level == .firstLetters ? KeyboardGamePicture.groups[0] : KeyboardGamePicture.alphabet
+      let last = try #require(targets.last)
+      let inCase = Set(targets.dropLast())
+      let otherCase = Set(KeyboardGamePicture.alphabet)
+      prefs.saveProgress(
+        .init(
+          stage: .findLetter,
+          letterGroup: level == .firstLetters ? 0 : KeyboardGamePicture.groups.count - 1,
+          question: .findLetter(last),
+          letters: .init(
+            capital: level == .lowercase ? otherCase : inCase,
+            lowercase: level == .lowercase ? inCase : otherCase)))
+      #expect(
+        prefs.practiceProgress == .letters(recognized: targets.count - 1, total: targets.count))
+      #expect(prefs.practiceProgress.suggestedLevel(after: level) == nil)
+
+      let game = KeyboardGamePlay(preferences: prefs, speech: SilentKeyboardGameSpeech())
+      game.press(.letter(last))
+      game.close()
+
+      #expect(prefs.level == level)
+      #expect(prefs.practiceProgress == .letters(recognized: targets.count, total: targets.count))
+      let reopened = KeyboardGamePreferences(defaults: defaults)
+      #expect(reopened.practiceProgress.suggestedLevel(after: reopened.level) == next)
+    }
+
+    prefs.level = try #require(prefs.practiceProgress.suggestedLevel(after: prefs.level))
+    #expect(KeyboardGamePreferences(defaults: defaults).level == .countThree)
+    prefs.level = .firstLetters
+    #expect(prefs.practiceProgress.suggestedLevel(after: prefs.level) == .capitals)
+    prefs.startOver()
+    #expect(prefs.level == .firstLetters)
+    for (level, _) in levels {
+      prefs.level = level
+      #expect(prefs.practiceProgress.suggestedLevel(after: level) == nil)
+    }
+  }
+
+  @Test func countingRequiresTwoIndependentAnswersForEveryDigitOfTheSelectedBand() throws {
+    let name = "keyboard.counting-progress.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let prefs = KeyboardGamePreferences(defaults: defaults)
+    let levels: [(KeyboardGameLevel, KeyboardGameLevel)] = [
+      (.countThree, .countFive), (.countFive, .countNine), (.countNine, .spellWords),
+    ]
+    for (level, next) in levels {
+      prefs.level = level
+      let band = try #require(level.band)
+      let required = 2 * band.digits.count
+      #expect(prefs.practiceProgress == .counting(independent: 0, required: required))
+      var round = KeyboardGameCounting(demonstrating: 0, band: band)
+      var random = LessonRandom()
+      let last = band.digits.upperBound
+      var answeredLast = false
+      for _ in 0..<300 {
+        round.nextRound(using: &random)
+        if round.target == last {
+          round.helped = answeredLast
+          answeredLast = true
+        }
+        round.record(independent: true)
+        if round.independentAnswerCount == required - 1 { break }
+      }
+      prefs.numbers = .init(round: round)
+      #expect(prefs.practiceProgress == .counting(independent: required - 1, required: required))
+      #expect(prefs.practiceProgress.suggestedLevel(after: level) == nil)
+
+      for _ in 0..<300 {
+        round.nextRound(using: &random)
+        guard round.target == last else { continue }
+        round.record(independent: true)
+        break
+      }
+      prefs.numbers = .init(round: round)
+      #expect(prefs.level == level)
+      #expect(prefs.practiceProgress == .counting(independent: required, required: required))
+      let reopened = KeyboardGamePreferences(defaults: defaults)
+      #expect(reopened.practiceProgress.suggestedLevel(after: reopened.level) == next)
+    }
+
+    prefs.startOver()
+    #expect(prefs.level == .countNine)
+    for (level, _) in levels {
+      prefs.level = level
+      #expect(prefs.practiceProgress.suggestedLevel(after: level) == nil)
+    }
+  }
+
+  @Test func wordAndInstructionMilestonesStayEarnedUntilStartOver() throws {
+    let name = "keyboard.words-progress.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let prefs = KeyboardGamePreferences(defaults: defaults)
+    let levels: [(KeyboardGameLevel, KeyboardGameQuestion, KeyboardGameLevel?)] = [
+      (.spellWords, .spellWord("CAT"), .matchWords),
+      (.matchWords, .matchWord("CAT", choices: ["CAT", "DOG", "PIG"]), .similarWords),
+      (.similarWords, .matchWord("CAT", choices: ["CAN", "CAT", "PIG"]), .instructions),
+      (.instructions, .readAndDo(.space, picture: "CAT"), nil),
+    ]
+
+    for (level, question, next) in levels {
+      prefs.level = level
+      var round = KeyboardGameProgress(stage: question.stage, question: question)
+      #expect(prefs.practiceProgress == .firstTries(correct: 0, scored: 0, earned: false))
+      round.firstTryHistory = Array(repeating: true, count: 9)
+      prefs.saveProgress(round)
+      #expect(prefs.practiceProgress == .firstTries(correct: 9, scored: 9, earned: false))
+
+      round.firstTryHistory = Array(repeating: true, count: 7) + [false, false, false]
+      prefs.saveProgress(round)
+      #expect(prefs.practiceProgress == .firstTries(correct: 7, scored: 10, earned: false))
+
+      round.firstTryHistory[7] = true
+      prefs.saveProgress(round)
+      #expect(prefs.practiceProgress == .firstTries(correct: 8, scored: 10, earned: true))
+      #expect(prefs.level == level)
+      #expect(prefs.practiceProgress.suggestedLevel(after: level) == next)
+
+      round.firstTryHistory = Array(repeating: false, count: 10)
+      prefs.saveProgress(round)
+      let reopened = KeyboardGamePreferences(defaults: defaults)
+      #expect(reopened.practiceProgress == .firstTries(correct: 0, scored: 10, earned: true))
+      #expect(reopened.practiceProgress.suggestedLevel(after: reopened.level) == next)
+    }
+
+    prefs.startOver()
+    #expect(prefs.level == .instructions)
+    for (level, _, _) in levels {
+      prefs.level = level
+      #expect(prefs.practiceProgress == .firstTries(correct: 0, scored: 0, earned: false))
+    }
+  }
+
+  @Test func legacyMatchingProgressIsUsedOnlyByOrdinaryWordMatching() throws {
+    let name = "keyboard.legacy-progress.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let legacy = KeyboardGameProgress(
+      stage: .matchWord, firstTryHistory: Array(repeating: true, count: 10),
+      question: .matchWord("CAT", choices: ["CAT", "DOG", "PIG"]))
+    defaults.set(try JSONEncoder().encode(legacy), forKey: KeyboardGamePreferences.progressKey)
+    let prefs = KeyboardGamePreferences(defaults: defaults)
+
+    prefs.level = .similarWords
+    #expect(prefs.loadProgress() == .init())
+    #expect(prefs.practiceProgress.suggestedLevel(after: prefs.level) == nil)
+    prefs.level = .matchWords
+    #expect(prefs.loadProgress() == legacy)
+    #expect(prefs.practiceProgress.suggestedLevel(after: prefs.level) == .similarWords)
+  }
+
 }
 
 @MainActor

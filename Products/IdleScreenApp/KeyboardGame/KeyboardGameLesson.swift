@@ -3,12 +3,14 @@ struct KeyboardGameLetters: Codable, Equatable {
   var lowercase: Set<String> = []
   var review: Set<String> = []
 
-  mutating func recognize(_ letter: String) {
+  mutating func recognize(_ letter: String, lowercaseForm: Bool) {
     review.remove(letter)
-    if !capital.insert(letter).inserted { lowercase.insert(letter) }
+    if lowercaseForm { lowercase.insert(letter) } else { capital.insert(letter) }
   }
 
-  func candidates(_ pool: [String], after previous: KeyboardGameQuestion?) -> [String] {
+  func candidates(_ pool: [String], after previous: KeyboardGameQuestion?, lowercaseForm: Bool)
+    -> [String]
+  {
     let choices: [String]
     if case .findLetter(let last) = previous, review.contains(last) {
       let other = pool.filter { !review.contains($0) }
@@ -18,10 +20,9 @@ struct KeyboardGameLetters: Codable, Equatable {
     }
     let revisit = choices.filter(review.contains)
     if !revisit.isEmpty { return revisit }
-    let unseen = choices.filter { !capital.contains($0) }
-    if !unseen.isEmpty { return unseen }
-    let unfinished = choices.filter { !lowercase.contains($0) }
-    return unfinished.isEmpty ? choices : unfinished
+    let known = lowercaseForm ? lowercase : capital
+    let unseen = choices.filter { !known.contains($0) }
+    return unseen.isEmpty ? choices : unseen
   }
 }
 
@@ -37,6 +38,7 @@ struct KeyboardGameProgress: Codable, Equatable {
   var fadedChoices: Set<Int>?
   var letters: KeyboardGameLetters?
   var assisted: Bool?
+  var exampleIndices: [String: Int]?
 
   var isValid: Bool { isValid { KeyboardGamePicture.wordsByName[$0] != nil } }
 
@@ -46,9 +48,16 @@ struct KeyboardGameProgress: Codable, Equatable {
       (0...12).contains(explorationPresses),
       firstTryHistory.count <= 10, (0...2).contains(misses), typedCount >= 0
     else { return false }
+    if let exampleIndices {
+      guard
+        exampleIndices.allSatisfy({
+          KeyboardGamePicture.examples[$0.key]?.indices.contains($0.value) == true
+        })
+      else { return false }
+    }
     if let letters {
       guard letters.capital.isSubset(of: KeyboardGamePicture.alphabet),
-        letters.lowercase.isSubset(of: letters.capital),
+        letters.lowercase.isSubset(of: KeyboardGamePicture.alphabet),
         letters.review.isSubset(of: KeyboardGamePicture.alphabet)
       else { return false }
     }
@@ -80,6 +89,7 @@ enum KeyboardGamePressEffect: Equatable {
 }
 
 struct KeyboardGameLesson {
+  let level: KeyboardGameLevel
   private(set) var progress: KeyboardGameProgress
   private(set) var pressCount = 0
   private(set) var pressEffect: KeyboardGamePressEffect?
@@ -88,8 +98,19 @@ struct KeyboardGameLesson {
     progress.question?.prompt ?? ["Press any letter!"]
   }
 
-  init(progress: KeyboardGameProgress = .init()) {
+  init(progress: KeyboardGameProgress = .init(), level: KeyboardGameLevel = .freePlay) {
+    self.level = level
     self.progress = progress.isValid ? progress : .init()
+  }
+
+  mutating func startSelectedLevel(using random: inout some RandomNumberGenerator) {
+    let group =
+      level == .firstLetters || level.stage == .explore ? 0 : KeyboardGamePicture.groups.count - 1
+    if progress.stage == level.stage {
+      if level.stage != .findLetter || progress.letterGroup == group { return }
+    }
+    progress = KeyboardGameProgress(stage: level.stage, letterGroup: group)
+    nextQuestion(using: &random)
   }
 
   private static let previousWordLists: [Set<String>] = {
@@ -123,7 +144,7 @@ struct KeyboardGameLesson {
     if case .letter(let letter) = key, !KeyboardGamePicture.alphabet.contains(letter) {
       return .ignored
     }
-    if progress.stage == .explore { return explore(key, using: &random) }
+    if progress.stage == .explore { return explore(key) }
     guard let question = progress.question else { return .ignored }
 
     switch (question, key) {
@@ -168,23 +189,25 @@ struct KeyboardGameLesson {
     return true
   }
 
-  private mutating func explore(
-    _ key: KeyboardGameKey, using random: inout some RandomNumberGenerator
-  ) -> KeyboardGameFeedback {
-    guard case .letter(let letter) = key, let picture = KeyboardGamePicture.letterPictures[letter]
-    else { return .ignored }
+  var explorationPicture: KeyboardGamePicture? {
+    guard case .explore(let letter) = progress.question,
+      let pictures = KeyboardGamePicture.examples[letter]
+    else { return nil }
+    return pictures[progress.exampleIndices?[letter] ?? 0]
+  }
+
+  private mutating func explore(_ key: KeyboardGameKey) -> KeyboardGameFeedback {
+    guard case .letter(let letter) = key, let pictures = KeyboardGamePicture.examples[letter] else {
+      return .ignored
+    }
     recordPress(.explore)
     progress.question = .explore(letter)
-    progress.explorationPresses = min(12, progress.explorationPresses + 1)
     progress.exploredLetters.insert(letter)
-    let name = picture.word.lowercased()
-    let speech = [letter == "X" ? "X is in fox!" : "\(letter) is for \(name)!"]
-    guard progress.explorationPresses == 12, progress.exploredLetters.count >= 6 else {
-      return .changed(speech: speech)
-    }
-    progress.stage = .findLetter
-    nextQuestion(using: &random)
-    return .completed(.explore(letter), speech: speech)
+    var indices = progress.exampleIndices ?? [:]
+    let index = ((indices[letter] ?? -1) + 1) % pictures.count
+    indices[letter] = index
+    progress.exampleIndices = indices
+    return .changed(speech: [pictures[index].introduction(for: letter)])
   }
 
   private mutating func recordPress(_ effect: KeyboardGamePressEffect? = nil) {
@@ -201,13 +224,9 @@ struct KeyboardGameLesson {
   }
 
   mutating func markAssisted() -> Bool {
-    guard progress.assisted != true else { return false }
-    switch progress.stage {
-    case .explore, .matchWord: return false
-    case .findLetter, .spellWord, .readAndDo:
-      progress.assisted = true
-      return true
-    }
+    guard progress.stage != .explore, progress.assisted != true else { return false }
+    progress.assisted = true
+    return true
   }
 
   private mutating func complete(
@@ -219,56 +238,24 @@ struct KeyboardGameLesson {
     if case .findLetter(let letter) = question {
       var letters = progress.letters ?? KeyboardGameLetters()
       if correct && progress.assisted != true {
-        letters.recognize(letter)
+        letters.recognize(letter, lowercaseForm: level == .lowercase)
       } else {
         letters.review.insert(letter)
       }
       progress.letters = letters
     }
-    if progress.assisted != true || !correct {
+    if progress.assisted != true || (!correct && question.stage != .matchWord) {
       progress.firstTryHistory = Array((progress.firstTryHistory + [correct]).suffix(10))
-      advanceIfEarned()
     }
     nextQuestion(using: &random)
     return .completed(question, speech: speech)
-  }
-
-  private mutating func advanceIfEarned() {
-    guard progress.firstTryHistory.count == 10 else { return }
-    let correct = progress.firstTryHistory.filter { $0 }.count
-    let previousStage = progress.stage
-    let previousGroup = progress.letterGroup
-
-    if correct >= 8 {
-      if progress.stage == .findLetter {
-        let group = KeyboardGamePicture.groups[progress.letterGroup]
-        guard let letters = progress.letters, group.allSatisfy(letters.lowercase.contains) else {
-          return
-        }
-      }
-      if progress.stage == .findLetter, progress.letterGroup < KeyboardGamePicture.groups.count - 1
-      {
-        progress.letterGroup += 1
-      } else if let next = KeyboardGameStage(rawValue: progress.stage.rawValue + 1) {
-        progress.stage = next
-      }
-    } else if correct <= 3 {
-      if progress.stage == .findLetter {
-        progress.letterGroup = max(0, progress.letterGroup - 1)
-      } else if let previous = KeyboardGameStage(rawValue: progress.stage.rawValue - 1) {
-        progress.stage = previous
-      }
-    }
-    if progress.stage != previousStage || progress.letterGroup != previousGroup {
-      progress.firstTryHistory = []
-    }
   }
 
   private func pictureMatch(
     after previous: KeyboardGameQuestion?, using random: inout some RandomNumberGenerator
   ) -> KeyboardGameQuestion? {
     let words = KeyboardGamePicture.words.map(\.word)
-    let practiced = progress.firstTryHistory.suffix(5).filter { $0 }.count >= 4
+    let practiced = level == .similarWords
     let families = Dictionary(grouping: words, by: { $0.prefix(1) })
     let candidates = words.filter { word in
       if practiced && (families[word.prefix(1)]?.count ?? 0) < 2 { return false }
@@ -304,10 +291,11 @@ struct KeyboardGameLesson {
     case .findLetter:
       let groups = KeyboardGamePicture.groups
       let group = progress.letterGroup
-      let earlier = group > 0 && Int.random(in: 0..<4, using: &random) == 0
-      let pool = earlier ? Array(groups.prefix(group).joined()) : groups[group]
+      let pool = Array(groups.prefix(group + 1).joined())
       let choices = pool.filter { previous != .findLetter($0) }
-      let candidates = progress.letters?.candidates(choices, after: previous) ?? choices
+      let candidates =
+        progress.letters?.candidates(choices, after: previous, lowercaseForm: level == .lowercase)
+        ?? choices
       if let letter = candidates.randomElement(using: &random) {
         progress.question = .findLetter(letter)
       }

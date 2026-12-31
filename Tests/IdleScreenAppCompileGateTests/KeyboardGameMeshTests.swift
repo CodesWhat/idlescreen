@@ -31,7 +31,7 @@ struct KeyboardGameMeshTests {
 
   private let facesWithEyes: Set<String> = [
     "ANT", "APE", "BAT", "BEE", "CAT", "COW", "DOG", "FISH", "FOX", "GOAT", "HEN", "LION",
-    "OWL", "PIG", "QUEEN", "RABBIT", "RAT", "WHALE", "ZEBRA",
+    "KING", "OWL", "PIG", "QUEEN", "RABBIT", "RAT", "UNICORN", "WHALE", "ZEBRA",
   ]
 
   @Test func pigAndVolcanoKeepDistinctMaterialsWhileTurning() throws {
@@ -59,7 +59,7 @@ struct KeyboardGameMeshTests {
   }
 
   @Test func everyPictureHasADistinctClosedMesh() throws {
-    let pictures = KeyboardGamePicture.words + KeyboardGamePicture.letterPictures.values
+    let pictures = KeyboardGamePicture.examples.values.flatMap { $0 }
     let names = Set(pictures.map(\.word))
     var rendered = Set<[UInt32]>()
     let palette = Set(Renderer.inks.flatMap { $0.prefix(4) }).union([0xff00_0000])

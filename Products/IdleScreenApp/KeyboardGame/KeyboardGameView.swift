@@ -92,6 +92,7 @@ struct KeyboardGameView: View {
       ForEach(choices.indices, id: \.self) { i in
         Text("\(i+1), \(choices[i].capitalized)")
       }
+      if let hint = display.matchHint { Text("Press \(hint).") }
     case .readAndDo(let instruction, _):
       Text(instruction.title).accessibilityAddTraits(.isHeader)
       if case .word(let word) = instruction { progress(word) }

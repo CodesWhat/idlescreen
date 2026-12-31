@@ -14,7 +14,7 @@ struct KeyboardGameVoiceTests {
       KeyboardGameResources.bundle.url(
         forResource: "lines", withExtension: "json", subdirectory: "Voice"))
     let manifest = try JSONDecoder().decode([Recording].self, from: Data(contentsOf: file))
-    #expect(manifest.count <= 275)
+    #expect(manifest.count <= 350)
     #expect(Set(manifest.map(\.filename)).count == manifest.count)
     #expect(KeyboardGameVoice.filename(for: "That's D.") == "thats-d.m4a")
     #expect(KeyboardGameVoice.filename(for: "Can you find B?") == "can-you-find-b.m4a")
@@ -22,7 +22,9 @@ struct KeyboardGameVoiceTests {
     var lines = Set(KeyboardGameLesson().openingPrompt)
     lines.formUnion(Set(KeyboardGameNumberPlay.lines))
     for letter in KeyboardGamePicture.alphabet {
-      lines.formUnion(play(.explore(letter), keys: [.letter(letter)]))
+      for picture in KeyboardGamePicture.examples[letter] ?? [] {
+        lines.insert(picture.introduction(for: letter))
+      }
       for guess in KeyboardGamePicture.alphabet {
         lines.formUnion(play(.findLetter(letter), keys: [.letter(guess)]))
       }
@@ -76,7 +78,7 @@ struct KeyboardGameVoiceTests {
   }
 
   @MainActor
-  @Test func aFastCountKeepsItsObjectsUntilTheTotalFinishes() {
+  @Test func aFastCountRemainsInFreePlayAfterTheTotalFinishes() {
     var clips: [FakeClip] = []
     var time: TimeInterval = 0
     let speech = SpokenKeyboardGameSpeech(
@@ -97,8 +99,8 @@ struct KeyboardGameVoiceTests {
     #expect(clips.last?.spoken == "Nine altogether.")
     #expect(game.display.counting?.demonstration == true)
     clips.last?.finished?(true)
-    #expect(game.display.counting?.demonstration == false)
-    #expect(clips.last?.spoken == "How many?")
+    #expect(game.display.counting?.demonstration == true)
+    #expect(clips.last?.spoken == "Nine altogether.")
   }
 
   @MainActor

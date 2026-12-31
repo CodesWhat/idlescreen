@@ -28,6 +28,30 @@ struct KeyboardGamePicture: Equatable {
         "VOLCANO", "WHALE", "FOX", "YOYO", "ZEBRA",
       ].map(Self.init)))
 
+  static let examples: [String: [Self]] = {
+    let extra = [
+      "DRUM", "DONUT", "EAR", "GRAPES", "HOUSE", "ICE", "INK", "JUICE", "KITE", "KING",
+      "LEAF", "MUG", "NET", "NUT", "ORANGE", "OVEN", "QUILT", "QUILL", "RING", "UNICORN",
+      "UFO", "VASE", "WATCH", "WAGON", "SIX", "YARN", "YACHT", "ZIPPER", "ZOO",
+    ].map(Self.init)
+    var result = letterPictures.mapValues { [$0] }
+    for picture in words + extra {
+      let initial = String(picture.word.prefix(1))
+      if letterPictures[initial] != picture {
+        result[initial, default: []].append(picture)
+      }
+      if picture.word.hasSuffix("X"), letterPictures["X"] != picture {
+        result["X", default: []].append(picture)
+      }
+    }
+    return result
+  }()
+
+  func introduction(for letter: String) -> String {
+    let name = word == "UFO" ? word : word.lowercased()
+    return letter == "X" ? "X is in \(name)!" : "\(letter) is for \(name)!"
+  }
+
   static let wordsByName = Dictionary(uniqueKeysWithValues: words.map { ($0.word, $0) })
 
   var url: URL? {

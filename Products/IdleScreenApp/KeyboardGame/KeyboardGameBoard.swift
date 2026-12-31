@@ -3,7 +3,8 @@ import Foundation
 extension KeyboardGameDisplay {
   var reward: KeyboardGamePicture? {
     switch visibleQuestion {
-    case .explore(let letter), .findLetter(let letter),
+    case .explore(let letter): explorationPicture ?? KeyboardGamePicture.letterPictures[letter]
+    case .findLetter(let letter),
       .readAndDo(.letter(let letter), _):
       KeyboardGamePicture.letterPictures[letter]
     case .spellWord(let word), .readAndDo(.word(let word), _), .readAndDo(_, let word):
@@ -15,7 +16,8 @@ extension KeyboardGameDisplay {
   var showingReadHint: KeyboardGameKey? { pressedHint ?? hint }
 
   var countingHint: KeyboardGameKey? {
-    guard let counting, !counting.demonstration, !celebrating else { return nil }
+    guard let counting, !celebrating else { return nil }
+    if counting.demonstration { return showTap ? .space : nil }
     if revealKey || (counting.counted > 0 && counting.counted == counting.target) {
       return .number(counting.target)
     }
@@ -87,6 +89,7 @@ struct KeyboardGameBoard: Equatable {
     case nil: true
     case .readAndDo: display.pressedHint == nil && display.hint != nil
     case .findLetter: !display.celebrating && (display.showTap || display.revealKey)
+    case .matchWord: display.showTap || display.matchHint != nil
     default: display.showTap
     }
   }
@@ -209,6 +212,12 @@ extension KeyboardGameRenderer.Frame {
       cap(
         String(group.target), x: 160, y: 40, size: 58, style: .target, scale: 5,
         pressed: display.pressedKey == .number(group.target))
+      if group.demonstration, display.countingHint == .space || display.pressedKey == .space {
+        cap(
+          "SPACE", x: 251, y: 40, size: 24, style: .target, scale: 2,
+          length: 100, pressed: display.pressedKey == .space, pointing: display.showTap)
+        if display.showTap { hand(x: 286, y: 42, size: 24) }
+      }
     } else {
       text("HOW MANY?", 160, 22 - pose.retry, 3)
       numberKeys(display)
@@ -332,16 +341,18 @@ extension KeyboardGameRenderer.Frame {
     _ word: String, _ choices: [String], _ display: KeyboardGameDisplay, _ pose: Pose
   ) {
     text(word, 160, 31, 4, space: 3)
+    let hint = display.matchHint
     for (i, name) in choices.enumerated() {
       let x = 56 + i * 104
       let faded = display.fadedChoices.contains(i + 1) || (display.celebrating && name != word)
+      let pointing = !faded && (hint.map { $0 == i + 1 } ?? display.showTap)
       object(
         KeyboardGamePicture.wordsByName[name], x: x, y: 100, w: 100, h: 86,
         angle: faded ? 0 : pose.angle, faded: faded)
       cap(
         String(i + 1), x: x, y: 165, size: 32, style: faded ? .quiet : .target, scale: 2,
-        pressed: display.pressedKey == .number(i + 1), pointing: display.showTap && !faded)
-      if display.showTap && !faded { hand(x: x + 9, y: 169, size: 32) }
+        pressed: display.pressedKey == .number(i + 1), pointing: pointing)
+      if pointing { hand(x: x + 9, y: 169, size: 32) }
     }
   }
 
