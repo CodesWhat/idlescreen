@@ -31,11 +31,109 @@ struct KeyboardGameMeshTests {
 
   private let facesWithEyes: Set<String> = [
     "ANT", "APE", "BAT", "BEE", "CAT", "COW", "DOG", "FISH", "FOX", "GOAT", "HEN", "LION",
-    "OWL", "PIG", "QUEEN", "RABBIT", "RAT", "WHALE", "ZEBRA",
+    "KING", "OWL", "PIG", "QUEEN", "RABBIT", "RAT", "T-REX", "UNICORN", "WHALE", "ZEBRA",
   ]
 
+  @Test func pigAndVolcanoKeepDistinctMaterialsWhileTurning() throws {
+    let brown = Set(Renderer.inks[8].prefix(4))
+    let lava = Set(Renderer.inks[14].prefix(4))
+    let pink = Set((Renderer.inks[9] + Renderer.inks[10]))
+    for word in ["PIG", "VOLCANO"] {
+      let url = try #require(KeyboardGamePicture(word: word).url)
+      let mesh = try Renderer.Mesh(data: Data(contentsOf: url))
+      for angle in [-KeyboardGameBoard.swing, 0, KeyboardGameBoard.swing, .pi / 2, .pi] {
+        let frame = Renderer.render(mesh, angle: angle)
+        let visible = frame.pixels.filter { $0 != 0xff00_0000 }
+        if word == "PIG" {
+          #expect(visible.count(where: pink.contains) * 4 > visible.count * 3)
+        } else {
+          let base = frame.pixels.suffix(frame.width * frame.height / 4).filter {
+            $0 != 0xff00_0000
+          }
+          #expect(!base.isEmpty && base.allSatisfy(brown.contains))
+          #expect(visible.count(where: brown.contains) * 2 > visible.count)
+          #expect(visible.count(where: lava.contains) > 50)
+        }
+      }
+    }
+  }
+
+  @Test func diamondStaysCenteredAboveTheBandAsTheRingTurns() throws {
+    let url = try #require(KeyboardGamePicture(word: "RING").url)
+    let mesh = try Renderer.Mesh(data: Data(contentsOf: url))
+    let stone = Set(Renderer.inks[0].prefix(4) + Renderer.inks[16].prefix(4))
+    let gold = Set(Renderer.inks[11].prefix(4))
+    for step in 0..<24 {
+      let frame = Renderer.render(mesh, angle: Float(step) * .pi / 12, width: 74, height: 64)
+      let diamond = frame.pixels.indices.filter { stone.contains(frame.pixels[$0]) }
+      let band = frame.pixels.indices.filter { gold.contains(frame.pixels[$0]) }
+      let center = frame.width - 1
+      for part in [diamond, band] {
+        let columns = part.map { $0 % frame.width }
+        let left = try #require(columns.min())
+        let right = try #require(columns.max())
+        #expect(abs(left + right - center) <= 2)
+      }
+      #expect(diamond.count > 80 && band.count > 90)
+      if step == 0 {
+        #expect(
+          frame.pixels[(frame.height * 7 / 12) * frame.width + frame.width / 2] == 0xff00_0000)
+      }
+    }
+  }
+
+  @Test func iceBlendsBlueLayersAndKeepsWhiteHighlightsOpaque() throws {
+    let url = try #require(KeyboardGamePicture(word: "ICE").url)
+    let data = try Data(contentsOf: url)
+    let mesh = try Renderer.Mesh(data: data)
+    var raw = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let material = try #require(raw["translucency"] as? [String: Int])
+    #expect(material == ["ink": 4, "opacity": 77])
+    let frame = Renderer.render(mesh, angle: 0, width: 122, height: 100)
+    // Blue over black, blue over a lighter face, and an unobscured white top.
+    #expect(frame.pixels.contains(0xff1e_77c1))
+    #expect(frame.pixels.contains(0xff31_9bee))
+    #expect(frame.pixels.contains(Renderer.inks[0][3]))
+
+    let faces = try #require(raw["faces"] as? [[Int]])
+    let colors = try #require(raw["colors"] as? [Int])
+    raw["faces"] = Array(faces.reversed())
+    raw["colors"] = Array(colors.reversed())
+    let reversed = try Renderer.Mesh(data: JSONSerialization.data(withJSONObject: raw))
+    for angle: Float in [0, .pi / 4, .pi / 2, .pi] {
+      let original = Renderer.render(mesh, angle: angle, width: 122, height: 100)
+      let reordered = Renderer.render(reversed, angle: angle, width: 122, height: 100)
+      #expect(original.pixels == reordered.pixels)
+    }
+    for invalid in [
+      ["ink": -1, "opacity": 77], ["ink": 4, "opacity": 0], ["ink": 4, "opacity": 101],
+    ] {
+      raw["translucency"] = invalid
+      let malformed = try JSONSerialization.data(withJSONObject: raw)
+      #expect(throws: Renderer.Mesh.Invalid.self) { try Renderer.Mesh(data: malformed) }
+    }
+  }
+
+  @Test func xRayFilmBlendsBlueWhileBonesAndRimStaySolid() throws {
+    let url = try #require(KeyboardGamePicture(word: "X-RAY").url)
+    let data = try Data(contentsOf: url)
+    let raw = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let material = try #require(raw["translucency"] as? [String: Int])
+    #expect(material == ["ink": 7, "opacity": 66])
+    let mesh = try Renderer.Mesh(data: data)
+    let swing = KeyboardGameBoard.swing
+    for angle: Float in [-swing, 0, swing, .pi] {
+      let frame = Renderer.render(mesh, angle: angle, width: 122, height: 100)
+      // Check the film over black and bone, then the uncovered bone and rim.
+      #expect(frame.pixels.count { $0 == 0xff0d_3987 } > 800)
+      #expect(frame.pixels.count { $0 == 0xff58_88de } > 25)
+      #expect(frame.pixels.count { $0 == Renderer.inks[0][2] } > 100)
+      #expect(frame.pixels.count { $0 == Renderer.inks[4][2] } > 100)
+    }
+  }
+
   @Test func everyPictureHasADistinctClosedMesh() throws {
-    let pictures = KeyboardGamePicture.words + KeyboardGamePicture.letterPictures.values
+    let pictures = KeyboardGamePicture.examples.values.flatMap { $0 }
     let names = Set(pictures.map(\.word))
     var rendered = Set<[UInt32]>()
     let palette = Set(Renderer.inks.flatMap { $0.prefix(4) }).union([0xff00_0000])
@@ -47,7 +145,7 @@ struct KeyboardGameMeshTests {
       #expect((80...400).contains(model.faces.count), "\(word)")
       #expect(model.closed, "\(word)")
       #expect(model.colors.count == model.faces.count)
-      #expect(model.colors.allSatisfy { (0..<8).contains($0) })
+      #expect(model.colors.allSatisfy { Renderer.inks.indices.contains($0) })
       #expect(model.eyes.count == (facesWithEyes.contains(word) ? 2 : 0), "\(word)")
       let home = Renderer.render(mesh, angle: 0)
       let distinct = rendered.insert(home.pixels)
@@ -57,7 +155,11 @@ struct KeyboardGameMeshTests {
         let sample = Renderer.render(mesh, angle: angle)
         let again = Renderer.render(mesh, angle: angle)
         #expect(sample.pixels == again.pixels, "\(word) at \(angle)")
-        #expect(sample.pixels.allSatisfy { palette.contains($0) })
+        if word == "ICE" || word == "X-RAY" {
+          #expect(sample.pixels.allSatisfy { ($0 >> 24) == 255 })
+        } else {
+          #expect(sample.pixels.allSatisfy { palette.contains($0) })
+        }
         #expect(sample.pixels.contains { $0 != 0xff00_0000 })
       }
       for eye in model.eyes {

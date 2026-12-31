@@ -12,10 +12,25 @@ struct KeyboardGameSettingsSection: View {
     string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
 
   var body: some View {
+    let progress = preferences.practiceProgress
     VStack(alignment: .leading, spacing: 10) {
       Text("Keyboard game")
         .font(DesignFont.sans(18, .semibold))
         .accessibilityAddTraits(.isHeader)
+      Picker("Practice", selection: $preferences.level) {
+        ForEach(KeyboardGameLevel.allCases, id: \.self) { level in
+          Text(level.title).tag(level)
+        }
+      }
+      .fixedSize()
+      Text(progress.summary)
+        .foregroundStyle(DesignPalette.ink2)
+      if let next = progress.suggestedLevel(after: preferences.level) {
+        Button("Try \(next.title)") { preferences.level = next }
+          .buttonStyle(.designSecondary)
+      }
+      Text("Practice stays at the level you choose.")
+        .foregroundStyle(DesignPalette.ink2)
       Picker("Keyboard layout", selection: $preferences.layout) {
         Text("Automatic").tag(KeyboardGameLayoutChoice.automatic)
         Text("MacBook Pro").tag(KeyboardGameLayoutChoice.macBook)
@@ -46,7 +61,7 @@ struct KeyboardGameSettingsSection: View {
         "The game opens only while IdleScreen is running. The Mac stays unlocked while you play."
       )
       .foregroundStyle(DesignPalette.ink2)
-      Text("You can play with the sound off. Turn it on to hear the letters and words.")
+      Text("You can play with the sound off. Turn it on to hear letters, words and counting.")
         .foregroundStyle(DesignPalette.ink2)
       Text("To exit, hold Control, Option and Command, then press K.")
         .foregroundStyle(DesignPalette.ink2)

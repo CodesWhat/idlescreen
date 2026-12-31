@@ -14,14 +14,17 @@ struct KeyboardGameVoiceTests {
       KeyboardGameResources.bundle.url(
         forResource: "lines", withExtension: "json", subdirectory: "Voice"))
     let manifest = try JSONDecoder().decode([Recording].self, from: Data(contentsOf: file))
-    #expect(manifest.count < 250)
+    #expect(manifest.count <= 350)
     #expect(Set(manifest.map(\.filename)).count == manifest.count)
     #expect(KeyboardGameVoice.filename(for: "That's D.") == "thats-d.m4a")
     #expect(KeyboardGameVoice.filename(for: "Can you find B?") == "can-you-find-b.m4a")
 
     var lines = Set(KeyboardGameLesson().openingPrompt)
+    lines.formUnion(Set(KeyboardGameNumberPlay.lines))
     for letter in KeyboardGamePicture.alphabet {
-      lines.formUnion(play(.explore(letter), keys: [.letter(letter)]))
+      for picture in KeyboardGamePicture.examples[letter] ?? [] {
+        lines.insert(picture.introduction(for: letter))
+      }
       for guess in KeyboardGamePicture.alphabet {
         lines.formUnion(play(.findLetter(letter), keys: [.letter(guess)]))
       }
@@ -72,6 +75,32 @@ struct KeyboardGameVoiceTests {
       }
     }
     return lines
+  }
+
+  @MainActor
+  @Test func aFastCountRemainsInFreePlayAfterTheTotalFinishes() {
+    var clips: [FakeClip] = []
+    var time: TimeInterval = 0
+    let speech = SpokenKeyboardGameSpeech(
+      recording: { _ in nil },
+      makeClip: {
+        let clip = FakeClip()
+        clips.append(clip)
+        return clip
+      })
+    let game = KeyboardGamePlay(
+      preferences: KeyboardGamePreferences(), speech: speech, now: { time })
+    defer { game.close() }
+    game.press(.number(9))
+    for _ in 0..<9 { game.press(.space) }
+    time = 2
+    game.tick()
+    for _ in 0..<10 { clips.last?.finished?(true) }
+    #expect(clips.last?.spoken == "Nine altogether.")
+    #expect(game.display.counting?.demonstration == true)
+    clips.last?.finished?(true)
+    #expect(game.display.counting?.demonstration == true)
+    #expect(clips.last?.spoken == "Nine altogether.")
   }
 
   @MainActor
@@ -170,6 +199,60 @@ struct KeyboardGameVoiceTests {
     clips.last?.finished?(true)
     #expect(clips.map(\.spoken) == ["T.", "Cat.", "Let's spell it!", "D."])
     speech.stop()
+  }
+
+  @MainActor
+  @Test func whenIdleWaitsForQueuedClipsAndRunsOnce() {
+    var clips: [FakeClip] = []
+    let speech = SpokenKeyboardGameSpeech(
+      recording: { _ in nil },
+      makeClip: {
+        let clip = FakeClip()
+        clips.append(clip)
+        return clip
+      })
+    var deliveries = 0
+    speech.say(["One.", "Two."])
+    speech.whenIdle { deliveries += 1 }
+    #expect(deliveries == 0)
+
+    clips.last?.finished?(true)
+    #expect(clips.map(\.spoken) == ["One.", "Two."])
+    #expect(deliveries == 0)
+
+    let finishLast = clips.last?.finished
+    finishLast?(true)
+    #expect(deliveries == 1)
+    finishLast?(true)
+    speech.enqueue(["Three."])
+    clips.last?.finished?(true)
+    #expect(deliveries == 1)
+  }
+
+  @MainActor
+  @Test func stoppingSpeechDropsTheDeferredIdleAction() {
+    var clips: [FakeClip] = []
+    let speech = SpokenKeyboardGameSpeech(
+      recording: { _ in nil },
+      makeClip: {
+        let clip = FakeClip()
+        clips.append(clip)
+        return clip
+      })
+    var deliveries = 0
+    speech.say(["One.", "Two."])
+    speech.whenIdle { deliveries += 1 }
+    let delayedFinish = clips.last?.finished
+
+    speech.stop()
+    delayedFinish?(true)
+    #expect(clips.map(\.spoken) == ["One."])
+    #expect(deliveries == 0)
+
+    speech.enqueue(["Three."])
+    clips.last?.finished?(true)
+    #expect(clips.map(\.spoken) == ["One.", "Three."])
+    #expect(deliveries == 0)
   }
 }
 

@@ -7,9 +7,13 @@ enum KeyboardGameLayout: String, CaseIterable {
 
 struct KeyboardGameDisplay: Equatable {
   var layout: KeyboardGameLayout = .macBook
+  var counting: KeyboardGameCounting?
+  var lowercase = false
+  var independent = false
   var question: KeyboardGameQuestion?
   var typedCount = 0
   var showTap = false
+  var explorationPicture: KeyboardGamePicture?
   var exampleLetter = "B"
   var revealKey = false
   var celebrating = false
@@ -26,14 +30,24 @@ extension KeyboardGameDisplay {
     let progress = lesson.progress
     question = progress.question
     typedCount = progress.typedCount
-    showTap = introduce || progress.question == nil
+    showTap = progress.stage == .explore && (introduce || progress.question == nil)
     if progress.stage == .explore {
+      explorationPicture = lesson.explorationPicture
       let examples = ["B", "C", "M", "V", "N", "Z", "X"]
       exampleLetter =
         examples.first { !progress.exploredLetters.contains($0) }
         ?? (progress.question == .explore("B") ? "C" : "B")
     }
+    if case .findLetter = question {
+      lowercase = lesson.level == .lowercase
+      independent = progress.misses == 0
+      showTap = false
+    }
     revealKey = progress.misses >= 2
+    if case .matchWord = question {
+      showTap = false
+      revealKey = progress.assisted == true
+    }
     pressCount = lesson.pressCount
     pressEffect = lesson.pressEffect
     fadedChoices = progress.fadedChoices ?? []
@@ -47,6 +61,13 @@ extension KeyboardGameDisplay {
   var spellingHint: String {
     guard case .spellWord = question, case .letter(let letter) = hint else { return "" }
     return "Press \(letter)"
+  }
+
+  var matchHint: Int? {
+    guard revealKey, !celebrating, case .matchWord(let word, let choices) = question,
+      let index = choices.firstIndex(of: word)
+    else { return nil }
+    return index + 1
   }
 
   var hint: KeyboardGameKey? {
@@ -66,6 +87,7 @@ final class KeyboardGamePlay: ObservableObject {
   private let preferences: KeyboardGamePreferences
   private let speech: any KeyboardGameSpeech
   private let now: () -> TimeInterval
+  private var numbers: KeyboardGameNumberPlay?
   private var lesson: KeyboardGameLesson
   private var random = SystemRandomNumberGenerator()
   private var wake: Task<Void, Never>?
@@ -82,19 +104,59 @@ final class KeyboardGamePlay: ObservableObject {
     self.preferences = preferences
     self.speech = speech
     self.now = now
-    lesson = KeyboardGameLesson(progress: preferences.loadProgress())
-    display = KeyboardGameDisplay(
-      lesson: lesson, introduce: true, layout: preferences.layout.resolve(detect: detectLayout))
+    let level = preferences.level
+    let layout = preferences.layout.resolve(detect: detectLayout)
+    var initial = KeyboardGameLesson(progress: preferences.loadProgress(), level: level)
+    var generator = SystemRandomNumberGenerator()
+    initial.startSelectedLevel(using: &generator)
+    lesson = initial
+    display = KeyboardGameDisplay(lesson: initial, introduce: true, layout: layout)
+    if let band = level.band {
+      if let saved = preferences.numbers, !saved.round.demonstration, saved.round.band == band {
+        numbers = saved
+        display = saved.display(layout: layout)
+      } else {
+        var round = KeyboardGameCounting(demonstrating: 0, band: band)
+        round.nextRound(using: &generator)
+        showNumbers(KeyboardGameNumberPlay(round: round))
+      }
+    } else {
+      preferences.saveProgress(initial.progress)
+    }
+  }
+
+  private var openingPrompt: [String] {
+    lesson.level == .freePlay ? [KeyboardGameNumberPlay.invitation] : lesson.openingPrompt
   }
 
   func speakPrompt() {
     guard !closed else { return }
-    speech.enqueue(lesson.openingPrompt)
+    if let counting = display.counting {
+      speech.enqueue(
+        counting.demonstration ? [KeyboardGameNumberPlay.name(counting.target)] : ["How many?"])
+    } else {
+      speech.enqueue(openingPrompt)
+    }
     restartClock()
   }
 
   func press(_ key: KeyboardGameKey?) {
-    guard !closed, !display.celebrating else { return }
+    guard !closed else { return }
+    guard !display.celebrating else { return }
+    if let counting = display.counting {
+      if case .letter = key, counting.demonstration {
+        numbers = nil
+        speech.stop()
+        display = KeyboardGameDisplay(lesson: lesson, layout: display.layout)
+      } else {
+        pressNumber(key)
+        return
+      }
+    }
+    if lesson.level == .freePlay, case .number(let digit) = key, (0...9).contains(digit) {
+      startNumbers(digit)
+      return
+    }
     let pressedHint = display.question?.stage == .readAndDo && display.hint == key ? key : nil
     let feedback = lesson.press(key, using: &random)
     switch feedback {
@@ -152,10 +214,13 @@ final class KeyboardGamePlay: ObservableObject {
       display.pressedKey = nil
       display.pressedHint = nil
     }
+    if display.counting != nil {
+      tickNumbers(elapsed)
+      return
+    }
     if display.celebrating {
       guard elapsed >= 1.1 else { return schedule(at: 1.1) }
-      let newStage = display.question?.stage != lesson.progress.stage
-      display = KeyboardGameDisplay(lesson: lesson, introduce: newStage, layout: display.layout)
+      display = KeyboardGameDisplay(lesson: lesson, layout: display.layout)
       speakPrompt()
       return
     }
@@ -163,17 +228,32 @@ final class KeyboardGamePlay: ObservableObject {
       guard elapsed >= 1.5 else { return schedule(at: 1.5) }
       if lesson.clearComparison(afterPress: display.pressCount) { display.pressEffect = nil }
     }
+    if case .explore = display.question { return }
+    if case .matchWord = display.question {
+      tickMatch(elapsed)
+      return
+    }
     guard elapsed >= idleStart + 5 else { return schedule(at: idleStart + 5) }
     display.showTap = true
+    if lesson.markAssisted() { preferences.saveProgress(lesson.progress) }
     if display.question?.stage == .readAndDo { display.revealKey = true }
     guard elapsed >= idleStart + 8 else { return schedule(at: idleStart + 8) }
     if display.question?.stage == .findLetter { display.revealKey = true }
-    guard !lesson.openingPrompt.isEmpty else { return }
+    guard !openingPrompt.isEmpty else { return }
     if elapsed >= promptDue {
-      speech.say(lesson.openingPrompt)
+      speech.say(openingPrompt)
       promptDue = elapsed + 20
     }
     schedule(at: promptDue)
+  }
+
+  private func tickMatch(_ elapsed: TimeInterval) {
+    guard !display.revealKey else { return }
+    guard elapsed >= idleStart + 5 else { return schedule(at: idleStart + 5) }
+    display.showTap = true
+    guard elapsed >= idleStart + 10 else { return schedule(at: idleStart + 10) }
+    if lesson.markAssisted() { preferences.saveProgress(lesson.progress) }
+    display.revealKey = true
   }
 
   private func schedule(at seconds: TimeInterval) {
@@ -183,5 +263,127 @@ final class KeyboardGamePlay: ObservableObject {
       guard !Task.isCancelled else { return }
       self?.tick()
     }
+  }
+}
+
+struct KeyboardGameNumberPlay: Codable {
+  var round: KeyboardGameCounting
+
+  private static let digits = [
+    "Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+  ]
+  static let invitation = "Press any letter or number!"
+  static var lines: [String] {
+    [
+      invitation, "Press any number!", "How many?", "Press space to count.", "Let's count.",
+      "Try again.", "One more.",
+      "One fewer.",
+    ]
+      + digits.flatMap { ["\($0).", "\($0) altogether."] }
+  }
+  static func name(_ digit: Int) -> String { "\(digits[digit])." }
+  static func total(_ digit: Int) -> String { "\(digits[digit]) altogether." }
+
+  func display(layout: KeyboardGameLayout) -> KeyboardGameDisplay {
+    var value = KeyboardGameDisplay(layout: layout)
+    value.counting = round
+    value.showTap = !round.demonstration && (round.misses > 0 || round.counted > 0)
+    value.revealKey =
+      round.revealed || round.misses == 2 || (round.counted == round.target && round.helped)
+    return value
+  }
+}
+
+extension KeyboardGamePlay {
+  private func startNumbers(_ digit: Int) {
+    var state = numbers ?? KeyboardGameNumberPlay(round: .init(demonstrating: digit))
+    state.round.demonstrate(digit)
+    showNumbers(state)
+    speech.say([KeyboardGameNumberPlay.name(digit)])
+    restartClock()
+  }
+
+  private func showNumbers(_ state: KeyboardGameNumberPlay) {
+    numbers = state
+    if !state.round.demonstration { preferences.numbers = state }
+    display = state.display(layout: display.layout)
+  }
+
+  private func pressNumber(_ key: KeyboardGameKey?) {
+    guard var state = numbers, let key else { return }
+    if case .number(let digit) = key, (0...9).contains(digit) {
+      if state.round.demonstration {
+        startNumbers(digit)
+      } else if digit == state.round.target {
+        display.celebrating = true
+        display.showTap = false
+        display.pressedKey = key
+        state.round.record(independent: !state.round.helped && state.round.misses == 0)
+        state.round.nextRound(using: &random)
+        numbers = state
+        preferences.numbers = state
+        speech.say([KeyboardGameNumberPlay.total(digit)])
+        restartClock()
+      } else {
+        let difference = state.round.target - digit
+        let clue = difference == 1 ? "One more." : difference == -1 ? "One fewer." : "Try again."
+        state.round.misses = min(2, state.round.misses + 1)
+        state.round.markHelped()
+        showNumbers(state)
+        display.pressedKey = key
+        speech.say(display.revealKey ? [clue] : [clue, "Press space to count."])
+        restartClock()
+      }
+    } else if key == .space {
+      countOne(state)
+    }
+  }
+
+  private func countOne(_ current: KeyboardGameNumberPlay) {
+    var state = current
+    state.round.markHelped()
+    if state.round.counted < state.round.target {
+      state.round.counted += 1
+      speech.enqueue([KeyboardGameNumberPlay.name(state.round.counted)])
+    } else if state.round.demonstration || display.revealKey {
+      return
+    }
+    if state.round.counted == state.round.target {
+      speech.enqueue([KeyboardGameNumberPlay.total(state.round.target)])
+    }
+    showNumbers(state)
+    display.pressedKey = .space
+    restartClock()
+  }
+
+  private func tickNumbers(_ elapsed: TimeInterval) {
+    guard var state = numbers else { return }
+    if state.round.demonstration {
+      guard state.round.counted < state.round.target, !display.showTap else { return }
+      guard elapsed >= 5 else { return schedule(at: 5) }
+      display.showTap = true
+      if state.round.counted == 0 { speech.enqueue(["Press space to count."]) }
+      return
+    }
+    if display.celebrating {
+      guard elapsed >= 1.8 else { return schedule(at: 1.8) }
+      speech.whenIdle { [weak self] in
+        guard let self, !closed, let next = numbers else { return }
+        showNumbers(next)
+        speakPrompt()
+      }
+      return
+    }
+    guard !display.revealKey else { return }
+    guard elapsed >= 5 else { return schedule(at: 5) }
+    if !display.showTap {
+      display.showTap = true
+      speech.enqueue(["Let's count.", "Press space to count."])
+    }
+    guard elapsed >= 10 else { return schedule(at: 10) }
+    state.round.markHelped()
+    state.round.revealed = true
+    showNumbers(state)
+    speech.enqueue([KeyboardGameNumberPlay.total(state.round.target)])
   }
 }

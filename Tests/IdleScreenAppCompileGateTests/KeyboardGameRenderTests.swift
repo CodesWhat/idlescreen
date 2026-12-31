@@ -137,6 +137,185 @@ import SwiftUI
       }
     }
 
+    @Test func lowercasePromptsFitTheCapAndKeepTheCapitalKeyboard() throws {
+      var prompts = Set<[UInt32]>()
+      let keyboard = 66 * 320
+      for letter in KeyboardGamePicture.alphabet {
+        var display = KeyboardGameDisplay(independent: true, question: .findLetter(letter))
+        let capital = KeyboardGameBoard(display: display, reduceMotion: true).render()
+        display.lowercase = true
+        let lower = KeyboardGameBoard(display: display, reduceMotion: true).render()
+        #expect(lower.pixels[keyboard...] == capital.pixels[keyboard...])
+        #expect(lower.pixels[..<keyboard] != capital.pixels[..<keyboard], "\(letter)")
+        let unique = prompts.insert(Array(lower.pixels[..<keyboard]))
+        #expect(unique.inserted, "\(letter)")
+        let face = CGRect(x: 138, y: 9, width: 44, height: 43)
+        let glyph = try #require(inkBounds(0xff00_0000, in: face, frame: lower), "\(letter)")
+        #expect(face.insetBy(dx: 1, dy: 1).contains(glyph), "\(letter)")
+        #expect(abs(glyph.midY - face.midY) <= 1, "\(letter)")
+      }
+    }
+
+    @Test(arguments: KeyboardGameLayout.allCases)
+    func independentAnswersStartUnmarkedBeforeTheRegionAndKey(layout: KeyboardGameLayout) {
+      var display = KeyboardGameDisplay(
+        layout: layout, lowercase: true, independent: true, question: .findLetter("G"))
+      func render() -> KeyboardGameRenderer.Frame {
+        KeyboardGameBoard(display: display, reduceMotion: true).render()
+      }
+      let plain = render()
+      #expect(plain.hands.isEmpty)
+      #expect(highlightedKeys(plain, layout: layout, top: 66).isEmpty)
+      display.showTap = true
+      let region = render()
+      #expect(
+        highlightedKeys(region, layout: layout, top: 66) == [
+          .letter("F"), .letter("G"), .letter("H"),
+        ])
+      display.revealKey = true
+      let exact = render()
+      #expect(highlightedKeys(exact, layout: layout, top: 66) == [.letter("G")])
+      #expect(exact.hands.count == 1)
+    }
+
+    @Test(arguments: [false, true])
+    func pictureMatchRevealsOneGloveAndWaitsForTheMatchingNumber(miss: Bool) throws {
+      let suite = "keyboard.match-hint.\(UUID().uuidString)"
+      let defaults = try #require(UserDefaults(suiteName: suite))
+      defer { defaults.removePersistentDomain(forName: suite) }
+      let preferences = KeyboardGamePreferences(defaults: defaults)
+      preferences.level = .matchWords
+      let question = KeyboardGameQuestion.matchWord("CAT", choices: ["DOG", "CAT", "PIG"])
+      let history = [true, false]
+      preferences.saveProgress(
+        .init(stage: .matchWord, firstTryHistory: history, question: question))
+      var time = 0.0
+      let play = KeyboardGamePlay(
+        preferences: preferences, speech: SilentKeyboardGameSpeech(), now: { time })
+      defer { play.close() }
+      play.speakPrompt()
+      if miss { play.press(.number(1)) }
+
+      time = 4.99
+      play.tick()
+      let plain = KeyboardGameBoard(display: play.display, reduceMotion: true).render()
+      #expect(plain.hands.isEmpty)
+      time = 5
+      play.tick()
+      let choices = KeyboardGameBoard(display: play.display, reduceMotion: true).render()
+      #expect(choices.hands.map(\.x) == (miss ? [169, 273] : [65, 169, 273]))
+      time = 9.99
+      play.tick()
+      #expect(play.display.matchHint == nil)
+      #expect(preferences.loadProgress().assisted == nil)
+
+      time = 10
+      play.tick()
+      let exact = KeyboardGameBoard(display: play.display, reduceMotion: true).render()
+      #expect(exact.hands.map(\.x) == [169])
+      #expect(play.display.matchHint == 2)
+      #expect(preferences.loadProgress().assisted == true)
+      play.close()
+
+      let reopened = KeyboardGamePlay(
+        preferences: preferences, speech: SilentKeyboardGameSpeech(), now: { time })
+      defer { reopened.close() }
+      reopened.speakPrompt()
+      time = 610
+      reopened.tick()
+      reopened.press(.number(miss ? 3 : 4))
+      #expect(reopened.display.question == question && !reopened.display.celebrating)
+      #expect(reopened.display.matchHint == 2)
+      #expect(preferences.loadProgress().firstTryHistory == history)
+      reopened.press(.number(2))
+      #expect(reopened.display.celebrating)
+      #expect(reopened.display.matchHint == nil)
+      #expect(preferences.loadProgress().question != question)
+      #expect(preferences.loadProgress().firstTryHistory == history)
+      #expect(preferences.loadProgress().assisted == nil)
+    }
+
+    @Test(arguments: 0...9)
+    func countingRendersTheSetBeforeGivingTheAnswer(digit: Int) throws {
+      var group = KeyboardGameCounting(demonstrating: digit)
+      group.word = "EGG"
+      group.demonstration = false
+      var arrangements = Set<[UInt32]>()
+      for arrangement in 0...2 {
+        group.arrangement = arrangement
+        let display = KeyboardGameDisplay(counting: group, question: .findLetter("B"))
+        let board = KeyboardGameBoard(display: display, reduceMotion: false)
+        let frame = board.render()
+        #expect(!board.moves(at: 0))
+        #expect(frame.hands.isEmpty)
+        #expect(!frame.pixels.contains(KeyboardGameCap.target.ink[1]))
+        #expect(hasFrameMargin(frame, pixels: 7))
+        let area = frame.pixels[(36 * frame.width)..<(113 * frame.width)]
+        arrangements.insert(Array(area))
+        #expect(visibleEggs(in: area, width: frame.width) == digit)
+        if digit == 0 {
+          #expect(area.contains(KeyboardGameRenderer.inks[4][0]))
+        }
+      }
+      #expect(arrangements.count == (digit == 0 ? 1 : 3))
+
+      var display = KeyboardGameDisplay(counting: group, showTap: true)
+      let help = KeyboardGameBoard(display: display, reduceMotion: true).render()
+      #expect(display.countingHint == .space)
+      #expect(help.hands.count == 1)
+      display.revealKey = true
+      let exact = KeyboardGameBoard(display: display, reduceMotion: true).render()
+      let hand = try #require(exact.hands.first)
+      let x = 34 + ((digit + 9) % 10) * 28
+      #expect(abs(hand.x - Double(x)) == 8)
+      #expect(exact.pixels[116 * exact.width + x] == KeyboardGameCap.target.ink[0])
+      #expect(hand.mirrored == (digit == 0))
+      #expect(hasFrameMargin(exact, pixels: 7))
+    }
+
+    // Each solid egg has one uninterrupted span on a scanline. A blank line separates rows.
+    private func visibleEggs(in pixels: ArraySlice<UInt32>, width: Int) -> Int {
+      let egg = Set(KeyboardGameRenderer.inks[0])
+      var total = 0
+      var widest = 0
+      for start in stride(from: pixels.startIndex, to: pixels.endIndex, by: width) {
+        var spans = 0
+        var inside = false
+        for pixel in pixels[start..<(start + width)] {
+          let filled = egg.contains(pixel)
+          if filled && !inside { spans += 1 }
+          inside = filled
+        }
+        if spans == 0 { total += widest }
+        widest = spans > 0 ? max(widest, spans) : 0
+      }
+      return total + widest
+    }
+
+    @Test func spaceAndDemonstrationMarkOneObjectAtATime() {
+      let green = KeyboardGameCap.target.ink[0]
+      var badge = KeyboardGameRenderer.Frame(width: 16, height: 16)
+      badge.cap("1", x: 8, y: 8, size: 16, style: .target, scale: 1)
+      let pixelsPerBadge = badge.pixels.filter { $0 == green }.count
+      #expect(pixelsPerBadge > 0)
+      var group = KeyboardGameCounting(demonstrating: 9)
+      group.word = "DOG"
+      for demo in [false, true] {
+        group.demonstration = demo
+        for counted in 0...group.target {
+          group.counted = counted
+          #expect(group.visibleObjects == group.target)
+          let display = KeyboardGameDisplay(counting: group)
+          let frame = KeyboardGameBoard(display: display, reduceMotion: true).render()
+          let groupArea = demo ? 75..<192 : 36..<113
+          let pixels = frame.pixels[(groupArea.lowerBound * 320)..<(groupArea.upperBound * 320)]
+          #expect(pixels.filter { $0 == green }.count == counted * pixelsPerBadge)
+          #expect(frame.hands.count == (!demo && counted == group.target ? 1 : 0))
+          #expect(hasFrameMargin(frame, pixels: 7))
+        }
+      }
+    }
+
     @Test(arguments: KeyboardGameLayout.allCases)
     func layoutHasThePhysicalAnsiRows(layout: KeyboardGameLayout) throws {
       let keys = KeyboardGameKeyboard.keys(for: layout)
@@ -405,11 +584,15 @@ import SwiftUI
 
 enum KeyboardGameRenderFixture: String, CaseIterable {
   case invitation, explore, explorePressed, exploreTap, exploreReduced
+  case lowercase, lowercaseTap, lowercaseExact
+  case countZero, countOne, countTwo, countThree, countFour, countFive, countSix, countSeven,
+    countEight, countNine, countTap, countSpace, countGuided, countExact, countDemo, countDemoHint,
+    countReward
   case findLetter, findTap, findWrongPressed, findLetterWrong, findSecondMiss, findExact,
     findSuccess, findReward
   case spellStart, spellWord, spellPressed, spellMiddle, spellWrong, spellLast, spellLastPressed,
     spellSuccess
-  case matchWord, matchStudy, matchTap, matchWrongPressed, matchWordWrong, matchRetry,
+  case matchWord, matchStudy, matchTap, matchExact, matchWrongPressed, matchWordWrong, matchRetry,
     matchTwoWrong, matchSuccess, matchReward
   case readAndDo, readWrong, readSpaceHint, readSpacePressed, readSpaceSuccess
   case readArrow, readUpHint, readDownHint, readLeftHint, readRightHint, readArrowPressed,
@@ -449,6 +632,30 @@ enum KeyboardGameRenderFixture: String, CaseIterable {
     let type = KeyboardGameQuestion.readAndDo(.word("CAT"), picture: "CAT")
     switch self {
     case .invitation: return .init(lesson: KeyboardGameLesson(), introduce: true)
+    case .lowercase, .lowercaseTap, .lowercaseExact:
+      return .init(
+        lowercase: true, independent: true, question: .findLetter("G"),
+        showTap: self == .lowercaseTap, revealKey: self == .lowercaseExact)
+    case .countZero: return counting(0)
+    case .countOne: return counting(1)
+    case .countTwo: return counting(2, arrangement: 2)
+    case .countThree: return counting(3, arrangement: 1)
+    case .countFour: return counting(4, arrangement: 2)
+    case .countFive: return counting(5)
+    case .countSix: return counting(6, arrangement: 1)
+    case .countSeven: return counting(7, arrangement: 2)
+    case .countEight: return counting(8)
+    case .countNine: return counting(9, arrangement: 1)
+    case .countTap: return counting(3)
+    case .countSpace: return counting(3, counted: 1)
+    case .countGuided: return counting(9, arrangement: 1, counted: 9)
+    case .countExact: return counting(0)
+    case .countDemo: return counting(6, counted: 3)
+    case .countDemoHint:
+      var display = counting(6)
+      display.showTap = true
+      return display
+    case .countReward: return counting(4, arrangement: 2)
     case .explore: return .init(question: .explore("A"))
     case .explorePressed, .exploreReduced:
       return .init(
@@ -478,6 +685,7 @@ enum KeyboardGameRenderFixture: String, CaseIterable {
     case .matchStudy:
       return .init(question: .matchWord("CAT", choices: ["BUS", "CAT", "KEY"]), showTap: true)
     case .matchTap: return .init(question: match, showTap: true)
+    case .matchExact: return .init(question: match, revealKey: true)
     case .matchWrongPressed:
       return .init(question: match, pressedKey: .number(1), fadedChoices: [1])
     case .matchWordWrong: return .init(question: match, fadedChoices: [1])
@@ -520,6 +728,18 @@ enum KeyboardGameRenderFixture: String, CaseIterable {
     case .typeCatSuccess: return .init(question: type, typedCount: 3, celebrating: true)
     case .settingsOff, .settingsWithoutAccessibility, .settingsWithAccessibility: return nil
     }
+  }
+
+  private func counting(_ digit: Int, arrangement: Int = 0, counted: Int = 0) -> KeyboardGameDisplay
+  {
+    var group = KeyboardGameCounting(demonstrating: digit)
+    group.demonstration = self == .countDemo || self == .countDemoHint
+    group.arrangement = arrangement
+    group.counted = counted
+    return .init(
+      counting: group, showTap: self == .countTap || self == .countSpace,
+      revealKey: self == .countExact, celebrating: self == .countReward,
+      pressedKey: self == .countSpace ? .space : nil)
   }
 
   private func instruction(

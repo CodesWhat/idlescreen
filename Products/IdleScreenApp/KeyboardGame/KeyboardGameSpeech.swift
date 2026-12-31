@@ -6,6 +6,11 @@ protocol KeyboardGameSpeech {
   func say(_ lines: [String])
   func enqueue(_ lines: [String])
   func stop()
+  func whenIdle(_ action: @escaping @MainActor () -> Void)
+}
+
+extension KeyboardGameSpeech {
+  func whenIdle(_ action: @escaping @MainActor () -> Void) { action() }
 }
 
 struct SilentKeyboardGameSpeech: KeyboardGameSpeech {
@@ -39,6 +44,7 @@ final class SpokenKeyboardGameSpeech: KeyboardGameSpeech {
   private let recording: (String) -> URL?
   private let makeClip: () -> any KeyboardGameClip
   private var current: (any KeyboardGameClip)?
+  private var onIdle: (@MainActor () -> Void)?
   private var pending: ArraySlice<String> = []
 
   init(
@@ -59,8 +65,18 @@ final class SpokenKeyboardGameSpeech: KeyboardGameSpeech {
     if current == nil { playNext() }
   }
 
+  func whenIdle(_ action: @escaping @MainActor () -> Void) {
+    guard current != nil else { return action() }
+    onIdle = action
+  }
+
   private func playNext() {
-    guard let line = pending.popFirst() else { return }
+    guard let line = pending.popFirst() else {
+      let action = onIdle
+      onIdle = nil
+      action?()
+      return
+    }
     play(line, from: recording(line))
   }
 
@@ -86,6 +102,7 @@ final class SpokenKeyboardGameSpeech: KeyboardGameSpeech {
   }
 
   func stop() {
+    onIdle = nil
     pending = []
     let previous = current
     current = nil
