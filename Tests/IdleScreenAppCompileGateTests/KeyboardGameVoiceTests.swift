@@ -14,12 +14,13 @@ struct KeyboardGameVoiceTests {
       KeyboardGameResources.bundle.url(
         forResource: "lines", withExtension: "json", subdirectory: "Voice"))
     let manifest = try JSONDecoder().decode([Recording].self, from: Data(contentsOf: file))
-    #expect(manifest.count < 250)
+    #expect(manifest.count <= 275)
     #expect(Set(manifest.map(\.filename)).count == manifest.count)
     #expect(KeyboardGameVoice.filename(for: "That's D.") == "thats-d.m4a")
     #expect(KeyboardGameVoice.filename(for: "Can you find B?") == "can-you-find-b.m4a")
 
     var lines = Set(KeyboardGameLesson().openingPrompt)
+    lines.formUnion(Set(KeyboardGameNumberPlay.lines))
     for letter in KeyboardGamePicture.alphabet {
       lines.formUnion(play(.explore(letter), keys: [.letter(letter)]))
       for guess in KeyboardGamePicture.alphabet {

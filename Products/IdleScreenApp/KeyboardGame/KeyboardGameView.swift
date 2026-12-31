@@ -30,41 +30,77 @@ struct KeyboardGameView: View {
 
   private var labels: some View {
     VStack {
-      switch display.visibleQuestion {
-      case nil:
-        Text("Press any letter.")
-      case .explore(let letter):
-        Text(letter)
-        Text(display.reward?.spokenName ?? "")
-      case .findLetter(let letter):
-        Text(letter)
-        if display.celebrating {
-          Text(display.reward?.spokenName ?? "")
-        } else {
-          if let miss = display.pressEffect?.comparedLetter { Text("You pressed \(miss)") }
-          Text("Find \(letter) on the keyboard.")
-        }
-      case .spellWord(let word):
-        Text(word).accessibilityHint(display.spellingHint)
-        Text(display.reward?.spokenName ?? "")
-        progress(word)
-      case .matchWord(let word, let choices):
-        Text(word).accessibilityAddTraits(.isHeader).accessibilityHint("Press 1, 2 or 3.")
-        ForEach(choices.indices, id: \.self) { i in
-          Text("\(i+1), \(choices[i].capitalized)")
-        }
-      case .readAndDo(let instruction, _):
-        Text(instruction.title).accessibilityAddTraits(.isHeader)
-        if case .word(let word) = instruction { progress(word) }
-        if let key = display.showingReadHint {
-          Text(key.label)
-        } else if display.celebrating {
-          Text(display.reward?.spokenName ?? "")
-        }
+      if let counting = display.counting {
+        countingLabels(counting)
+      } else {
+        lessonLabels
       }
     }
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Keyboard game")
+  }
+
+  @ViewBuilder private func countingLabels(_ group: KeyboardGameCounting) -> some View {
+    let showingTotal = group.demonstration || display.celebrating
+    if showingTotal {
+      Text(String(group.target)).accessibilityAddTraits(.isHeader)
+    } else {
+      Text("How many?").accessibilityAddTraits(.isHeader)
+        .accessibilityHint("Press a number, or press Space to count one at a time.")
+    }
+    if group.target == 0 {
+      Text("No objects.")
+    } else {
+      ForEach(0..<group.visibleObjects, id: \.self) { index in
+        let name = group.word.capitalized
+        if index < group.counted && !display.celebrating {
+          Text("\(name), \(index + 1)")
+        } else {
+          Text(name)
+        }
+      }
+    }
+    if let hint = display.countingHint { Text("Press \(hint.label).") }
+  }
+
+  @ViewBuilder private var lessonLabels: some View {
+    switch display.visibleQuestion {
+    case nil:
+      Text("Press any letter or number.")
+    case .explore(let letter):
+      Text("Capital \(letter), lowercase \(letter.lowercased())")
+      Text(display.reward?.spokenName ?? "")
+    case .findLetter(let letter):
+      if display.lowercase && !display.celebrating {
+        Text("Lowercase \(letter.lowercased())")
+      } else {
+        Text(letter)
+      }
+      if display.celebrating {
+        Text("Lowercase \(letter.lowercased())")
+        Text(display.reward?.spokenName ?? "")
+      } else {
+        if let miss = display.pressEffect?.comparedLetter { Text("You pressed \(miss)") }
+        Text("Find \(letter) on the keyboard.")
+      }
+    case .spellWord(let word):
+      Text(word).accessibilityHint(display.spellingHint)
+      Text(display.reward?.spokenName ?? "")
+      progress(word)
+    case .matchWord(let word, let choices):
+      Text(word).accessibilityAddTraits(.isHeader).accessibilityHint("Press 1, 2 or 3.")
+      ForEach(choices.indices, id: \.self) { i in
+        Text("\(i+1), \(choices[i].capitalized)")
+      }
+    case .readAndDo(let instruction, _):
+      Text(instruction.title).accessibilityAddTraits(.isHeader)
+      if case .word(let word) = instruction { progress(word) }
+      if let key = display.showingReadHint {
+        Text(key.label)
+      } else if display.celebrating {
+        Text(display.reward?.spokenName ?? "")
+      }
+    }
   }
 
   private func progress(_ word: String) -> some View {

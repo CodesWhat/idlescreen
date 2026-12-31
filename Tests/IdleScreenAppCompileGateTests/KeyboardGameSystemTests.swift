@@ -6,6 +6,186 @@ import Testing
 @MainActor
 @Suite("Keyboard game settings and lifecycle")
 struct KeyboardGameSystemTests {
+  @Test func timedHelpIsPracticeEvenAfterReopening() throws {
+    let suite = "keyboard.hints.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let prefs = KeyboardGamePreferences(defaults: defaults)
+    for question in [
+      KeyboardGameQuestion.findLetter("S"), .readAndDo(.letter("S"), picture: "SUN"),
+    ] {
+      let saved = KeyboardGameProgress(
+        stage: question.stage, firstTryHistory: [true], question: question)
+      prefs.saveProgress(saved)
+      let clock = LessonClock()
+      let game = KeyboardGamePlay(
+        preferences: prefs, speech: SilentKeyboardGameSpeech(), now: { clock.time })
+      game.speakPrompt()
+      clock.time = 8
+      game.tick()
+      #expect(game.display.hint == .letter("S"))
+      #expect(prefs.loadProgress().assisted == true)
+      game.close()
+      let next = KeyboardGamePlay(preferences: prefs, speech: SilentKeyboardGameSpeech())
+      next.press(.letter("S"))
+      #expect(next.display.celebrating)
+      #expect(prefs.loadProgress().firstTryHistory == [true])
+      if question.stage == .findLetter {
+        #expect(prefs.loadProgress().letters?.capital.isEmpty == true)
+        #expect(prefs.loadProgress().letters?.review == ["S"])
+      } else {
+        #expect(prefs.loadProgress().letters == nil)
+      }
+      #expect(prefs.loadProgress().assisted == nil)
+      next.close()
+    }
+  }
+
+  @Test func aHighScoreCannotSkipUnseenLettersOrLowercase() throws {
+    let old = KeyboardGameProgress(
+      stage: .findLetter, firstTryHistory: Array(repeating: true, count: 9),
+      question: .findLetter("S"))
+    let data = try JSONEncoder().encode(old)
+    let saved = try JSONDecoder().decode(KeyboardGameProgress.self, from: data)
+    var lesson = KeyboardGameLesson(progress: saved)
+    var random = LessonRandom()
+    for i in 0..<12 {
+      let display = KeyboardGameDisplay(lesson: lesson)
+      guard case .findLetter(let target) = display.question else {
+        Issue.record("Expected a letter")
+        return
+      }
+      #expect(display.independent)
+      #expect(lesson.progress.letterGroup == 0)
+      _ = lesson.press(.letter(target), using: &random)
+      if i < 6 { #expect(!display.lowercase) }
+    }
+    #expect(lesson.progress.letterGroup == 1)
+    #expect(lesson.progress.letters?.lowercase == Set(KeyboardGamePicture.groups[0]))
+  }
+
+  @Test func digitsDemonstrateThenSpaceCountsExactlyOncePerPress() throws {
+    let suite = "keyboard.digits.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let prefs = KeyboardGamePreferences(defaults: defaults)
+    let clock = LessonClock()
+    let speech = RecordedKeyboardGameSpeech()
+    let game = KeyboardGamePlay(preferences: prefs, speech: speech, now: { clock.time })
+    game.speakPrompt()
+    game.press(.number(3))
+    #expect(game.display.counting?.demonstration == true)
+    for count in 1...3 {
+      clock.time += 0.86
+      game.tick()
+      #expect(game.display.counting?.counted == count)
+    }
+    #expect(speech.lines.suffix(4) == ["One.", "Two.", "Three.", "Three altogether."])
+    clock.time += 1.9
+    game.tick()
+    let question = try #require(game.display.counting)
+    #expect(!question.demonstration && !question.helped)
+    #expect((1...3).contains(question.target))
+    for count in 1...question.target {
+      game.press(.space)
+      #expect(game.display.counting?.counted == count)
+    }
+    #expect(game.display.revealKey)
+    game.press(.space)
+    #expect(game.display.counting?.counted == question.target)
+    game.close()
+    let next = KeyboardGamePlay(preferences: prefs, speech: speech, now: { clock.time })
+    defer { next.close() }
+    #expect(next.display.counting?.helped == true && next.display.revealKey)
+    next.press(.number(question.target))
+    #expect(next.display.celebrating)
+    #expect(prefs.numbers?.round.target != question.target)
+    clock.time += 2
+    next.tick()
+    #expect(!next.display.celebrating)
+    next.press(.letter("A"))
+    #expect(next.display.counting == nil)
+    #expect(next.display.question == .explore("A"))
+    #expect(prefs.numbers?.active == false)
+    prefs.startOver()
+    #expect(prefs.numbers == nil && prefs.loadProgress() == .init())
+  }
+
+  @Test func countingAndLettersKeepSeparateSavedProgress() throws {
+    let suite = "keyboard.separate.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let prefs = KeyboardGamePreferences(defaults: defaults)
+    let saved = KeyboardGameProgress(stage: .findLetter, question: .findLetter("T"))
+    prefs.saveProgress(saved)
+    let clock = LessonClock()
+    let game = KeyboardGamePlay(
+      preferences: prefs, speech: SilentKeyboardGameSpeech(), now: { clock.time })
+    defer { game.close() }
+    game.press(.number(0))
+    #expect(game.display.counting?.target == 0)
+    clock.time = 2
+    game.tick()
+    let question = try #require(game.display.counting)
+    #expect(!question.demonstration)
+    game.press(.number(question.target + 1))
+    #expect(game.display.counting?.misses == 1)
+    clock.time = 13
+    game.tick()
+    #expect(!game.display.revealKey && prefs.numbers?.round.helped == true)
+    for count in 1...question.target {
+      clock.time += 0.86
+      game.tick()
+      #expect(game.display.counting?.counted == count)
+      #expect(game.display.revealKey == (count == question.target))
+    }
+    game.press(.letter("T"))
+    #expect(game.display.question == saved.question && !game.display.celebrating)
+    #expect(prefs.loadProgress() == saved)
+  }
+
+  @Test func spaceTakesOverGuidedCountingWithoutSkippingOrDoubleCounting() throws {
+    let suite = "keyboard.guided.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let prefs = KeyboardGamePreferences(defaults: defaults)
+    var round = KeyboardGameCounting(demonstrating: 3)
+    round.demonstration = false
+    prefs.numbers = KeyboardGameNumberPlay(round: round)
+    let clock = LessonClock()
+    let speech = RecordedKeyboardGameSpeech()
+    let game = KeyboardGamePlay(preferences: prefs, speech: speech, now: { clock.time })
+    defer { game.close() }
+    game.speakPrompt()
+    clock.time = 5
+    game.tick()
+    #expect(prefs.numbers?.round.helped == false)
+    clock.time = 10
+    game.tick()
+    #expect(speech.lines.last == "Let's count.")
+    clock.time = 11
+    game.tick()
+    #expect(game.display.counting?.counted == 1)
+    game.press(.space)
+    clock.time = 12
+    game.tick()
+    #expect(game.display.counting?.counted == 2)
+    game.press(.space)
+    #expect(speech.lines.suffix(4) == ["One.", "Two.", "Three.", "Three altogether."])
+    #expect(game.display.revealKey && prefs.numbers?.round.helped == true)
+  }
+
+  @Test func topRowDigitEventsIncludeZeroThroughNine() throws {
+    for digit in 0...9 {
+      let event = try #require(
+        NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+          context: nil, characters: String(digit), charactersIgnoringModifiers: String(digit),
+          isARepeat: false, keyCode: 0))
+      #expect(KeyboardGameSystem.lessonKey(event) == .number(digit))
+    }
+  }
+
   @Test func roundAndSettingsSurviveReopenAndStartOverClearsOnlyProgress() throws {
     let suite = try #require(
       UserDefaults(suiteName: "com.idlescreen.game-tests.\(UUID().uuidString)"))
@@ -330,13 +510,13 @@ struct KeyboardGameSystemTests {
     play.speakPrompt()
     #expect(play.display.question == nil)
     #expect(play.display.pressCount == 0)
-    #expect(speech.lines == ["Press any letter!"])
+    #expect(speech.lines == ["Press any letter or number!"])
 
     let invitation = play.display
     play.press(nil)
-    play.press(.number(1))
+    play.press(.arrow(.down))
     #expect(play.display == invitation)
-    #expect(speech.lines == ["Press any letter!"])
+    #expect(speech.lines == ["Press any letter or number!"])
 
     play.press(.letter("A"))
     #expect(play.display.question == .explore("A"))
@@ -346,7 +526,7 @@ struct KeyboardGameSystemTests {
     #expect(play.display.question == .explore("A"))
     #expect(play.display.pressEffect == .explore)
     #expect(play.display.pressCount == 2)
-    #expect(speech.lines == ["Press any letter!", "A is for apple!", "A is for apple!"])
+    #expect(speech.lines == ["Press any letter or number!", "A is for apple!", "A is for apple!"])
   }
 
   @Test func fadedChoicesSurviveResumeAndStayFadedDuringCelebration() throws {
@@ -382,7 +562,7 @@ struct KeyboardGameSystemTests {
     let clock = LessonClock()
     let play = KeyboardGamePlay(preferences: preferences, speech: speech, now: { clock.time })
     play.speakPrompt()
-    #expect(play.display.showTap)
+    #expect(play.display.independent && !play.display.showTap)
     #expect(play.display.hint == nil)
     play.press(.letter("D"))
     #expect(!play.display.showTap)
@@ -421,7 +601,10 @@ struct KeyboardGameSystemTests {
     preferences.saveProgress(
       .init(
         stage: .findLetter, letterGroup: 3, firstTryHistory: Array(repeating: true, count: 9),
-        question: .findLetter("B")))
+        question: .findLetter("B"),
+        letters: .init(
+          capital: Set(KeyboardGamePicture.groups[3]), lowercase: Set(KeyboardGamePicture.groups[3])
+        )))
     let speech = RecordedKeyboardGameSpeech()
     let clock = LessonClock()
     let play = KeyboardGamePlay(preferences: preferences, speech: speech, now: { clock.time })
@@ -551,7 +734,7 @@ struct KeyboardGameSystemTests {
       play.tick()
     }
     #expect(play.display.question?.stage == .findLetter)
-    #expect(play.display.showTap)
+    #expect(play.display.independent && !play.display.showTap)
   }
 
   @Test func nonAnswerKeysPostponeRemindersWithoutAffectingTheLesson() {
@@ -567,10 +750,10 @@ struct KeyboardGameSystemTests {
     clock.time = 8
     play.tick()
     #expect(initial == play.display)
-    #expect(speech.lines == ["Press any letter!"])
+    #expect(speech.lines == ["Press any letter or number!"])
     clock.time = 15
     play.tick()
-    #expect(speech.lines == ["Press any letter!", "Press any letter!"])
+    #expect(speech.lines == ["Press any letter or number!", "Press any letter or number!"])
   }
 
   @Test func areaHintsAlwaysIncludeTheLetterAndTwoNeighborsOnTheSameRow() {

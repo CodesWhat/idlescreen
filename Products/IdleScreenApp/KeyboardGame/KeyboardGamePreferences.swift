@@ -58,6 +58,7 @@ struct KeyboardGameIdleState {
 final class KeyboardGamePreferences: ObservableObject {
   private let defaults: UserDefaults?
   private let onChange: () -> Void
+  private static let numbersKey = "keyboardGame.numbers"
   static let progressKey = "keyboardGame.progress"
   private static let enabledKey = "keyboardGame.enabled"
   private static let layoutKey = "keyboardGame.layout"
@@ -107,7 +108,25 @@ final class KeyboardGamePreferences: ObservableObject {
     defaults?.set(try? JSONEncoder().encode(progress), forKey: Self.progressKey)
   }
 
+  var numbers: KeyboardGameNumberPlay? {
+    get {
+      guard let data = defaults?.data(forKey: Self.numbersKey),
+        let saved = try? JSONDecoder().decode(KeyboardGameNumberPlay.self, from: data),
+        saved.round.isValid
+      else { return nil }
+      return saved
+    }
+    set {
+      guard let newValue else {
+        defaults?.removeObject(forKey: Self.numbersKey)
+        return
+      }
+      defaults?.set(try? JSONEncoder().encode(newValue), forKey: Self.numbersKey)
+    }
+  }
+
   func startOver() {
+    numbers = nil
     defaults?.removeObject(forKey: Self.progressKey)
   }
 }

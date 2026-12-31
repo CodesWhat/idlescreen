@@ -13,6 +13,14 @@ extension KeyboardGameDisplay {
   }
 
   var showingReadHint: KeyboardGameKey? { pressedHint ?? hint }
+
+  var countingHint: KeyboardGameKey? {
+    guard let counting, !counting.demonstration, !celebrating else { return nil }
+    if revealKey || (counting.counted > 0 && counting.counted == counting.target) {
+      return .number(counting.target)
+    }
+    return showTap ? .space : nil
+  }
 }
 
 struct KeyboardGameTap: Equatable {
@@ -56,7 +64,8 @@ struct KeyboardGameBoard: Equatable {
   }
 
   private var turning: Bool {
-    display.celebrating
+    if let counting = display.counting { return display.celebrating && counting.target > 0 }
+    return display.celebrating
       || (display.visibleQuestion?.stage == .explore && display.pressEffect == .explore)
   }
 
@@ -65,14 +74,16 @@ struct KeyboardGameBoard: Equatable {
   }
 
   private var swinging: Bool {
-    switch display.visibleQuestion {
+    if display.counting != nil { return false }
+    return switch display.visibleQuestion {
     case .explore, .spellWord, .matchWord: true
     default: false
     }
   }
 
   private var tapping: Bool {
-    switch display.visibleQuestion {
+    if display.counting != nil { return display.countingHint != nil }
+    return switch display.visibleQuestion {
     case nil: true
     case .readAndDo: display.pressedHint == nil && display.hint != nil
     case .findLetter: !display.celebrating && (display.showTap || display.revealKey)
@@ -118,12 +129,19 @@ struct KeyboardGameBoard: Equatable {
   func render(_ pose: Pose = Pose()) -> KeyboardGameRenderer.Frame {
     var frame = KeyboardGameRenderer.Frame(width: 320, height: 200)
     frame.tap = pose.tap
+    if let counting = display.counting {
+      frame.count(counting, display, pose)
+      return frame
+    }
     switch display.visibleQuestion {
     case nil:
       frame.keyboard(
         target: .letter(display.exampleLetter), layout: display.layout, top: 40, exact: true,
         pointing: true,
         showFunctionLegends: false)
+      if display.question == nil {
+        frame.text("A B C   OR   1 2 3", 160, 181, 2)
+      }
     case .explore(let letter), .findLetter(let letter):
       frame.find(letter, display, pose)
     case .spellWord(let word):
@@ -151,14 +169,27 @@ extension KeyboardGameRenderer.Frame {
     _ picture: KeyboardGamePicture?, x: Int = 160, y: Int, w: Int, h: Int, angle: Float,
     faded: Bool = false
   ) {
-    guard let picture else { return }
-    if Self.meshes[picture.word] == nil, let url = picture.url,
+    guard let picture, let source = Self.pictureFrame(picture, w: w, h: h, angle: angle) else {
+      return
+    }
+    draw(source, x: x, y: y, faded: faded)
+  }
+
+  private static func pictureFrame(
+    _ picture: KeyboardGamePicture, w: Int, h: Int, angle: Float
+  ) -> Self? {
+    if meshes[picture.word] == nil, let url = picture.url,
       let data = try? Data(contentsOf: url)
     {
-      Self.meshes[picture.word] = try? KeyboardGameRenderer.Mesh(data: data)
+      meshes[picture.word] = try? KeyboardGameRenderer.Mesh(data: data)
     }
-    guard let mesh = Self.meshes[picture.word] else { return }
-    let source = KeyboardGameRenderer.render(mesh, angle: angle, width: w, height: h)
+    guard let mesh = meshes[picture.word] else { return nil }
+    return KeyboardGameRenderer.render(mesh, angle: angle, width: w, height: h)
+  }
+
+  private mutating func draw(_ source: Self, x: Int, y: Int, faded: Bool = false) {
+    let w = source.width
+    let h = source.height
     for row in 0..<h {
       let offset = (row + y - h / 2) * width + x - w / 2
       for col in 0..<w {
@@ -170,16 +201,95 @@ extension KeyboardGameRenderer.Frame {
     }
   }
 
+  fileprivate mutating func count(
+    _ group: KeyboardGameCounting, _ display: KeyboardGameDisplay, _ pose: Pose
+  ) {
+    let showingTotal = group.demonstration || display.celebrating
+    if showingTotal {
+      cap(
+        String(group.target), x: 160, y: 40, size: 58, style: .target, scale: 5,
+        pressed: display.pressedKey == .number(group.target))
+    } else {
+      text("HOW MANY?", 160, 22 - pose.retry, 3)
+      numberKeys(display)
+    }
+    let center = showingTotal ? 132 : 74
+    guard group.target > 0 else {
+      let rim = KeyboardGameRenderer.inks[4][0]
+      rect(90, center - 28, 140, 56, rim)
+      rect(92, center - 26, 136, 52, 0xff00_0000)
+      return
+    }
+
+    let split = group.target > 5 || (group.target > 2 && group.arrangement != 0)
+    var first = split ? (group.target + 1) / 2 : group.target
+    if split && group.arrangement == 1 { first -= 1 }
+    let columns = max(first, group.target - first)
+    let pitch = min(showingTotal ? 116 : 86, 280 / columns)
+    let rowHeight = (showingTotal ? 112 : 74) / (split ? 2 : 1)
+    let diagonal = group.target == 2 && group.arrangement != 0
+    let side = min(rowHeight - (diagonal ? 20 : 0), pitch - 6)
+    guard
+      let source = Self.pictureFrame(
+        KeyboardGamePicture(word: group.word), w: side, h: side, angle: pose.angle)
+    else { return }
+    for i in 0..<group.visibleObjects {
+      let bottom = i >= first
+      let rowCount = bottom ? group.target - first : first
+      let column = bottom ? i - first : i
+      var x = 160 + (2 * column - rowCount + 1) * pitch / 2
+      var y = center
+      if split {
+        y += (bottom ? rowHeight : -rowHeight) / 2
+        if group.arrangement == 2 { x += bottom ? 12 : -12 }
+      } else if diagonal {
+        y += (i == 0) == (group.arrangement == 1) ? -10 : 10
+      } else if group.arrangement != 0 {
+        x += (group.arrangement == 1 ? -1 : 1) * 18
+      }
+      draw(source, x: x, y: y)
+      if i < group.counted && !display.celebrating {
+        cap(
+          String(i + 1), x: x + side / 2 - 5, y: y + side / 2 - 8, size: 16, style: .target,
+          scale: 1)
+      }
+    }
+  }
+
+  private mutating func numberKeys(_ display: KeyboardGameDisplay) {
+    let hint = display.countingHint
+    for i in 1...10 {
+      let digit = i % 10
+      let x = 34 + (i - 1) * 28
+      let pointing = hint == .number(digit)
+      cap(
+        String(digit), x: x, y: 129, size: 26, style: pointing ? .target : .blue, scale: 2,
+        pressed: display.pressedKey == .number(digit), pointing: pointing)
+      if pointing {
+        hand(x: x + (digit == 0 ? -8 : 8), y: 133, size: 26, mirrored: digit == 0)
+      }
+    }
+    if case .number = hint { return }
+    let pointing = hint == .space
+    cap(
+      "SPACE", x: 96, y: 161, size: 24, style: pointing ? .target : .blue, scale: 2,
+      length: 110, pressed: display.pressedKey == .space, pointing: pointing)
+    text("TO COUNT", 222, 160, 2)
+    if pointing { hand(x: 137, y: 162, size: 24) }
+  }
+
   fileprivate mutating func find(_ letter: String, _ display: KeyboardGameDisplay, _ pose: Pose) {
     if display.celebrating || display.visibleQuestion?.stage == .explore {
       cap(
-        letter, x: 160, y: 45, size: 62, style: .target, scale: 5,
+        letter, x: 125, y: 45, size: 62, style: .target, scale: 5,
         pressed: display.pressedKey == .letter(letter))
+      cap(letter.lowercased(), x: 195, y: 45, size: 62, style: .blue, scale: 5)
       object(display.reward, y: 137, w: 122, h: 100, angle: pose.angle)
       return
     }
     cap(
-      letter, x: 160, y: 34, size: 50, style: .target, scale: 4,
+      display.lowercase ? letter.lowercased() : letter, x: 160, y: 34, size: 50, style: .target,
+      scale: 4,
       pressed: display.pressedKey == .letter(letter),
       pointing: display.showTap && !display.revealKey)
     let miss = display.pressEffect?.comparedLetter
@@ -193,7 +303,7 @@ extension KeyboardGameRenderer.Frame {
     keyboard(
       target: .letter(letter), layout: display.layout, top: 66, exact: display.revealKey,
       pressed: display.pressedKey, pointing: display.revealKey,
-      showFunctionLegends: false)
+      showFunctionLegends: false, showRegion: !display.independent || display.showTap)
   }
 
   fileprivate mutating func spell(_ word: String, _ display: KeyboardGameDisplay, _ pose: Pose) {

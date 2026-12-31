@@ -75,7 +75,9 @@ enum KeyboardGameSystem {
     }
     guard let character = event.charactersIgnoringModifiers?.uppercased() else { return nil }
     if KeyboardGamePicture.alphabet.contains(character) { return .letter(character) }
-    if ["1", "2", "3"].contains(character), let number = Int(character) { return .number(number) }
+    if character.count == 1, let digit = Int(character), (0...9).contains(digit) {
+      return .number(digit)
+    }
     return nil
   }
 

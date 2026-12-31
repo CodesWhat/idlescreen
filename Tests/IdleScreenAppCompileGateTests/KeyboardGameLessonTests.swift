@@ -290,6 +290,24 @@ struct KeyboardGameLessonTests {
     #expect(lesson.progress.firstTryHistory.isEmpty)
   }
 
+  @Test func missedLetterReturnsAfterAnotherQuestionUntilAnsweredIndependently() throws {
+    var random = LessonRandom()
+    var lesson = lesson(for: .findLetter("S"), group: 0)
+    _ = lesson.press(.letter("A"), using: &random)
+    _ = lesson.press(.letter("S"), using: &random)
+    let data = try JSONEncoder().encode(lesson.progress)
+    lesson = KeyboardGameLesson(
+      progress: try JSONDecoder().decode(KeyboardGameProgress.self, from: data))
+    let intervening = try #require(lesson.progress.question)
+    #expect(intervening != .findLetter("S"))
+    complete(intervening, in: &lesson, using: &random)
+    #expect(lesson.progress.question == .findLetter("S"))
+    #expect(lesson.progress.letters?.review == ["S"])
+    _ = lesson.press(.letter("S"), using: &random)
+    #expect(lesson.progress.letters?.review.isEmpty == true)
+    #expect(lesson.progress.letters?.capital.contains("S") == true)
+  }
+
   @Test func laterGroupsMixInEarlierLetters() {
     var random = LessonRandom()
     var lesson = lesson(for: .findLetter("J"), group: 3)
@@ -353,10 +371,12 @@ struct KeyboardGameLessonTests {
   private func lesson(
     for question: KeyboardGameQuestion, group: Int = 3, firstTryHistory: [Bool] = []
   ) -> KeyboardGameLesson {
-    KeyboardGameLesson(
+    let known = Set(KeyboardGamePicture.groups[group])
+    let reviewed = KeyboardGameLetters(capital: known, lowercase: known)
+    return KeyboardGameLesson(
       progress: .init(
         stage: question.stage, letterGroup: group, firstTryHistory: firstTryHistory,
-        question: question))
+        question: question, letters: firstTryHistory.isEmpty ? nil : reviewed))
   }
 
   private func complete(
@@ -381,5 +401,169 @@ struct LessonRandom: RandomNumberGenerator {
   mutating func next() -> UInt64 {
     state = 2_862_933_555_777_941_757 &* state &+ 3_037_000_493
     return state
+  }
+}
+
+@Suite("Keyboard game counting")
+struct KeyboardGameCountingTests {
+  @Test func startsWithSmallSetsAndVaryingScenes() {
+    var counting = KeyboardGameCounting(demonstrating: 8)
+    var random = LessonRandom()
+    #expect(counting.demonstration)
+    #expect(counting.target == 8)
+
+    var seen: Set<Int> = []
+    for _ in 0..<30 {
+      let prior = counting
+      counting.nextRound(using: &random)
+      #expect(counting.isValid)
+      #expect(!counting.demonstration)
+      #expect(counting.target != prior.target)
+      #expect(counting.word != prior.word)
+      #expect(counting.arrangement != prior.arrangement)
+      seen.insert(counting.target)
+    }
+    #expect(seen == [1, 2, 3])
+  }
+
+  @Test func expandsAfterIndependentAnswersForEveryDigit() {
+    var counting = KeyboardGameCounting(demonstrating: 9)
+    var random = LessonRandom()
+    var successes: [Int: Int] = [:]
+    var seen: Set<Int> = []
+    for _ in 0..<200 {
+      counting.nextRound(using: &random)
+      let target = counting.target
+      if target > 3 { #expect((1...3).allSatisfy { successes[$0, default: 0] >= 2 }) }
+      if target == 0 || target > 5 {
+        #expect((1...5).allSatisfy { successes[$0, default: 0] >= 2 })
+      }
+      counting.record(independent: true)
+      counting.record(independent: true)
+      successes[target, default: 0] += 1
+      seen.insert(target)
+      if seen.count == 10 { break }
+    }
+    #expect(seen == Set(0...9))
+  }
+
+  @Test func demosAndAssistedAnswersDoNotEarnIndependentCredit() {
+    var counting = KeyboardGameCounting(demonstrating: 1)
+    var random = LessonRandom()
+    for digit in 1...9 {
+      counting.demonstrate(digit)
+      counting.counted = digit
+      #expect(counting.isValid)
+      counting.record(independent: true)
+    }
+    for round in 0..<30 {
+      counting.nextRound(using: &random)
+      #expect((1...3).contains(counting.target))
+      #expect(counting.counted == 0)
+      #expect(!counting.helped)
+      #expect(counting.misses == 0)
+      switch round % 3 {
+      case 0:
+        counting.helped = true
+        counting.counted = counting.target
+        counting.record(independent: true)
+      case 1:
+        counting.misses = 1
+        counting.record(independent: true)
+      default:
+        counting.record(independent: false)
+      }
+    }
+  }
+
+  @Test func assistedDigitsStayAvailableAndGetMoreReview() {
+    var counting = KeyboardGameCounting(demonstrating: 1)
+    var random = LessonRandom()
+    var successes: [Int: Int] = [:]
+    for _ in 0..<150 {
+      counting.nextRound(using: &random)
+      counting.record(independent: true)
+      successes[counting.target, default: 0] += 1
+      if (0...9).allSatisfy({ successes[$0, default: 0] >= 2 }) { break }
+    }
+    #expect((0...9).allSatisfy { successes[$0, default: 0] >= 2 })
+
+    counting.nextRound(using: &random)
+    var assisted = counting
+    let reviewed = counting.target
+    assisted.record(independent: false)
+    var reviewRandom = random
+    var regularHits = 0
+    var reviewHits = 0
+    for _ in 0..<300 {
+      counting.nextRound(using: &random)
+      if counting.target == reviewed { regularHits += 1 }
+      assisted.nextRound(using: &reviewRandom)
+      if assisted.target == reviewed { reviewHits += 1 }
+    }
+    #expect(reviewHits > regularHits)
+    #expect(assisted.isValid)
+  }
+
+  @Test func demonstrationResetsOnlyTheRound() throws {
+    var counting = KeyboardGameCounting(demonstrating: 7)
+    var random = LessonRandom()
+    for _ in 0..<150 {
+      counting.nextRound(using: &random)
+      counting.record(independent: true)
+      if counting.target > 5 { break }
+    }
+    #expect(counting.target > 5)
+
+    counting.helped = true
+    counting.counted = counting.target
+    counting.misses = 2
+    counting.demonstrate(0)
+    #expect(counting.demonstration)
+    #expect(counting.target == 0)
+    #expect(counting.counted == 0)
+    #expect(!counting.helped)
+    #expect(counting.misses == 0)
+
+    let restored = try JSONDecoder().decode(
+      KeyboardGameCounting.self, from: JSONEncoder().encode(counting))
+    #expect(restored == counting)
+    #expect(restored.isValid)
+    var resumed = restored
+    var expanded = false
+    for _ in 0..<40 {
+      resumed.nextRound(using: &random)
+      if resumed.target > 5 {
+        expanded = true
+        break
+      }
+    }
+    #expect(expanded)
+  }
+
+  @Test func restoreRejectsBadRoundAndHistoryFields() throws {
+    let valid = KeyboardGameCounting(demonstrating: 2)
+    let data = try JSONEncoder().encode(valid)
+    let fields = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let malformed: [(String, Any)] = [
+      ("target", -1), ("target", 10), ("word", "MISSING"), ("arrangement", 3),
+      ("counted", -1), ("counted", 3), ("misses", -1), ("misses", 3),
+      ("recorded", true), ("skills", []),
+      (
+        "skills",
+        Array(repeating: ["independentAnswers": Int.max, "needsReview": false], count: 10)
+      ),
+    ]
+    for (name, value) in malformed {
+      var damaged = fields
+      damaged[name] = value
+      let restored = try JSONDecoder().decode(
+        KeyboardGameCounting.self, from: JSONSerialization.data(withJSONObject: damaged))
+      #expect(!restored.isValid, "unexpectedly accepted changed field \(name)")
+    }
+
+    var quiz = KeyboardGameCounting(demonstrating: 8)
+    quiz.demonstration = false
+    #expect(!quiz.isValid)
   }
 }

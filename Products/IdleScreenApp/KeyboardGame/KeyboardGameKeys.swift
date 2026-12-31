@@ -159,7 +159,8 @@ private let black: UInt32 = 0xff00_0000
 // Departure Mono's native grid. Rasterize the bundled outlines only on first use.
 private struct Glyph {
   static let alphabet = rasterize(
-    #"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`~!@#$%^&*()-_=+[]{}\|;:'",.<>/?"#, size: 11)
+    #"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789`~!@#$%^&*()-_=+[]{}\|;:'",.<>/?"#,
+    size: 11)
   static let keyboardSymbols: [Character: Glyph] = {
     let rows: [Character: [UInt8]] = [
       "`": [0b010, 0b001], "~": [0b01001, 0b10110],
@@ -286,9 +287,10 @@ extension KeyboardGameRenderer.Frame {
     for (i, letter) in s.enumerated() where letter != " " {
       guard let glyph = Glyph.alphabet[letter] else { continue }
       let offset = (7 - glyph.center) * scale / 2
+      let center = letter.isLowercase ? (2 * glyph.top + glyph.height) * scale / 2 : 4 * scale
       for (u, v) in glyph.dots {
         rect(
-          origin + i * advance + offset + u * scale, y - 4 * scale + v * scale, scale, scale, color)
+          origin + i * advance + offset + u * scale, y - center + v * scale, scale, scale, color)
       }
     }
   }
@@ -356,10 +358,10 @@ extension KeyboardGameRenderer.Frame {
   mutating func keyboard(
     target: KeyboardGameKey, layout: KeyboardGameLayout, top: Int, exact: Bool,
     pressed: KeyboardGameKey? = nil,
-    pointing: Bool = false, showFunctionLegends: Bool = true
+    pointing: Bool = false, showFunctionLegends: Bool = true, showRegion: Bool = true
   ) {
     let region: Set<String>
-    if !exact, case .letter(let letter) = target {
+    if showRegion, !exact, case .letter(let letter) = target {
       region = KeyboardGameKeyboard.region(for: letter)
     } else {
       region = []

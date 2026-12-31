@@ -112,3 +112,103 @@ enum KeyboardGameQuestion: Equatable, Codable {
     }
   }
 }
+
+struct KeyboardGameCounting: Codable, Equatable {
+  private struct Skill: Codable, Equatable {
+    var independentAnswers = 0
+    var needsReview = false
+
+    var weight: Int {
+      1 + KeyboardGameCounting.requiredAnswers - independentAnswers
+        + (needsReview ? KeyboardGameCounting.requiredAnswers : 0)
+    }
+  }
+
+  private static let digits = 0...9
+  private static let arrangements = 0...2
+  private static let pictures = ["APPLE", "BALL", "CAT", "DOG", "EGG", "FOX"]
+  private static let requiredAnswers = 2
+
+  var target = 1
+  var word = Self.pictures[0]
+  var arrangement = 0
+  var counted = 0
+  var demonstration = true
+  var helped = false
+  var misses = 0
+
+  private var skills = Array(repeating: Skill(), count: Self.digits.count)
+  private var recorded = false
+
+  init(demonstrating digit: Int) {
+    demonstrate(digit)
+  }
+
+  var visibleObjects: Int { demonstration ? counted : target }
+
+  var isValid: Bool {
+    guard Self.digits.contains(target), Self.pictures.contains(word),
+      Self.arrangements.contains(arrangement), (0...target).contains(counted),
+      (0...2).contains(misses), skills.count == Self.digits.count,
+      skills.allSatisfy({ (0...Self.requiredAnswers).contains($0.independentAnswers) })
+    else { return false }
+    return demonstration ? !recorded : availableDigits.contains(target)
+  }
+
+  private var availableDigits: ClosedRange<Int> {
+    if knows(1...5) { return Self.digits }
+    if knows(1...3) { return 1...5 }
+    return 1...3
+  }
+
+  private func knows(_ digits: ClosedRange<Int>) -> Bool {
+    digits.allSatisfy { skills[$0].independentAnswers == Self.requiredAnswers }
+  }
+
+  mutating func demonstrate(_ digit: Int) {
+    guard Self.digits.contains(digit) else { return }
+    resetRound()
+    target = digit
+    word = Self.pictures[digit % Self.pictures.count]
+    arrangement = 0
+    demonstration = true
+  }
+
+  mutating func record(independent: Bool) {
+    guard !demonstration, !recorded, isValid else { return }
+    recorded = true
+    let unassisted = independent && !helped && misses == 0
+    if unassisted, skills[target].independentAnswers < Self.requiredAnswers {
+      skills[target].independentAnswers += 1
+    }
+    skills[target].needsReview = !unassisted
+  }
+
+  mutating func nextRound(using random: inout some RandomNumberGenerator) {
+    let choices = availableDigits.filter { $0 != target }
+    let totalWeight = choices.reduce(0) { $0 + skills[$1].weight }
+    var ticket = Int.random(in: 0..<totalWeight, using: &random)
+    for digit in choices {
+      ticket -= skills[digit].weight
+      if ticket < 0 {
+        target = digit
+        break
+      }
+    }
+    if let picture = Self.pictures.filter({ $0 != word }).randomElement(using: &random) {
+      word = picture
+    }
+    if let layout = Self.arrangements.filter({ $0 != arrangement }).randomElement(using: &random) {
+      arrangement = layout
+    }
+    resetRound()
+    demonstration = false
+  }
+
+  private mutating func resetRound() {
+    counted = 0
+    helped = false
+    misses = 0
+    recorded = false
+  }
+}
