@@ -181,8 +181,11 @@ private struct Glyph {
       "?": [0b01110, 0b10001, 0b00110, 0, 0b00100],
     ]
     return rows.compactMapValues { rows in
-      let dots = rows.enumerated().flatMap { y, row in
-        (0..<5).compactMap { x in row & (1 << (4 - x)) == 0 ? nil : (x, y) }
+      var dots: [(Int, Int)] = []
+      for (y, row) in rows.enumerated() {
+        for x in 0..<5 where row & (1 << (4 - x)) != 0 {
+          dots.append((x, y))
+        }
       }
       return Glyph(dots: dots)
     }
