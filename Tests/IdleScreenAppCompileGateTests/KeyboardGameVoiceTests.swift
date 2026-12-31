@@ -200,6 +200,60 @@ struct KeyboardGameVoiceTests {
     #expect(clips.map(\.spoken) == ["T.", "Cat.", "Let's spell it!", "D."])
     speech.stop()
   }
+
+  @MainActor
+  @Test func whenIdleWaitsForQueuedClipsAndRunsOnce() {
+    var clips: [FakeClip] = []
+    let speech = SpokenKeyboardGameSpeech(
+      recording: { _ in nil },
+      makeClip: {
+        let clip = FakeClip()
+        clips.append(clip)
+        return clip
+      })
+    var deliveries = 0
+    speech.say(["One.", "Two."])
+    speech.whenIdle { deliveries += 1 }
+    #expect(deliveries == 0)
+
+    clips.last?.finished?(true)
+    #expect(clips.map(\.spoken) == ["One.", "Two."])
+    #expect(deliveries == 0)
+
+    let finishLast = clips.last?.finished
+    finishLast?(true)
+    #expect(deliveries == 1)
+    finishLast?(true)
+    speech.enqueue(["Three."])
+    clips.last?.finished?(true)
+    #expect(deliveries == 1)
+  }
+
+  @MainActor
+  @Test func stoppingSpeechDropsTheDeferredIdleAction() {
+    var clips: [FakeClip] = []
+    let speech = SpokenKeyboardGameSpeech(
+      recording: { _ in nil },
+      makeClip: {
+        let clip = FakeClip()
+        clips.append(clip)
+        return clip
+      })
+    var deliveries = 0
+    speech.say(["One.", "Two."])
+    speech.whenIdle { deliveries += 1 }
+    let delayedFinish = clips.last?.finished
+
+    speech.stop()
+    delayedFinish?(true)
+    #expect(clips.map(\.spoken) == ["One."])
+    #expect(deliveries == 0)
+
+    speech.enqueue(["Three."])
+    clips.last?.finished?(true)
+    #expect(clips.map(\.spoken) == ["One.", "Three."])
+    #expect(deliveries == 0)
+  }
 }
 
 @MainActor
