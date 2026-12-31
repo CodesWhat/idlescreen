@@ -114,6 +114,24 @@ struct KeyboardGameMeshTests {
     }
   }
 
+  @Test func xRayFilmBlendsBlueWhileBonesAndRimStaySolid() throws {
+    let url = try #require(KeyboardGamePicture(word: "X-RAY").url)
+    let data = try Data(contentsOf: url)
+    let raw = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let material = try #require(raw["translucency"] as? [String: Int])
+    #expect(material == ["ink": 7, "opacity": 66])
+    let mesh = try Renderer.Mesh(data: data)
+    let swing = KeyboardGameBoard.swing
+    for angle: Float in [-swing, 0, swing, .pi] {
+      let frame = Renderer.render(mesh, angle: angle, width: 122, height: 100)
+      // Check the film over black and bone, then the uncovered bone and rim.
+      #expect(frame.pixels.count { $0 == 0xff0d_3987 } > 800)
+      #expect(frame.pixels.count { $0 == 0xff58_88de } > 25)
+      #expect(frame.pixels.count { $0 == Renderer.inks[0][2] } > 100)
+      #expect(frame.pixels.count { $0 == Renderer.inks[4][2] } > 100)
+    }
+  }
+
   @Test func everyPictureHasADistinctClosedMesh() throws {
     let pictures = KeyboardGamePicture.examples.values.flatMap { $0 }
     let names = Set(pictures.map(\.word))
@@ -137,7 +155,7 @@ struct KeyboardGameMeshTests {
         let sample = Renderer.render(mesh, angle: angle)
         let again = Renderer.render(mesh, angle: angle)
         #expect(sample.pixels == again.pixels, "\(word) at \(angle)")
-        if word == "ICE" {
+        if word == "ICE" || word == "X-RAY" {
           #expect(sample.pixels.allSatisfy { ($0 >> 24) == 255 })
         } else {
           #expect(sample.pixels.allSatisfy { palette.contains($0) })
