@@ -25,14 +25,15 @@ struct KeyboardGamePicture: Equatable {
       [
         "APPLE", "BALL", "CAT", "DOG", "EGG", "FISH", "GOAT", "HAT", "IGLOO", "JET", "KEY",
         "LION", "MOON", "NEST", "OWL", "PIG", "QUEEN", "RABBIT", "SUN", "TREE", "UMBRELLA",
-        "VOLCANO", "WHALE", "FOX", "YOYO", "ZEBRA",
+        "VOLCANO", "WHALE", "X-RAY", "YOYO", "ZEBRA",
       ].map(Self.init)))
 
   static let examples: [String: [Self]] = {
     let extra = [
       "DRUM", "DONUT", "EAR", "GRAPES", "HOUSE", "ICE", "INK", "JUICE", "KITE", "KING",
       "LEAF", "MUG", "NET", "NUT", "ORANGE", "OVEN", "QUILT", "QUILL", "RING", "UNICORN",
-      "UFO", "VASE", "WATCH", "WAGON", "SIX", "YARN", "YACHT", "ZIPPER", "ZOO",
+      "UFO", "VASE", "WATCH", "WAGON", "SIX", "XYLOPHONE", "X-MAP", "YARN", "YACHT", "ZIPPER",
+      "ZOO",
     ].map(Self.init)
     var result = letterPictures.mapValues { [$0] }
     for picture in words + extra {
@@ -40,16 +41,17 @@ struct KeyboardGamePicture: Equatable {
       if letterPictures[initial] != picture {
         result[initial, default: []].append(picture)
       }
-      if picture.word.hasSuffix("X"), letterPictures["X"] != picture {
-        result["X", default: []].append(picture)
-      }
     }
+    result["X", default: []] += (words + extra).filter { $0.word.hasSuffix("X") }
     return result
   }()
 
   func introduction(for letter: String) -> String {
+    if word == "X-MAP" { return "X marks the spot!" }
+    if word == "X-RAY" { return "X is for X-ray!" }
     let name = word == "UFO" ? word : word.lowercased()
-    return letter == "X" ? "X is in \(name)!" : "\(letter) is for \(name)!"
+    if letter == "X", word.hasSuffix("X") { return "X is in \(name)!" }
+    return "\(letter) is for \(name)!"
   }
 
   static let wordsByName = Dictionary(uniqueKeysWithValues: words.map { ($0.word, $0) })

@@ -30,7 +30,7 @@ extension KeyboardGameDisplay {
     let progress = lesson.progress
     question = progress.question
     typedCount = progress.typedCount
-    showTap = introduce || progress.question == nil
+    showTap = progress.stage == .explore && (introduce || progress.question == nil)
     if progress.stage == .explore {
       explorationPicture = lesson.explorationPicture
       let examples = ["B", "C", "M", "V", "N", "Z", "X"]
@@ -135,9 +135,6 @@ final class KeyboardGamePlay: ObservableObject {
       speech.enqueue(
         counting.demonstration ? [KeyboardGameNumberPlay.name(counting.target)] : ["How many?"])
     } else {
-      if display.showTap, display.question?.stage == .spellWord, lesson.markAssisted() {
-        preferences.saveProgress(lesson.progress)
-      }
       speech.enqueue(openingPrompt)
     }
     restartClock()
@@ -331,7 +328,7 @@ extension KeyboardGamePlay {
         let difference = state.round.target - digit
         let clue = difference == 1 ? "One more." : difference == -1 ? "One fewer." : "Try again."
         state.round.misses = min(2, state.round.misses + 1)
-        state.round.helped = true
+        state.round.markHelped()
         showNumbers(state)
         display.pressedKey = key
         speech.say(display.revealKey ? [clue] : [clue, "Press space to count."])
@@ -344,7 +341,7 @@ extension KeyboardGamePlay {
 
   private func countOne(_ current: KeyboardGameNumberPlay) {
     var state = current
-    state.round.helped = true
+    state.round.markHelped()
     if state.round.counted < state.round.target {
       state.round.counted += 1
       speech.enqueue([KeyboardGameNumberPlay.name(state.round.counted)])
@@ -384,7 +381,7 @@ extension KeyboardGamePlay {
       speech.enqueue(["Let's count.", "Press space to count."])
     }
     guard elapsed >= 10 else { return schedule(at: 10) }
-    state.round.helped = true
+    state.round.markHelped()
     state.round.revealed = true
     showNumbers(state)
     speech.enqueue([KeyboardGameNumberPlay.total(state.round.target)])

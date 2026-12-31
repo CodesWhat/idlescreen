@@ -22,6 +22,7 @@ struct KeyboardGameLessonTests {
     }
     #expect(lesson.progress.letterGroup == 0)
     #expect(lesson.progress.firstTryHistory.isEmpty)
+    #expect(lesson.progress.streak == nil)
   }
 
   @Test func exploringEachLetterCyclesThroughItsPictures() throws {
@@ -276,6 +277,101 @@ struct KeyboardGameLessonTests {
     #expect(lesson.progress.firstTryHistory == Array(middle.dropFirst(2)) + [false, true])
   }
 
+  @Test(arguments: [
+    KeyboardGameQuestion.spellWord("CAT"), .readAndDo(.word("CAT"), picture: "DOG"),
+  ])
+  func wholeWordAddsOnlyOneToTheStreak(question: KeyboardGameQuestion) throws {
+    var random = LessonRandom()
+    let goal = KeyboardGameLevel.streakGoal
+    var lesson = lesson(for: question, streak: goal - 1)
+    _ = lesson.press(.letter("C"), using: &random)
+    _ = lesson.press(.letter("A"), using: &random)
+    #expect(lesson.progress.typedCount == 2)
+    #expect(lesson.progress.streak == goal - 1)
+    _ = lesson.press(.letter("T"), using: &random)
+    #expect(lesson.progress.streak == goal)
+    #expect(lesson.progress.isValid)
+    let next = try #require(lesson.progress.question)
+    complete(next, in: &lesson, using: &random)
+    #expect(lesson.progress.streak == goal)
+    #expect(lesson.progress.stage == question.stage)
+  }
+
+  @Test func aMissOrHelpImmediatelyResetsTheStreakAndTheRoundCannotAddToIt() throws {
+    var random = LessonRandom()
+    let question = KeyboardGameQuestion.matchWord("CAT", choices: ["DOG", "CAT", "PIG"])
+    var lesson = lesson(for: question, streak: KeyboardGameLevel.streakGoal - 1)
+    _ = lesson.press(.space, using: &random)
+    #expect(lesson.progress.streak == KeyboardGameLevel.streakGoal - 1)
+    _ = lesson.press(.number(1), using: &random)
+    #expect(lesson.progress.streak == 0)
+    _ = lesson.press(.number(2), using: &random)
+    #expect(lesson.progress.streak == 0)
+    complete(try #require(lesson.progress.question), in: &lesson, using: &random)
+    #expect(lesson.progress.streak == 1)
+    let assisted = lesson.markAssisted()
+    #expect(assisted)
+    #expect(lesson.progress.streak == 0)
+    complete(try #require(lesson.progress.question), in: &lesson, using: &random)
+    #expect(lesson.progress.streak == 0)
+    complete(try #require(lesson.progress.question), in: &lesson, using: &random)
+    #expect(lesson.progress.streak == 1)
+  }
+
+  @Test func lessonStreakRestoresAndAcceptsLegacySavesWithoutIt() throws {
+    let original = lesson(for: .spellWord("CAT")).progress
+    let legacy = try JSONDecoder().decode(
+      KeyboardGameProgress.self, from: JSONEncoder().encode(original))
+    #expect(legacy.isValid && legacy.streak == nil)
+
+    var progress = original
+    progress.streak = KeyboardGameLevel.streakGoal - 1
+    let restored = try JSONDecoder().decode(
+      KeyboardGameProgress.self, from: JSONEncoder().encode(progress))
+    #expect(restored.isValid && restored.streak == KeyboardGameLevel.streakGoal - 1)
+    for invalid in [-1, KeyboardGameLevel.streakGoal + 1, Int.max] {
+      progress.streak = invalid
+      #expect(!progress.isValid)
+    }
+  }
+
+  @Test func onlyTheLetterThatWasMissedOrHelpedLosesReadiness() throws {
+    var letters = KeyboardGameLetters(capital: ["S", "A"])
+    let legacy = try JSONDecoder().decode(
+      KeyboardGameLetters.self, from: JSONEncoder().encode(letters))
+    #expect(legacy.readyLetters.isEmpty)
+    for _ in 1..<KeyboardGameLevel.itemGoal {
+      letters.recognize("S", lowercaseForm: false)
+      letters.recognize("A", lowercaseForm: false)
+    }
+    #expect(letters.readyLetters.isEmpty)
+    letters.recognize("S", lowercaseForm: false)
+    letters.recognize("A", lowercaseForm: false)
+    #expect(letters.readyLetters == ["S", "A"])
+
+    var random = LessonRandom()
+    var first = KeyboardGameLesson(
+      progress: .init(stage: .findLetter, question: .findLetter("S"), letters: letters),
+      level: .firstLetters)
+    _ = first.press(.letter("A"), using: &random)
+    #expect(first.progress.letters?.readyLetters == ["A"])
+    #expect(first.progress.letters?.review == ["S"])
+    _ = first.press(.letter("S"), using: &random)
+    #expect(first.progress.letters?.readyLetters == ["A"])
+    #expect(first.progress.question != .findLetter("S"))
+    #expect(first.progress.question != .findLetter("A"))
+
+    let saved = try JSONDecoder().decode(
+      KeyboardGameProgress.self, from: JSONEncoder().encode(first.progress))
+    #expect(saved.isValid && saved.letters?.readyLetters == ["A"])
+    var second = KeyboardGameLesson(
+      progress: .init(stage: .findLetter, question: .findLetter("A"), letters: saved.letters),
+      level: .firstLetters)
+    let assisted = second.markAssisted()
+    #expect(assisted && second.progress.letters?.readyLetters.isEmpty == true)
+    #expect(second.progress.letters?.review == ["A", "S"])
+  }
+
   @Test func missedLetterReturnsAfterAnotherQuestionUntilAnsweredIndependently() throws {
     var random = LessonRandom()
     var lesson = lesson(for: .findLetter("S"), group: 0)
@@ -348,20 +444,49 @@ struct KeyboardGameLessonTests {
     #expect(words.count == 40)
     #expect(Set(words.map(\.word)).count == words.count)
     for entry in examples.values.flatMap({ $0 }) + words {
-      #expect(!entry.word.isEmpty && entry.word.allSatisfy { alphabet.contains(String($0)) })
+      #expect(!entry.word.isEmpty)
+      #expect(entry.word.allSatisfy { $0 == "-" || alphabet.contains(String($0)) })
       #expect(entry.url != nil)
     }
     for (letter, pictures) in examples {
       #expect(pictures.count >= 3)
       #expect(Set(pictures.map(\.word)).count == pictures.count)
       #expect(pictures.first == letterPictures[letter])
+      #expect(pictures.prefix(3).allSatisfy { $0.word.hasPrefix(letter) })
       #expect(
         pictures.allSatisfy {
-          letter == "X" ? $0.word.hasSuffix(letter) : $0.word.hasPrefix(letter)
-        }
-      )
+          $0.word.hasPrefix(letter) || (letter == "X" && $0.word.hasSuffix("X"))
+        })
     }
     #expect(words.allSatisfy { $0.word.count == 3 })
+  }
+
+  @Test func everyLetterKeyStartsWithThreeDedicatedPictures() throws {
+    for layout in KeyboardGameLayout.allCases {
+      let letters = KeyboardGameKeyboard.keys(for: layout).compactMap { key -> String? in
+        guard case .letter(let letter) = key.input else { return nil }
+        return letter
+      }
+      #expect(Set(letters) == Set(KeyboardGamePicture.alphabet))
+      var lesson = KeyboardGameLesson()
+      var random = LessonRandom()
+      var seen: Set<String> = []
+      for letter in letters {
+        for _ in 0..<3 {
+          _ = lesson.press(.letter(letter), using: &random)
+          let picture = try #require(lesson.explorationPicture)
+          #expect(picture.word.hasPrefix(letter))
+          #expect(seen.insert(picture.word).inserted)
+        }
+      }
+      #expect(seen.count == 78)
+    }
+    let examples = try #require(KeyboardGamePicture.examples["X"])
+    #expect(
+      examples.map { $0.introduction(for: "X") } == [
+        "X is for X-ray!", "X is for xylophone!", "X marks the spot!",
+        "X is in box!", "X is in fox!", "X is in six!",
+      ])
   }
 
   @Test func sameInitialChoicesDependOnTheSelectedLevel() {
@@ -407,7 +532,8 @@ struct KeyboardGameLessonTests {
   }
 
   private func lesson(
-    for question: KeyboardGameQuestion, group: Int = 3, firstTryHistory: [Bool] = []
+    for question: KeyboardGameQuestion, group: Int = 3, firstTryHistory: [Bool] = [],
+    streak: Int? = nil
   ) -> KeyboardGameLesson {
     let known = Set(KeyboardGamePicture.groups[group])
     let reviewed = KeyboardGameLetters(capital: known, lowercase: known)
@@ -422,7 +548,7 @@ struct KeyboardGameLessonTests {
     return KeyboardGameLesson(
       progress: .init(
         stage: question.stage, letterGroup: group, firstTryHistory: firstTryHistory,
-        question: question, letters: firstTryHistory.isEmpty ? nil : reviewed),
+        question: question, letters: firstTryHistory.isEmpty ? nil : reviewed, streak: streak),
       level: level)
   }
 
@@ -527,6 +653,7 @@ struct KeyboardGameCountingTests {
       counting.counted = digit
       #expect(counting.isValid)
       counting.record(independent: true)
+      #expect(counting.readyDigits.isEmpty)
     }
     for round in 0..<30 {
       counting.nextRound(using: &random)
@@ -545,10 +672,61 @@ struct KeyboardGameCountingTests {
       default:
         counting.record(independent: false)
       }
+      #expect(counting.readyDigits.isEmpty)
     }
     let skills = try savedSkills(in: counting)
     #expect(skills.count == 10)
-    #expect(skills.allSatisfy { $0["independentAnswers"] as? Int == 0 })
+    #expect(skills.allSatisfy { $0["firstTryStreak"] == nil })
+  }
+
+  @Test func onlyTheHelpedQuantityLosesReadinessAndNeedsThreeNewIndependentAnswers() throws {
+    var counting = KeyboardGameCounting(demonstrating: 0, band: .small)
+    var random = LessonRandom()
+    let goal = KeyboardGameLevel.itemGoal
+    var independentAnswers: [Int: Int] = [:]
+    for _ in 0..<100 {
+      counting.nextRound(using: &random)
+      counting.record(independent: true)
+      let recorded = counting
+      counting.record(independent: true)
+      #expect(counting == recorded)
+      independentAnswers[counting.target, default: 0] += 1
+      #expect(counting.readyDigits == Set(independentAnswers.filter { $0.value >= goal }.keys))
+      if counting.readyDigits == [1, 2, 3] { break }
+    }
+
+    counting = try JSONDecoder().decode(
+      KeyboardGameCounting.self, from: JSONEncoder().encode(counting))
+    #expect(counting.isValid && counting.readyDigits == [1, 2, 3])
+    let encoded = try JSONEncoder().encode(counting)
+    var oldSave = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+    var oldSkills = try #require(oldSave["skills"] as? [[String: Any]])
+    for index in oldSkills.indices {
+      oldSkills[index].removeValue(forKey: "firstTryStreak")
+      oldSkills[index]["independentAnswers"] = 2
+    }
+    oldSave["skills"] = oldSkills
+    let legacy = try JSONDecoder().decode(
+      KeyboardGameCounting.self, from: JSONSerialization.data(withJSONObject: oldSave))
+    #expect(legacy.isValid && legacy.readyDigits.isEmpty)
+    #expect(legacy.word == counting.word && legacy.target == counting.target)
+
+    counting.nextRound(using: &random)
+    let helpedDigit = counting.target
+    let untouched = Set(1...3).subtracting([helpedDigit])
+    counting.markHelped()
+    #expect(counting.readyDigits == untouched)
+    counting.record(independent: true)
+    #expect(counting.readyDigits == untouched)
+    var retries = 0
+    for _ in 0..<100 {
+      counting.nextRound(using: &random)
+      counting.record(independent: true)
+      if counting.target == helpedDigit { retries += 1 }
+      if retries == goal { break }
+      #expect(counting.readyDigits == untouched)
+    }
+    #expect(retries == goal && counting.readyDigits == [1, 2, 3])
   }
 
   @Test func assistedDigitsStayAvailableAndGetMoreReview() {
@@ -623,6 +801,12 @@ struct KeyboardGameCountingTests {
       (
         "skills",
         Array(repeating: ["independentAnswers": Int.max, "needsReview": false], count: 10)
+      ),
+      (
+        "skills",
+        Array(
+          repeating: ["independentAnswers": 0, "needsReview": false, "firstTryStreak": Int.max],
+          count: 10)
       ),
     ]
     for (name, value) in malformed {

@@ -2,21 +2,47 @@ struct KeyboardGameLetters: Codable, Equatable {
   var capital: Set<String> = []
   var lowercase: Set<String> = []
   var review: Set<String> = []
+  var firstTryStreaks: [String: Int]?
+
+  var readyLetters: Set<String> {
+    let streaks = firstTryStreaks ?? [:]
+    return Set(streaks.filter { $0.value == KeyboardGameLevel.itemGoal }.keys)
+  }
+
+  var isValid: Bool {
+    let alphabet = KeyboardGamePicture.alphabet
+    return capital.isSubset(of: alphabet) && lowercase.isSubset(of: alphabet)
+      && review.isSubset(of: alphabet)
+      && (firstTryStreaks ?? [:]).allSatisfy {
+        alphabet.contains($0.key) && (1...KeyboardGameLevel.itemGoal).contains($0.value)
+      }
+  }
 
   mutating func recognize(_ letter: String, lowercaseForm: Bool) {
     review.remove(letter)
     if lowercaseForm { lowercase.insert(letter) } else { capital.insert(letter) }
+    var streaks = firstTryStreaks ?? [:]
+    streaks[letter] = min(streaks[letter, default: 0] + 1, KeyboardGameLevel.itemGoal)
+    firstTryStreaks = streaks
+  }
+
+  mutating func flagForReview(_ letter: String) {
+    review.insert(letter)
+    firstTryStreaks?.removeValue(forKey: letter)
   }
 
   func candidates(_ pool: [String], after previous: KeyboardGameQuestion?, lowercaseForm: Bool)
     -> [String]
   {
+    let ready = readyLetters
+    let needsPractice = pool.filter { !ready.contains($0) }
+    let remaining = needsPractice.isEmpty ? pool : needsPractice
     let choices: [String]
     if case .findLetter(let last) = previous, review.contains(last) {
-      let other = pool.filter { !review.contains($0) }
-      choices = other.isEmpty ? pool : other
+      let other = remaining.filter { !review.contains($0) }
+      choices = other.isEmpty ? remaining : other
     } else {
-      choices = pool
+      choices = remaining
     }
     let revisit = choices.filter(review.contains)
     if !revisit.isEmpty { return revisit }
@@ -39,6 +65,7 @@ struct KeyboardGameProgress: Codable, Equatable {
   var letters: KeyboardGameLetters?
   var assisted: Bool?
   var exampleIndices: [String: Int]?
+  var streak: Int?
 
   var isValid: Bool { isValid { KeyboardGamePicture.wordsByName[$0] != nil } }
 
@@ -46,7 +73,9 @@ struct KeyboardGameProgress: Codable, Equatable {
     guard KeyboardGamePicture.groups.indices.contains(letterGroup),
       exploredLetters.isSubset(of: KeyboardGamePicture.alphabet),
       (0...12).contains(explorationPresses),
-      firstTryHistory.count <= 10, (0...2).contains(misses), typedCount >= 0
+      firstTryHistory.count <= 10, (0...2).contains(misses), typedCount >= 0,
+      (0...KeyboardGameLevel.streakGoal).contains(streak ?? 0),
+      (streak ?? 0) == 0 || (stage.usesStreak && misses == 0 && assisted != true)
     else { return false }
     if let exampleIndices {
       guard
@@ -55,12 +84,7 @@ struct KeyboardGameProgress: Codable, Equatable {
         })
       else { return false }
     }
-    if let letters {
-      guard letters.capital.isSubset(of: KeyboardGamePicture.alphabet),
-        letters.lowercase.isSubset(of: KeyboardGamePicture.alphabet),
-        letters.review.isSubset(of: KeyboardGamePicture.alphabet)
-      else { return false }
-    }
+    if let letters, !letters.isValid { return false }
     guard let question else { return self == Self() }
     guard question.stage == stage, question.isValid(for: letterGroup, wordExists: wordExists),
       typedCount < question.length
@@ -220,13 +244,30 @@ struct KeyboardGameLesson {
   ) -> KeyboardGameFeedback {
     recordPress(effect)
     progress.misses = min(2, progress.misses + 1)
+    recordPractice(independent: false)
     return .changed(speech: speech)
   }
 
   mutating func markAssisted() -> Bool {
     guard progress.stage != .explore, progress.assisted != true else { return false }
     progress.assisted = true
+    recordPractice(independent: false)
     return true
+  }
+
+  private mutating func recordPractice(independent: Bool) {
+    if case .findLetter(let letter) = progress.question {
+      var letters = progress.letters ?? KeyboardGameLetters()
+      if independent {
+        letters.recognize(letter, lowercaseForm: level == .lowercase)
+      } else {
+        letters.flagForReview(letter)
+      }
+      progress.letters = letters
+    } else if progress.stage.usesStreak {
+      progress.streak =
+        independent ? min((progress.streak ?? 0) + 1, KeyboardGameLevel.streakGoal) : 0
+    }
   }
 
   private mutating func complete(
@@ -235,15 +276,7 @@ struct KeyboardGameLesson {
   ) -> KeyboardGameFeedback {
     recordPress()
     let correct = progress.misses == 0
-    if case .findLetter(let letter) = question {
-      var letters = progress.letters ?? KeyboardGameLetters()
-      if correct && progress.assisted != true {
-        letters.recognize(letter, lowercaseForm: level == .lowercase)
-      } else {
-        letters.review.insert(letter)
-      }
-      progress.letters = letters
-    }
+    recordPractice(independent: correct && progress.assisted != true)
     if progress.assisted != true || (!correct && question.stage != .matchWord) {
       progress.firstTryHistory = Array((progress.firstTryHistory + [correct]).suffix(10))
     }

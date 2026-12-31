@@ -4,6 +4,9 @@ enum KeyboardGameLevel: String, CaseIterable {
   case freePlay, firstLetters, capitals, lowercase, countThree, countFive, countNine
   case spellWords, matchWords, similarWords, instructions
 
+  static let itemGoal = 3
+  static let streakGoal = 10
+
   var title: String {
     switch self {
     case .freePlay: "Free Play"
@@ -42,6 +45,8 @@ enum KeyboardGameLevel: String, CaseIterable {
 
 enum KeyboardGameStage: Int, CaseIterable, Codable {
   case explore, findLetter, spellWord, matchWord, readAndDo
+
+  var usesStreak: Bool { self == .spellWord || self == .matchWord || self == .readAndDo }
 }
 
 enum KeyboardGameArrow: String, CaseIterable, Codable {
@@ -164,25 +169,26 @@ struct KeyboardGameCounting: Codable, Equatable {
       case .all: 0...9
       }
     }
-
-    var requiredIndependentAnswers: Int { digits.count * KeyboardGameCounting.requiredAnswers }
   }
   let band: Band
   private struct Skill: Codable, Equatable {
-    var independentAnswers = 0
+    // Older saves counted successes even when separated by misses.
+    var independentAnswers: Int?
     var needsReview = false
     var lastWord: String?
     var lastArrangement: Int?
+    var firstTryStreak: Int?
 
     var isValid: Bool {
-      (0...KeyboardGameCounting.requiredAnswers).contains(independentAnswers)
+      (0...2).contains(independentAnswers ?? 0)
         && (lastWord.map(KeyboardGameCounting.pictures.contains) ?? true)
         && (lastArrangement.map(KeyboardGameCounting.arrangements.contains) ?? true)
+        && (0...KeyboardGameLevel.itemGoal).contains(firstTryStreak ?? 0)
     }
 
     var weight: Int {
-      1 + KeyboardGameCounting.requiredAnswers - independentAnswers
-        + (needsReview ? KeyboardGameCounting.requiredAnswers : 0)
+      let goal = KeyboardGameLevel.itemGoal
+      return 1 + goal - (firstTryStreak ?? 0) + (needsReview ? goal : 0)
     }
   }
 
@@ -192,7 +198,6 @@ struct KeyboardGameCounting: Codable, Equatable {
     "APPLE", "BALL", "CAT", "DOG", "EGG", "FOX", "BEE", "PIG", "MUG", "KITE", "DRUM", "LEAF", "HAT",
     "BUS", "FISH", "SUN",
   ]
-  private static let requiredAnswers = 2
 
   var target = 1
   var word = Self.pictures[0]
@@ -213,9 +218,9 @@ struct KeyboardGameCounting: Codable, Equatable {
 
   var visibleObjects: Int { target }
 
-  var independentAnswerCount: Int {
-    guard skills.count == Self.digits.count else { return 0 }
-    return skills[availableDigits].reduce(0) { $0 + $1.independentAnswers }
+  var readyDigits: Set<Int> {
+    guard skills.count == Self.digits.count else { return [] }
+    return Set(availableDigits.filter { skills[$0].firstTryStreak == KeyboardGameLevel.itemGoal })
   }
 
   var isValid: Bool {
@@ -238,12 +243,22 @@ struct KeyboardGameCounting: Codable, Equatable {
     demonstration = true
   }
 
+  mutating func markHelped() {
+    helped = true
+    guard !demonstration, skills.indices.contains(target) else { return }
+    skills[target].firstTryStreak = nil
+    skills[target].needsReview = true
+  }
+
   mutating func record(independent: Bool) {
     guard !demonstration, !recorded, isValid else { return }
     recorded = true
-    let unassisted = independent && !helped && misses == 0
-    if unassisted, skills[target].independentAnswers < Self.requiredAnswers {
-      skills[target].independentAnswers += 1
+    let unassisted = independent && !helped && !revealed && misses == 0
+    if unassisted {
+      let streak = skills[target].firstTryStreak ?? 0
+      skills[target].firstTryStreak = min(streak + 1, KeyboardGameLevel.itemGoal)
+    } else {
+      skills[target].firstTryStreak = nil
     }
     skills[target].needsReview = !unassisted
     skills[target].lastWord = word
