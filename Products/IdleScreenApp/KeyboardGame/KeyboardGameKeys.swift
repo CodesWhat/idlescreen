@@ -3,10 +3,13 @@ import Foundation
 
 enum KeyboardGameKeyboard {
   private static let rows = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]
+  private static let functionRowHeight = 13
+  private static let numberRowHeight = 23
   private static let outerRowHeight = 16
   private static let typingRowHeight = 20
   private static let rowGap = 2
-  private static let bottomRowTop = outerRowHeight + rowGap + 4 * (typingRowHeight + rowGap)
+  private static let bottomRowTop =
+    functionRowHeight + numberRowHeight + 3 * typingRowHeight + 5 * rowGap
 
   enum Legend: Equatable {
     case text(String, shifted: String? = nil)
@@ -116,7 +119,13 @@ enum KeyboardGameKeyboard {
   private static func keys(in rows: [[KeySpec]], pitch: Int, left: Int) -> [Key] {
     var top = 0
     return rows.enumerated().flatMap { index, row in
-      let height = (1...4).contains(index) ? typingRowHeight : outerRowHeight
+      let height =
+        switch index {
+        case 0: functionRowHeight
+        case 1: numberRowHeight
+        case 2...4: typingRowHeight
+        default: outerRowHeight
+        }
       let y = top + height / 2
       top += height + rowGap
       var quarters = 0
@@ -302,14 +311,14 @@ enum KeyboardGameCap {
 extension KeyboardGameRenderer.Frame {
   mutating func cap(
     _ label: String, x: Int, y: Int, size: Int, style: KeyboardGameCap, scale: Int,
-    length: Int? = nil, pressed: Bool = false
+    length: Int? = nil, pressed: Bool = false, pointing: Bool = false
   ) {
     let w = length ?? size
     let x0 = x - w / 2
     let y0 = y - size / 2
     let bevel = size < 12 ? 1 : max(2, size / 13)
     let travel = keyTravel(size)
-    let shift = pressed ? travel : 0
+    let shift = pressed ? travel : tapOffset(size, pointing)
     let h = size - travel
     let colors = style.ink
     // The stem stays put. The skirt recedes as the finger presses.
@@ -331,50 +340,23 @@ extension KeyboardGameRenderer.Frame {
     if !label.isEmpty { text(label, x, y0 + shift + h / 2, scale, colors[5]) }
   }
 
-  // A hand-drawn pointer sprite. The first finger's contact pixel is the anchor.
-  mutating func hand(x: Int, y: Int, scale: Int = 1, mirrored: Bool = false) {
-    let sprite = [
-      " ####",
-      "#WWWW#",
-      "#WWWW#",
-      " #WWWW#",
-      "  #WWWW#",
-      "  #WWWW#",
-      "   #WWWW####",
-      "   #WWWW#WWW###",
-      "    #WWWW#WW#WW##",
-      "    #WWWW#WWW#WW##",
-      " ### #WWWWWWW#WW#S#",
-      "#WWW#WWWWWWWWWWWWWS#",
-      "#WWWWWWWWWWWWWWWWWS#",
-      " #SWWWWWWWWWWWWWWWS#",
-      "  #SWWWWWWWWWWWWWSS#",
-      "   #SSWWWWWWWWWWSS#",
-      "    ##SSWWWWWWWSSS#",
-      "      ##SSSSSSSSSS#",
-      "        ###########",
-      "        #BBBBBBBBB#",
-      "        #DDDDDDDWD#",
-      "        ###########",
-    ]
-    let ink: [Character: UInt32] = [
-      "#": black, "W": white, "S": KeyboardGameRenderer.inks[0][1],
-      "B": KeyboardGameRenderer.inks[4][2], "D": KeyboardGameRenderer.inks[7][1],
-    ]
-    for (v, row) in sprite.enumerated() {
-      for (u, ch) in row.enumerated() {
-        if let color = ink[ch] {
-          let offset = mirrored ? 2 - u : u - 2
-          rect(x + offset * scale, y + v * scale, scale, scale, color)
-        }
-      }
-    }
+  private func tapOffset(_ size: Int, _ pointing: Bool) -> Int {
+    pointing ? Int((Double(keyTravel(size)) * tap.pressure).rounded()) : 0
+  }
+
+  mutating func hand(x: Int, y: Int, size: Int, scale: Int = 1, mirrored: Bool = false) {
+    let reach = Double(scale) * 3 * tap.lift
+    hands.append(
+      KeyboardGameHand(
+        x: Double(x) + (mirrored ? -reach : reach),
+        y: Double(y + tapOffset(size, true)) + (scale == 2 ? 15 : 6.7) * tap.lift,
+        scale: scale, mirrored: mirrored))
   }
 
   mutating func keyboard(
     target: KeyboardGameKey, layout: KeyboardGameLayout, top: Int, exact: Bool,
     pressed: KeyboardGameKey? = nil,
-    lift: Int? = nil, showFunctionLegends: Bool = true
+    pointing: Bool = false, showFunctionLegends: Bool = true
   ) {
     let region: Set<String>
     if !exact, case .letter(let letter) = target {
@@ -396,26 +378,28 @@ extension KeyboardGameRenderer.Frame {
       let down = pressed != nil && key.input == pressed
       keyboardKey(
         key, top: top, active ? .target : down ? .blue : .keyboard, pressed: down,
-        showLegend: showFunctionLegends || !key.isFunctionRow)
+        pointing: pointing && matches, showLegend: showFunctionLegends || !key.isFunctionRow)
     }
-    if let lift, let key = keys.first(where: { $0.input == target }) {
+    if pointing, let key = keys.first(where: { $0.input == target }) {
       let mirror = key.x > width - 34
-      let reach = 6 + lift / 3
-      hand(x: key.x + (mirror ? -reach : reach), y: top + key.y + 3 + lift / 2, mirrored: mirror)
+      let reach = 6
+      hand(
+        x: key.x + (mirror ? -reach : reach), y: top + key.y + 3, size: key.height, mirrored: mirror
+      )
     }
   }
 
   private mutating func keyboardKey(
     _ key: KeyboardGameKeyboard.Key, top: Int, _ style: KeyboardGameCap, pressed: Bool,
-    showLegend: Bool
+    pointing: Bool, showLegend: Bool
   ) {
     let y = top + key.y
     cap(
       "", x: key.x, y: y, size: key.height, style: style, scale: 1,
-      length: key.width, pressed: pressed)
+      length: key.width, pressed: pressed, pointing: pointing)
     guard showLegend else { return }
     let travel = keyTravel(key.height)
-    let center = y - travel / 2 + (pressed ? travel : 0)
+    let center = y - travel / 2 + (pressed ? travel : tapOffset(key.height, pointing))
     let ink = style.ink[5]
     let secondaryInk = KeyboardGameRenderer.inks[5][4]
     switch key.legend {
@@ -449,10 +433,12 @@ extension KeyboardGameRenderer.Frame {
     guard let alternate = shifted.first.flatMap({ Glyph.keyboardSymbols[$0] }),
       let main = label.first.flatMap({ Glyph.keyboardSymbols[$0] ?? Glyph.alphabet[$0] })
     else { return }
-    let mainTop = y - (alternate.height + main.height + 1) / 2 + alternate.height + 1
+    // Keep the two rows aligned even when both symbols are just dots.
+    let alternateTop = y - 5 - alternate.height / 2
+    let mainTop = y + (label.first?.isNumber == true ? 4 : 3) - main.height / 2
     for (u, v) in alternate.dots {
       rect(
-        x + u - alternate.center / 2, mainTop - alternate.height - 1 + v - alternate.top, 1, 1,
+        x + u - alternate.center / 2, alternateTop + v - alternate.top, 1, 1,
         secondary)
     }
     for (u, v) in main.dots {

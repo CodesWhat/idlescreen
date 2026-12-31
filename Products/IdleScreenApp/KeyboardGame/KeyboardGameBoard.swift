@@ -15,6 +15,33 @@ extension KeyboardGameDisplay {
   var showingReadHint: KeyboardGameKey? { pressedHint ?? hint }
 }
 
+struct KeyboardGameTap: Equatable {
+  static let count = 51
+  static let duration = 1.7
+  // The resting pose touches the key without depressing it.
+  var index = 6
+  var lift = 0.0
+  var pressure = 0.0
+
+  init() {}
+
+  init(elapsed: TimeInterval) {
+    let phase = elapsed.truncatingRemainder(dividingBy: Self.duration) / Self.duration
+    index = Int((phase * Double(Self.count)).rounded()) % Self.count
+    let time = Double(min(index, Self.count - index)) / Double(Self.count)
+    let rise = min(1, max(0, (time - 0.105) / 0.395))
+    let release = min(1, max(0, (time - 0.025) / 0.08))
+    lift = (1 - cos(.pi * rise)) / 2
+    pressure = (1 + cos(.pi * release)) / 2
+  }
+}
+
+struct KeyboardGameHand {
+  let x, y: Double
+  let scale: Int
+  let mirrored: Bool
+}
+
 struct KeyboardGameBoard: Equatable {
   let display: KeyboardGameDisplay
   let reduceMotion: Bool
@@ -24,7 +51,7 @@ struct KeyboardGameBoard: Equatable {
 
   struct Pose: Equatable {
     var angle: Float = 0
-    var lift = 0
+    var tap = KeyboardGameTap()
     var retry = 0
   }
 
@@ -68,7 +95,7 @@ struct KeyboardGameBoard: Equatable {
     guard !reduceMotion else { return Pose() }
     var pose = Pose()
     if tapping {
-      pose.lift = Int((4 * (1 - cos(elapsed * 2 * .pi / 1.7))).rounded())
+      pose.tap = KeyboardGameTap(elapsed: elapsed)
     }
     if retrying && elapsed < 0.32 {
       pose.retry = Int((3 * sin(elapsed * .pi / 0.32)).rounded())
@@ -90,11 +117,12 @@ struct KeyboardGameBoard: Equatable {
   @MainActor
   func render(_ pose: Pose = Pose()) -> KeyboardGameRenderer.Frame {
     var frame = KeyboardGameRenderer.Frame(width: 320, height: 200)
+    frame.tap = pose.tap
     switch display.visibleQuestion {
     case nil:
       frame.keyboard(
         target: .letter(display.exampleLetter), layout: display.layout, top: 40, exact: true,
-        lift: pose.lift,
+        pointing: true,
         showFunctionLegends: false)
     case .explore(let letter), .findLetter(let letter):
       frame.find(letter, display, pose)
@@ -152,18 +180,19 @@ extension KeyboardGameRenderer.Frame {
     }
     cap(
       letter, x: 160, y: 34, size: 50, style: .target, scale: 4,
-      pressed: display.pressedKey == .letter(letter))
+      pressed: display.pressedKey == .letter(letter),
+      pointing: display.showTap && !display.revealKey)
     let miss = display.pressEffect?.comparedLetter
     if let miss {
       cap(
         miss, x: 211, y: 34, size: 32, style: .quiet, scale: 2, pressed: display.pressedKey != nil)
     }
     if display.showTap && !display.revealKey {
-      hand(x: 173, y: 42 + pose.lift / 2)
+      hand(x: 173, y: 42, size: 50)
     }
     keyboard(
       target: .letter(letter), layout: display.layout, top: 66, exact: display.revealKey,
-      pressed: display.pressedKey, lift: display.revealKey ? pose.lift : nil,
+      pressed: display.pressedKey, pointing: display.revealKey,
       showFunctionLegends: false)
   }
 
@@ -176,7 +205,7 @@ extension KeyboardGameRenderer.Frame {
       let down = i == display.typedCount - 1 && display.pressedKey == .letter(letter)
       cap(
         letter, x: x, y: 30 - (next ? pose.retry : 0), size: 38, style: next ? .target : .blue,
-        scale: 3, pressed: down)
+        scale: 3, pressed: down, pointing: next && display.showTap && !display.celebrating)
       if i < display.typedCount {
         cap(letter, x: x, y: 171, size: 38, style: .filled, scale: 3)
       } else {
@@ -185,7 +214,7 @@ extension KeyboardGameRenderer.Frame {
       }
     }
     if display.showTap && !display.celebrating {
-      hand(x: 169 + (display.typedCount - 1) * 46, y: 39 + pose.lift / 2)
+      hand(x: 169 + (display.typedCount - 1) * 46, y: 39, size: 38)
     }
   }
 
@@ -201,8 +230,8 @@ extension KeyboardGameRenderer.Frame {
         angle: faded ? 0 : pose.angle, faded: faded)
       cap(
         String(i + 1), x: x, y: 165, size: 32, style: faded ? .quiet : .target, scale: 2,
-        pressed: display.pressedKey == .number(i + 1))
-      if display.showTap && !faded { hand(x: x + 9, y: 169 + pose.lift / 2) }
+        pressed: display.pressedKey == .number(i + 1), pointing: display.showTap && !faded)
+      if display.showTap && !faded { hand(x: x + 9, y: 169, size: 32) }
     }
   }
 
@@ -229,10 +258,12 @@ extension KeyboardGameRenderer.Frame {
       case .space, .arrow:
         keyboard(
           target: key, layout: display.layout, top: 46, exact: true, pressed: display.pressedHint,
-          lift: down ? nil : pose.lift)
+          pointing: !down)
       case .letter(let letter):
-        cap(letter, x: 160, y: 112, size: 52, style: .target, scale: 4, pressed: down)
-        if !down { hand(x: 174, y: 124 + pose.lift, scale: 2) }
+        cap(
+          letter, x: 160, y: 112, size: 52, style: .target, scale: 4, pressed: down, pointing: !down
+        )
+        if !down { hand(x: 174, y: 124, size: 52, scale: 2) }
       case .number: break
       }
     }

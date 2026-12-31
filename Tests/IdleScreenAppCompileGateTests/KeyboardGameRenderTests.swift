@@ -46,7 +46,29 @@ import SwiftUI
       #expect(!reading.moves(at: 0))
       let invitation = KeyboardGameBoard(display: .init(), reduceMotion: false)
       #expect(invitation.moves(at: 0))
-      #expect(invitation.pose(at: 0.85, waiting: 0).lift > 0)
+      #expect(invitation.pose(at: 0.85, waiting: 0).tap.lift > 0)
+    }
+
+    @Test func gloveTracksKeyTravelAndLoopsAtThirtyFramesPerSecond() throws {
+      let frames = KeyboardGameCanvas.gloveFrames
+      #expect(frames.count == 51)
+      let first = try #require(frames.first)
+      #expect(first.width == 208 && first.height == 208)
+      let board = KeyboardGameBoard(display: .init(), reduceMotion: false)
+      let contact = board.pose(at: 0, waiting: 0)
+      #expect(contact == board.pose(at: 1.7, waiting: 0))
+      let still = board.render()
+      let pressed = board.render(contact)
+      let rest = try #require(still.hands.first)
+      let touch = try #require(pressed.hands.first)
+      #expect(touch.y == rest.y + 3)
+      #expect(still.pixels != pressed.pixels)
+      let indices = (0..<51).map { board.pose(at: Double($0) / 30, waiting: 0).tap.index }
+      #expect(indices == Array(0..<51))
+      let lifted = board.render(board.pose(at: 0.85, waiting: 0))
+      let raised = try #require(lifted.hands.first)
+      #expect(raised.y > touch.y)
+      #expect(lifted.pixels == still.pixels)
     }
 
     @Test func closingTheWindowStopsTheAnimation() throws {
@@ -236,7 +258,8 @@ import SwiftUI
         let alternate = try #require(inkBounds(gray, in: region, frame: frame), "\(shifted)")
         #expect(abs(main.midX - CGFloat(key.x)) <= 1, "\(label)")
         #expect(abs(alternate.midX - CGFloat(key.x)) <= 1, "\(shifted)")
-        #expect(alternate.maxY + 1 <= main.minY, "\(shifted) and \(label) need a one-pixel gap")
+        #expect(alternate.maxY + 2 <= main.minY, "\(shifted) and \(label) need two clear rows")
+        #expect(main.midY - alternate.midY >= 7, "\(label)")
         #expect(region.insetBy(dx: 2, dy: 2).contains(main.union(alternate)), "\(label)")
       }
     }
@@ -265,7 +288,9 @@ import SwiftUI
         ])
       for letter in KeyboardGamePicture.alphabet {
         var exact = KeyboardGameRenderer.Frame(width: 320, height: 200)
-        exact.keyboard(target: .letter(letter), layout: layout, top: top, exact: true, lift: 8)
+        exact.tap = KeyboardGameTap(elapsed: 0.85)
+        exact.keyboard(
+          target: .letter(letter), layout: layout, top: top, exact: true, pointing: true)
         let highlighted = highlightedKeys(exact, layout: layout, top: top)
         #expect(highlighted == [.letter(letter)])
         let fits = hasFrameMargin(exact, pixels: 7)
@@ -287,11 +312,16 @@ import SwiftUI
         let board = KeyboardGameBoard(display: display, reduceMotion: false)
         for time in [0.0, 0.85] {
           let frame = board.render(board.pose(at: time, waiting: time))
-          let highlighted = highlightedKeys(frame, layout: layout, top: top)
+          let travel = key.height < 12 ? 2 : 3
+          let offset = time == 0 ? travel : 0
+          let highlighted = highlightedKeys(frame, layout: layout, top: top, offset: offset)
           #expect(highlighted == [display.hint])
           if case .arrow = key.legend {
-            #expect(frame.pixels[(top + key.y - 1) * frame.width + key.x] == 0xff00_0000)
+            #expect(frame.pixels[(top + key.y - 1 + offset) * frame.width + key.x] == 0xff00_0000)
           }
+          let hand = try #require(frame.hands.first)
+          #expect(hand.mirrored == (key.x > frame.width - 34))
+          #expect(hand.x >= 24 && hand.x <= 296)
           let fits = hasFrameMargin(frame, pixels: 7)
           #expect(fits, "\(fixture) at \(time)s")
         }
@@ -308,14 +338,16 @@ import SwiftUI
     }
 
     private func highlightedKeys(
-      _ frame: KeyboardGameRenderer.Frame, layout: KeyboardGameLayout, top: Int
+      _ frame: KeyboardGameRenderer.Frame, layout: KeyboardGameLayout, top: Int, offset: Int = 0
     )
       -> [KeyboardGameKey?]
     {
       let targetInk = KeyboardGameCap.target.ink[0]
       return KeyboardGameKeyboard.keys(for: layout).filter { key in
         let row = top + key.y - key.height / 2
-        return frame.pixels[row * frame.width + key.x - 4] == targetInk
+        return (0...offset).contains { delta in
+          frame.pixels[(row + delta) * frame.width + key.x - 4] == targetInk
+        }
       }.map(\.input)
     }
 

@@ -18,6 +18,8 @@ enum KeyboardGameRenderer {
   struct Frame {
     let width, height: Int
     var pixels: [UInt32]
+    var tap = KeyboardGameTap()
+    var hands: [KeyboardGameHand] = []
 
     init(width: Int, height: Int) {
       precondition(width > 0 && height > 0)

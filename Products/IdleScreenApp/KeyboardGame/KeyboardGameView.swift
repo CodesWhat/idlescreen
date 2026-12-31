@@ -1,3 +1,4 @@
+import ImageIO
 import SwiftUI
 
 extension KeyboardGameRenderer.Frame {
@@ -105,6 +106,24 @@ final class KeyboardGameCanvas: NSView {
   private(set) var wake: Task<Void, Never>?
   private var board: KeyboardGameBoard?
   private var image: CGImage?
+  private var hands: [KeyboardGameHand] = []
+  private var glove: CGImage?
+
+  // The atlas is six columns wide. Each tile is 26 board units at 8x resolution.
+  static let gloveFrames: [CGImage] = {
+    guard
+      let url = KeyboardGameResources.bundle.url(
+        forResource: "hand", withExtension: "png", subdirectory: "Meshes"),
+      let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+      let sheet = CGImageSourceCreateImageAtIndex(source, 0, nil)
+    else { return [] }
+    let side = 26 * 8
+    return (0..<KeyboardGameTap.count).compactMap { index in
+      sheet.cropping(
+        to: CGRect(
+          x: (index % 6) * side, y: (index / 6) * side, width: side, height: side))
+    }
+  }()
 
   override var isOpaque: Bool { true }
 
@@ -164,7 +183,12 @@ final class KeyboardGameCanvas: NSView {
     _ board: KeyboardGameBoard, pose: KeyboardGameBoard.Pose, now: ContinuousClock.Instant
   ) {
     nextDraw = now.advanced(by: Self.interval)
-    image = board.render(pose).image
+    let frame = board.render(pose)
+    image = frame.image
+    hands = frame.hands
+    glove =
+      !hands.isEmpty && Self.gloveFrames.count == KeyboardGameTap.count
+      ? Self.gloveFrames[pose.tap.index] : nil
     needsDisplay = true
   }
 
@@ -184,6 +208,19 @@ final class KeyboardGameCanvas: NSView {
     guard let image else { return }
     let target = Self.target(in: convertToBacking(bounds))
     context.interpolationQuality = .none
-    context.draw(image, in: convertFromBacking(target))
+    let rect = convertFromBacking(target)
+    context.draw(image, in: rect)
+    guard let glove else { return }
+    context.interpolationQuality = .high
+    let unit = rect.width / 320
+    for hand in hands {
+      context.saveGState()
+      context.translateBy(x: rect.minX + hand.x * unit, y: rect.maxY - hand.y * unit)
+      let scale = unit * CGFloat(hand.scale)
+      context.scaleBy(x: hand.mirrored ? -scale : scale, y: scale)
+      // The fingertip is six units from the left and two from the top.
+      context.draw(glove, in: CGRect(x: -6, y: -24, width: 26, height: 26))
+      context.restoreGState()
+    }
   }
 }
