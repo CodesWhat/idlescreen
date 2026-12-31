@@ -308,6 +308,23 @@ struct KeyboardGameLessonTests {
     #expect(lesson.progress.letters?.capital.contains("S") == true)
   }
 
+  @Test func twoDifficultLettersCannotCrowdOutTheRestOfTheGroup() throws {
+    var random = LessonRandom()
+    var lesson = lesson(for: .findLetter("S"), group: 0)
+    var seen = Set<String>()
+    for _ in 0..<20 {
+      guard case .findLetter(let letter) = lesson.progress.question else {
+        Issue.record("Advanced before practicing the whole group")
+        return
+      }
+      seen.insert(letter)
+      if letter == "S" || letter == "A" { _ = lesson.markAssisted() }
+      _ = lesson.press(.letter(letter), using: &random)
+    }
+    #expect(seen == Set(KeyboardGamePicture.groups[0]))
+    #expect(lesson.progress.letters?.review == ["S", "A"])
+  }
+
   @Test func laterGroupsMixInEarlierLetters() {
     var random = LessonRandom()
     var lesson = lesson(for: .findLetter("J"), group: 3)
@@ -424,6 +441,25 @@ struct KeyboardGameCountingTests {
       seen.insert(counting.target)
     }
     #expect(seen == [1, 2, 3])
+  }
+
+  @Test func revisitingAQuantityChangesItsObjectsAndArrangementAcrossSessions() throws {
+    var counting = KeyboardGameCounting(demonstrating: 6)
+    var random = LessonRandom()
+    var seen: [Int: (String, Int)] = [:]
+    for _ in 0..<90 {
+      counting.nextRound(using: &random)
+      if let previous = seen[counting.target] {
+        #expect(previous.0 != counting.word)
+        #expect(previous.1 != counting.arrangement)
+      }
+      seen[counting.target] = (counting.word, counting.arrangement)
+      counting.record(independent: true)
+      counting = try JSONDecoder().decode(
+        KeyboardGameCounting.self, from: JSONEncoder().encode(counting))
+      #expect(counting.isValid)
+    }
+    #expect(seen.count == 10)
   }
 
   @Test func expandsAfterIndependentAnswersForEveryDigit() {

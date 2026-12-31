@@ -117,6 +117,14 @@ struct KeyboardGameCounting: Codable, Equatable {
   private struct Skill: Codable, Equatable {
     var independentAnswers = 0
     var needsReview = false
+    var lastWord: String?
+    var lastArrangement: Int?
+
+    var isValid: Bool {
+      (0...KeyboardGameCounting.requiredAnswers).contains(independentAnswers)
+        && (lastWord.map(KeyboardGameCounting.pictures.contains) ?? true)
+        && (lastArrangement.map(KeyboardGameCounting.arrangements.contains) ?? true)
+    }
 
     var weight: Int {
       1 + KeyboardGameCounting.requiredAnswers - independentAnswers
@@ -150,7 +158,7 @@ struct KeyboardGameCounting: Codable, Equatable {
     guard Self.digits.contains(target), Self.pictures.contains(word),
       Self.arrangements.contains(arrangement), (0...target).contains(counted),
       (0...2).contains(misses), skills.count == Self.digits.count,
-      skills.allSatisfy({ (0...Self.requiredAnswers).contains($0.independentAnswers) })
+      skills.allSatisfy(\.isValid)
     else { return false }
     return demonstration ? !recorded : availableDigits.contains(target)
   }
@@ -182,6 +190,8 @@ struct KeyboardGameCounting: Codable, Equatable {
       skills[target].independentAnswers += 1
     }
     skills[target].needsReview = !unassisted
+    skills[target].lastWord = word
+    skills[target].lastArrangement = arrangement
   }
 
   mutating func nextRound(using random: inout some RandomNumberGenerator) {
@@ -195,10 +205,14 @@ struct KeyboardGameCounting: Codable, Equatable {
         break
       }
     }
-    if let picture = Self.pictures.filter({ $0 != word }).randomElement(using: &random) {
+    if let picture = Self.pictures.filter({ $0 != word && $0 != skills[target].lastWord })
+      .randomElement(using: &random)
+    {
       word = picture
     }
-    if let layout = Self.arrangements.filter({ $0 != arrangement }).randomElement(using: &random) {
+    if let layout = Self.arrangements.filter({
+      $0 != arrangement && $0 != skills[target].lastArrangement
+    }).randomElement(using: &random) {
       arrangement = layout
     }
     resetRound()

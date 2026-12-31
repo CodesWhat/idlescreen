@@ -8,7 +8,14 @@ struct KeyboardGameLetters: Codable, Equatable {
     if !capital.insert(letter).inserted { lowercase.insert(letter) }
   }
 
-  func candidates(_ choices: [String]) -> [String] {
+  func candidates(_ pool: [String], after previous: KeyboardGameQuestion?) -> [String] {
+    let choices: [String]
+    if case .findLetter(let last) = previous, review.contains(last) {
+      let other = pool.filter { !review.contains($0) }
+      choices = other.isEmpty ? pool : other
+    } else {
+      choices = pool
+    }
     let revisit = choices.filter(review.contains)
     if !revisit.isEmpty { return revisit }
     let unseen = choices.filter { !capital.contains($0) }
@@ -273,7 +280,7 @@ struct KeyboardGameLesson {
       let earlier = group > 0 && Int.random(in: 0..<4, using: &random) == 0
       let pool = earlier ? Array(groups.prefix(group).joined()) : groups[group]
       let choices = pool.filter { previous != .findLetter($0) }
-      let candidates = progress.letters?.candidates(choices) ?? choices
+      let candidates = progress.letters?.candidates(choices, after: previous) ?? choices
       if let letter = candidates.randomElement(using: &random) {
         progress.question = .findLetter(letter)
       }
