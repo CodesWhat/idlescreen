@@ -1,0 +1,87 @@
+import Foundation
+import Testing
+import simd
+
+@Suite("Keyboard game meshes")
+struct KeyboardGameMeshTests {
+  typealias Renderer = KeyboardGameRenderer
+
+  private struct Model: Codable {
+    var vertices: [SIMD3<Int32>]
+    var faces: [SIMD3<Int32>]
+    var colors: [Int]
+    var eyes: [[Int]]
+    var yaw, pitch: Float
+
+    var closed: Bool {
+      var directed = Set<SIMD2<Int32>>()
+      for triangle in faces {
+        let a = SIMD3<Float>(vertices[Int(triangle.x)])
+        let b = SIMD3<Float>(vertices[Int(triangle.y)])
+        let c = SIMD3<Float>(vertices[Int(triangle.z)])
+        guard cross(b - a, c - a) != .zero else { return false }
+        for i in 0..<3 {
+          let edge = SIMD2(triangle[i], triangle[(i + 1) % 3])
+          guard directed.insert(edge).inserted else { return false }
+        }
+      }
+      return directed.allSatisfy { directed.contains(SIMD2($0.y, $0.x)) }
+    }
+  }
+
+  private let facesWithEyes: Set<String> = [
+    "ANT", "APE", "BAT", "BEE", "CAT", "COW", "DOG", "FISH", "FOX", "GOAT", "HEN", "LION",
+    "OWL", "PIG", "QUEEN", "RABBIT", "RAT", "WHALE", "ZEBRA",
+  ]
+
+  @Test func everyPictureHasADistinctClosedMesh() throws {
+    let pictures = KeyboardGamePicture.words + KeyboardGamePicture.letterPictures.values
+    let names = Set(pictures.map(\.word))
+    var rendered = Set<[UInt32]>()
+    let palette = Set(Renderer.inks.flatMap { $0.prefix(4) }).union([0xff00_0000])
+    for word in names.sorted() {
+      let url = try #require(KeyboardGamePicture(word: word).url, "Missing mesh for \(word)")
+      let data = try Data(contentsOf: url)
+      let mesh = try Renderer.Mesh(data: data)
+      let model = try JSONDecoder().decode(Model.self, from: data)
+      #expect((80...400).contains(model.faces.count), "\(word)")
+      #expect(model.closed, "\(word)")
+      #expect(model.colors.count == model.faces.count)
+      #expect(model.colors.allSatisfy { (0..<8).contains($0) })
+      #expect(model.eyes.count == (facesWithEyes.contains(word) ? 2 : 0), "\(word)")
+      let home = Renderer.render(mesh, angle: 0)
+      let distinct = rendered.insert(home.pixels)
+      #expect(distinct.inserted, "\(word) repeats another picture")
+      #expect(home.pixels == Renderer.render(mesh, angle: 2 * .pi).pixels)
+      for angle: Float in [0, -KeyboardGameBoard.swing, KeyboardGameBoard.swing, .pi / 2, .pi] {
+        let sample = Renderer.render(mesh, angle: angle)
+        let again = Renderer.render(mesh, angle: angle)
+        #expect(sample.pixels == again.pixels, "\(word) at \(angle)")
+        #expect(sample.pixels.allSatisfy { palette.contains($0) })
+        #expect(sample.pixels.contains { $0 != 0xff00_0000 })
+      }
+      for eye in model.eyes {
+        try verifyEye(eye, word: word, model: model, mesh: mesh)
+      }
+    }
+    #expect(facesWithEyes.isSubset(of: names))
+  }
+
+  // Recolour just the pupil. Only pixels that survived the depth test can change.
+  private func verifyEye(_ eye: [Int], word: String, model: Model, mesh: Renderer.Mesh) throws {
+    var marked = model
+    try #require(!eye.isEmpty && eye.allSatisfy { model.colors.indices.contains($0) })
+    for face in eye {
+      #expect(model.colors[face] == 5)
+      marked.colors[face] = 1
+    }
+    let highlighted = try Renderer.Mesh(data: JSONEncoder().encode(marked))
+    let swing = KeyboardGameBoard.swing
+    for angle in [-swing, -swing / 2, 0, swing / 2, swing] {
+      let a = Renderer.render(mesh, angle: angle, width: 100, height: 86)
+      let b = Renderer.render(highlighted, angle: angle, width: 100, height: 86)
+      let visible = zip(a.pixels, b.pixels).count { $0 != $1 }
+      #expect(visible >= 5, "\(word) pupil at \(angle) covers only \(visible) pixels")
+    }
+  }
+}

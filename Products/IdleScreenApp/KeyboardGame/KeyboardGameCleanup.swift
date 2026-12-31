@@ -4,6 +4,11 @@ import Carbon.HIToolbox
 final class KeyboardGameCleanup {
   private var actions: [() -> Void] = []
   private(set) var isClosed = false
+  private let restorePolicy: () -> Void
+
+  init(restorePolicy: @escaping () -> Void = {}) {
+    self.restorePolicy = restorePolicy
+  }
 
   func restoreOnClose(_ action: @escaping () -> Void) {
     actions.append(action)
@@ -20,11 +25,14 @@ final class KeyboardGameCleanup {
     restoreOnClose { pop(request) }
   }
 
-  func close() {
+  func close(restoreFocus: () -> Void = {}) {
     guard !isClosed else { return }
     isClosed = true
     let restoring = actions.reversed()
     actions = []
     for action in restoring { action() }
+    // Returning to accessory mode first gives Finder the activation instead.
+    restoreFocus()
+    restorePolicy()
   }
 }

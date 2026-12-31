@@ -56,7 +56,7 @@ Copyright 2022-2024 Helena Zhang (https://helenazhang.com)
 
 - Licence: SIL OFL 1.1, `Products/IdleScreenApp/Resources/Fonts/OFL-DepartureMono.txt`
 - Source: https://github.com/rektdeckard/departure-mono, release v1.500, `DepartureMono-Regular.otf`
-- Used for: screen-saver glyph rendering
+- Used for: screen-saver glyph rendering and keyboard game text
 
 ### Inter
 
@@ -75,3 +75,9 @@ Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrumen
 - Licence: SIL OFL 1.1, `Products/IdleScreenApp/Resources/Fonts/OFL-InstrumentSerif.txt` and `OFL-InstrumentSans.txt`
 - Source: [CodesWhat/mouthtype, commit `d7a7ede116426caceea0e7ca5194772dbb2476d0`](https://github.com/CodesWhat/mouthtype/tree/d7a7ede116426caceea0e7ca5194772dbb2476d0/Sources/MouthtypeMac/Resources/Fonts), `InstrumentSerif-Regular.ttf` and `InstrumentSans-{Regular,Medium,SemiBold}.ttf`
 - Used for: companion app headings, controls, and body text
+
+## Keyboard game
+
+The game uses original 3D models built in Blender with the scripts in `scripts/keyboard-game-models/`.
+
+The recordings in `Products/IdleScreenApp/KeyboardGame/Resources/Voice/` were generated for IdleScreen with the Heart voice of [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M), which is under the Apache License 2.0. The model isn't bundled. The game uses the system speech synthesizer for lines without a recording.

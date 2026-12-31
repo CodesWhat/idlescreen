@@ -8,6 +8,11 @@ private final class KeyboardGameWindow: NSWindow {
   override var canBecomeKey: Bool { showsGame }
   override var canBecomeMain: Bool { showsGame }
 
+  override func close() {
+    contentView = nil
+    super.close()
+  }
+
   init(screen: NSScreen, showsGame: Bool) {
     self.showsGame = showsGame
     super.init(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)

@@ -1,0 +1,137 @@
+import Foundation
+import simd
+
+/// Pixels are opaque 0xAARRGGBB, top row first (BGRA bytes on a Mac).
+enum KeyboardGameRenderer {
+  // Each row is a material. Four light levels, then a UI accent.
+  static let inks: [[UInt32]] = [
+    [0x6878ac, 0xa2b6dc, 0xdce8ff, 0xfffcf5, 0xfffcf5],
+    [0x095839, 0x139d4b, 0x42dd59, 0x89ff64, 0x74ff66],
+    [0x50198f, 0x8034d6, 0xb462ff, 0xdc96ff, 0xcf82ff],
+    [0xad370e, 0xe55b0f, 0xff9228, 0xffc354, 0xffac3d],
+    [0x103f99, 0x165fde, 0x279afa, 0x6dccff, 0x53caff],
+    [0x080718, 0x11102a, 0x202342, 0x31375c, 0x8392cc],
+    [0x55201a, 0x873414, 0xac420e, 0xd65a16, 0xfa7228],
+    [0x0b195a, 0x102f93, 0x1457cd, 0x1d81ec, 0x479aff],
+  ].map { $0.map { $0 | 0xff00_0000 } }
+
+  struct Frame {
+    let width, height: Int
+    var pixels: [UInt32]
+    var tap = KeyboardGameTap()
+    var hands: [KeyboardGameHand] = []
+
+    init(width: Int, height: Int) {
+      precondition(width > 0 && height > 0)
+      self.width = width
+      self.height = height
+      pixels = Array(repeating: 0xff00_0000, count: width * height)
+    }
+  }
+
+  fileprivate typealias Point = SIMD3<Float>
+  struct Mesh {
+    fileprivate let vertices: [Point]
+    fileprivate let faces: [SIMD3<Int32>]
+    fileprivate let colors: [Int]
+    fileprivate let radius, bottom, top, pitch: Float
+    let yaw: Float
+
+    private struct Raw: Decodable {
+      let vertices: [SIMD3<Float>]
+      let faces: [SIMD3<Int32>]
+      let colors: [Int]
+      let yaw, pitch: Float
+    }
+
+    enum Invalid: Error { case mesh }
+
+    init(data: Data) throws {
+      let r = try JSONDecoder().decode(Raw.self, from: data)
+      guard !r.vertices.isEmpty, (80...400).contains(r.faces.count),
+        r.faces.allSatisfy({ simd_reduce_min($0) >= 0 && simd_reduce_max($0) < r.vertices.count }),
+        r.colors.count == r.faces.count,
+        r.colors.allSatisfy({ inks.indices.contains($0) }),
+        r.vertices.allSatisfy({ simd_reduce_max(abs($0)) < 1e6 }),
+        abs(r.pitch) <= 90, abs(r.yaw) <= 360
+      else { throw Invalid.mesh }
+      faces = r.faces
+      colors = r.colors
+      yaw = r.yaw * .pi / 180
+      let tilt = r.pitch * Float.pi / 180
+      pitch = tilt
+      // A single turntable pivot and scale for the whole revolution.
+      let xy = r.vertices.map { SIMD2($0.x, $0.y) }
+      let center = (xy.reduce(xy[0], simd_min) + xy.reduce(xy[0], simd_max)) / 2
+      let points = r.vertices.map { $0 - Point(center, 0) }
+      vertices = points
+      let radii = points.map { hypot($0.x, $0.y) }
+      radius = radii.max() ?? 0
+      let extents = zip(points, radii).map { ($0.z * cos(tilt), $1 * abs(sin(tilt))) }
+      bottom = extents.map { $0.0 - $0.1 }.min() ?? 0
+      top = extents.map { $0.0 + $0.1 }.max() ?? 0
+      guard radius > 0, top > bottom else { throw Invalid.mesh }
+    }
+  }
+
+  /// Orthographic turn about Blender Z. The angle is relative to the model's home pose, in radians.
+  static func render(
+    _ mesh: Mesh, angle: Float, width: Int = 128, height: Int = 104
+  ) -> Frame {
+    precondition(width > 4 && height > 4 && angle.isFinite)
+    var frame = Frame(width: width, height: height)
+    let scale =
+      min(Float(width - 4) / (mesh.radius * 2), Float(height - 4) / (mesh.top - mesh.bottom))
+    let a = mesh.yaw + angle.truncatingRemainder(dividingBy: 2 * .pi)
+    let c = cos(a)
+    let s = sin(a)
+    let p = cos(mesh.pitch)
+    let q = sin(mesh.pitch)
+    let center = Point(
+      Float(width) / 2, Float(height) / 2 + (mesh.top + mesh.bottom) * scale / 2, 0)
+    let points = mesh.vertices.map { v -> Point in
+      let d = s * v.x - c * v.y
+      return center + scale * Point(c * v.x + s * v.y, q * d - p * v.z, p * d + q * v.z)
+    }
+    var depth = Array(repeating: -Float.infinity, count: width * height)
+    let sun = simd_normalize(Point(-0.48, -0.76, 0.54))
+    for (i, f) in mesh.faces.enumerated() {
+      let v = points[Int(f.x)]
+      let u = points[Int(f.y)]
+      let w = points[Int(f.z)]
+      // The downward Y axis reverses winding.
+      let e = w - v
+      let h = u - v
+      let normal = cross(e, h)
+      guard normal.z > 0.00001 else { continue }
+      let lo = simd_min(v, simd_min(u, w))
+      let hi = simd_max(v, simd_max(u, w))
+      let x0 = max(0, Int(floor(lo.x)))
+      let x1 = min(width, Int(ceil(hi.x)))
+      let y0 = max(0, Int(floor(lo.y)))
+      let y1 = min(height, Int(ceil(hi.y)))
+      guard x1 > x0, y1 > y0 else { continue }
+      let inv = 1 / normal.z
+      let light = dot(simd_normalize(normal), sun)
+      let band = light < -0.18 ? 0 : light < 0.22 ? 1 : light < 0.68 ? 2 : 3
+      let ink = inks[mesh.colors[i]]
+      let color = ink[band]
+      for y in y0..<y1 {
+        let dy = Float(y) + 0.5 - v.y
+        for x in x0..<x1 {
+          let dx = Float(x) + 0.5 - v.x
+          let b = (dx * h.y - dy * h.x) * inv
+          let c = (dy * e.x - dx * e.y) * inv
+          if b < -0.00001 || c < -0.00001 || b + c > 1.00001 { continue }
+          let z = v.z + b * e.z + c * h.z
+          let k = y * width + x
+          if z > depth[k] {
+            depth[k] = z
+            frame.pixels[k] = color
+          }
+        }
+      }
+    }
+    return frame
+  }
+}

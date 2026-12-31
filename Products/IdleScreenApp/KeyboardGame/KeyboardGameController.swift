@@ -100,17 +100,16 @@ final class KeyboardGameController {
   }
 
   private func open() {
-    let session = KeyboardGameCleanup()
+    let previousPolicy = NSApp.activationPolicy()
+    let session = KeyboardGameCleanup {
+      if NSApp.activationPolicy() != previousPolicy { NSApp.setActivationPolicy(previousPolicy) }
+    }
     cleanup = session
     previousApp = NSWorkspace.shared.frontmostApplication
     lastKeyPress = Self.uptime
     presentationChanged()
 
-    let previousPolicy = NSApp.activationPolicy()
     previousWindow = NSApp.keyWindow
-    session.restoreOnClose {
-      if NSApp.activationPolicy() != previousPolicy { NSApp.setActivationPolicy(previousPolicy) }
-    }
     guard
       let monitor = NSEvent.addLocalMonitorForEvents(
         matching: KeyboardGameSystem.inputEvents,
@@ -167,7 +166,9 @@ final class KeyboardGameController {
     NSCursor.hide()
     cleanup.restoreOnClose { NSCursor.unhide() }
 
-    let play = KeyboardGamePlay(preferences: preferences, speech: SpokenKeyboardGameSpeech())
+    let play = KeyboardGamePlay(
+      preferences: preferences, speech: SpokenKeyboardGameSpeech(),
+      detectLayout: KeyboardGameSystem.detectedLayout)
     self.play = play
     cleanup.restoreOnClose { play.close() }
     cleanup.restoreOnClose { [windows] in windows.close() }
@@ -229,13 +230,15 @@ final class KeyboardGameController {
       restoreFocus
       && prior?.processIdentifier == ProcessInfo.processInfo.processIdentifier
     let shouldRestoreOtherApp = restoreFocus && !returnsToCompanion && NSApp.isActive
-    cleanup.close()
+    cleanup.close {
+      if shouldRestoreOtherApp, let prior, !prior.isTerminated,
+        NSWorkspace.shared.frontmostApplication != prior
+      {
+        restoringOtherApp = prior.activate() && NSApp.isActive
+      }
+    }
     if returnsToCompanion, NSApp.isActive, previousWindow?.isVisible == true {
       previousWindow?.makeKeyAndOrderFront(nil)
-    } else if shouldRestoreOtherApp, let prior, !prior.isTerminated,
-      NSWorkspace.shared.frontmostApplication != prior
-    {
-      restoringOtherApp = prior.activate() && NSApp.isActive
     }
     closedAt = Self.uptime
     self.cleanup = nil

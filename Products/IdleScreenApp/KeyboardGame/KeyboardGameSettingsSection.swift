@@ -16,6 +16,18 @@ struct KeyboardGameSettingsSection: View {
       Text("Keyboard game")
         .font(DesignFont.sans(18, .semibold))
         .accessibilityAddTraits(.isHeader)
+      Picker("Keyboard layout", selection: $preferences.layout) {
+        Text("Automatic").tag(KeyboardGameLayoutChoice.automatic)
+        Text("MacBook Pro").tag(KeyboardGameLayoutChoice.macBook)
+        Text("75%").tag(KeyboardGameLayoutChoice.compact)
+      }
+      .fixedSize()
+      if preferences.layout == .automatic {
+        Text(
+          "The game shows the MacBook Pro layout. If a USB or Bluetooth keyboard is connected when you start, it shows the 75% layout."
+        )
+        .foregroundStyle(DesignPalette.ink2)
+      }
       Toggle("Open when the Mac is idle", isOn: $preferences.enabled)
         .toggleStyle(.switch)
         .fixedSize()
@@ -34,7 +46,7 @@ struct KeyboardGameSettingsSection: View {
         "The game opens only while IdleScreen is running. The Mac stays unlocked while you play."
       )
       .foregroundStyle(DesignPalette.ink2)
-      Text("The first lessons use a voice, so keep your Mac’s sound on.")
+      Text("You can play with the sound off. Turn it on to hear the letters and words.")
         .foregroundStyle(DesignPalette.ink2)
       Text("To exit, hold Control, Option and Command, then press K.")
         .foregroundStyle(DesignPalette.ink2)

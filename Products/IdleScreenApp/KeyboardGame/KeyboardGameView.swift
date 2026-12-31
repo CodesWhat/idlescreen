@@ -1,221 +1,226 @@
+import ImageIO
 import SwiftUI
 
-struct KeyboardGameDisplay: Equatable {
-  var question: KeyboardGameQuestion?
-  var typedCount = 0
-  var showKeyboard = false
-  var celebrating = false
-  var pressCount = 0
-  var pressEffect: KeyboardGamePressEffect?
-  var fadedChoices: Set<Int> = []
-}
-
-extension KeyboardGameDisplay {
-  init(lesson: KeyboardGameLesson) {
-    let progress = lesson.progress
-    self.init(
-      question: progress.question, typedCount: progress.typedCount,
-      showKeyboard: progress.stage == .findLetter && progress.misses >= 2,
-      pressCount: lesson.pressCount, pressEffect: lesson.pressEffect,
-      fadedChoices: progress.fadedChoices ?? [])
+extension KeyboardGameRenderer.Frame {
+  var image: CGImage? {
+    let data = pixels.withUnsafeBytes { Data($0) }
+    guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+      let provider = CGDataProvider(data: data as CFData)
+    else { return nil }
+    let bitmap = CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue
+    return CGImage(
+      width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+      space: space, bitmapInfo: CGBitmapInfo(rawValue: bitmap), provider: provider,
+      decode: nil, shouldInterpolate: false, intent: .defaultIntent)
   }
 }
 
 struct KeyboardGameView: View {
   let display: KeyboardGameDisplay
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+  var preferReducedMotion = false
 
   var body: some View {
-    GeometryReader { geometry in
-      let unit = min(geometry.size.width / 16, geometry.size.height / 10)
-      board(unit: unit)
-        .frame(width: geometry.size.width, height: geometry.size.height)
+    let board = KeyboardGameBoard(
+      display: display, reduceMotion: preferReducedMotion || systemReduceMotion)
+    KeyboardGameSurface(board: board)
+      .background(.black)
+      .accessibilityRepresentation { labels }
+  }
+
+  private var labels: some View {
+    VStack {
+      switch display.visibleQuestion {
+      case nil:
+        Text("Press any letter.")
+      case .explore(let letter):
+        Text(letter)
+        Text(display.reward?.spokenName ?? "")
+      case .findLetter(let letter):
+        Text(letter)
+        if display.celebrating {
+          Text(display.reward?.spokenName ?? "")
+        } else {
+          if let miss = display.pressEffect?.comparedLetter { Text("You pressed \(miss)") }
+          Text("Find \(letter) on the keyboard.")
+        }
+      case .spellWord(let word):
+        Text(word).accessibilityHint(display.spellingHint)
+        Text(display.reward?.spokenName ?? "")
+        progress(word)
+      case .matchWord(let word, let choices):
+        Text(word).accessibilityAddTraits(.isHeader).accessibilityHint("Press 1, 2 or 3.")
+        ForEach(choices.indices, id: \.self) { i in
+          Text("\(i+1), \(choices[i].capitalized)")
+        }
+      case .readAndDo(let instruction, _):
+        Text(instruction.title).accessibilityAddTraits(.isHeader)
+        if case .word(let word) = instruction { progress(word) }
+        if let key = display.showingReadHint {
+          Text(key.label)
+        } else if display.celebrating {
+          Text(display.reward?.spokenName ?? "")
+        }
+      }
     }
-    .foregroundStyle(DesignPalette.ink)
-    .background(DesignPalette.bg)
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Keyboard game")
   }
 
-  @ViewBuilder
-  private func board(unit: CGFloat) -> some View {
-    VStack(spacing: 0.36 * unit) {
-      switch display.question {
-      case nil:
-        Text("⌨️")
-          .font(.system(size: 4.8 * unit))
-          .accessibilityLabel("Press a letter.")
-      case .explore(let letter):
-        title(letter, unit: unit)
-        picture(KeyboardGamePicture.letterPictures[letter], size: 3.6 * unit, canMove: false)
-      case .findLetter(let letter):
-        title(letter, unit: unit)
-        ZStack(alignment: .top) {
-          picture(KeyboardGamePicture.letterPictures[letter], size: 3.6 * unit)
-            .opacity(display.celebrating ? 1 : 0)
-            .accessibilityHidden(!display.celebrating)
-          let comparison = display.pressEffect?.comparedLetter
-          VStack(spacing: 0.36 * unit) {
-            Text(comparison ?? " ")
-              .font(DesignFont.sans(unit * 0.84, .semibold))
-              .foregroundStyle(DesignPalette.ink2)
-              .accessibilityLabel("You pressed \(comparison ?? "")")
-              .accessibilityHidden(comparison == nil)
-              .modifier(
-                pulse(when: comparison != nil, size: unit * 0.84, opacityOnly: true))
-            if display.showKeyboard {
-              keyboard(highlight: letter, unit: unit)
-            }
-          }
-          .opacity(display.celebrating ? 0 : 1)
-          .accessibilityHidden(display.celebrating)
-        }
-      case .spellWord(let word):
-        wordLetters(word, unit: unit)
-        picture(KeyboardGamePicture.wordsByName[word], size: 3.6 * unit)
-      case .matchWord(let word, let choices):
-        title(word, unit: unit)
-        matchChoices(word: word, choices: choices, unit: unit)
-      case .readAndDo(let instruction, let word):
-        self.instruction(instruction, unit: unit)
-        picture(KeyboardGamePicture.wordsByName[word], size: 3.6 * unit)
-      }
-    }
-    .padding(unit * 0.5)
-    .frame(maxWidth: unit * 15)
-    .modifier(pulse(when: display.pressEffect == .explore, size: 3.6 * unit))
-  }
-
-  private func title(_ text: String, unit: CGFloat, instruction: Bool = false) -> some View {
-    Text(text)
-      .font(DesignFont.sans(unit * (instruction ? 0.93 : 2.35), .semibold))
-      .multilineTextAlignment(.center)
-      .fixedSize(horizontal: false, vertical: true)
-      .accessibilityAddTraits(.isHeader)
-  }
-
-  private func wordLetters(_ word: String, unit: CGFloat, inInstruction: Bool = false) -> some View
-  {
-    HStack(spacing: unit * (inInstruction ? 0.08 : 0.22)) {
-      ForEach(Array(word.enumerated()), id: \.offset) { index, letter in
-        let next = index == display.typedCount && !display.celebrating
-        let typed = inInstruction && index < display.typedCount
-        let size = unit * (inInstruction ? 0.93 : 2.1)
-        Text(String(letter))
-          .font(DesignFont.sans(size, .semibold))
-          .foregroundStyle(
-            typed || (!inInstruction && next) ? DesignPalette.accentMark : DesignPalette.ink
-          )
-          .overlay(alignment: .bottom) {
-            if next {
-              Capsule().fill(DesignPalette.accentMark).frame(height: unit * 0.07)
-            }
-          }
-          .modifier(
-            pulse(when: !inInstruction && next && display.pressEffect == .retry, size: size))
-      }
-    }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(word)
-    .accessibilityHint(
-      display.typedCount < word.count && !display.celebrating
-        ? "Next letter \(String(Array(word)[display.typedCount]))" : ""
-    )
-  }
-
-  private func instruction(_ instruction: KeyboardGameInstruction, unit: CGFloat) -> some View {
-    Group {
-      if case .word(let word) = instruction {
-        HStack(spacing: unit * 0.25) {
-          title("TYPE", unit: unit, instruction: true)
-          wordLetters(word, unit: unit, inInstruction: true)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(instruction.title)
-        .accessibilityValue("\(display.typedCount) of \(word.count) letters typed")
-        .accessibilityAddTraits(.isHeader)
-      } else {
-        title(instruction.title, unit: unit, instruction: true)
-      }
-    }
-    .modifier(pulse(when: display.pressEffect == .retry, size: unit * 0.93))
-  }
-
-  private func picture(_ picture: KeyboardGamePicture?, size: CGFloat, canMove: Bool = true)
-    -> some View
-  {
-    Text(picture?.emoji ?? "")
-      .font(.system(size: size))
-      .accessibilityLabel(picture?.spokenName ?? "")
-      .modifier(pulse(when: display.celebrating && canMove, size: size))
-  }
-
-  private func pulse(when active: Bool, size: CGFloat, opacityOnly: Bool = false)
-    -> KeyboardGamePulse
-  {
-    KeyboardGamePulse(
-      pressCount: display.pressCount, active: active, size: size,
-      reduceMotion: reduceMotion || opacityOnly)
-  }
-
-  private func matchChoices(word: String, choices: [String], unit: CGFloat) -> some View {
-    HStack(spacing: unit * 0.52) {
-      ForEach(Array(choices.enumerated()), id: \.offset) { index, choice in
-        let image = KeyboardGamePicture.wordsByName[choice]
-        VStack(spacing: unit * 0.24) {
-          picture(image, size: unit * 2.45, canMove: choice == word)
-            .opacity(display.fadedChoices.contains(index + 1) ? 0.35 : 1)
-          Text("\(index + 1)").font(DesignFont.sans(unit * 0.64, .semibold))
-        }
-        .frame(width: unit * 3.65)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(index + 1), \(image?.spokenName ?? "")")
-      }
-    }
-  }
-
-  private func keyboard(highlight: String, unit: CGFloat) -> some View {
-    VStack(spacing: unit * 0.075) {
-      ForEach(["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"], id: \.self) { row in
-        HStack(spacing: unit * 0.075) {
-          ForEach(Array(row), id: \.self) { character in
-            let letter = String(character)
-            let marked = letter == highlight
-            Text(letter)
-              .font(DesignFont.sans(unit * 0.39, .semibold))
-              .foregroundStyle(marked ? DesignPalette.onAccent : DesignPalette.ink)
-              .frame(width: unit * 0.67, height: unit * 0.59)
-              .background(marked ? DesignPalette.accent : DesignPalette.surface)
-              .clipShape(.rect(cornerRadius: unit * 0.09))
-          }
-        }
-      }
-    }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Keyboard hint. Press \(highlight).")
+  private func progress(_ word: String) -> some View {
+    Text("\(display.typedCount) of \(word.count) letters typed")
   }
 }
 
-struct KeyboardGamePulse: ViewModifier {
-  let pressCount: Int
-  let active: Bool
-  let size: CGFloat
-  let reduceMotion: Bool
+extension KeyboardGameKey {
+  fileprivate var label: String {
+    switch self {
+    case .letter(let letter): letter
+    case .number(let number): String(number)
+    case .space: "Space bar"
+    case .arrow(let arrow): "\(arrow.rawValue) arrow"
+    }
+  }
+}
 
-  nonisolated func appearance(at amount: CGFloat) -> (offset: CGFloat, opacity: Double) {
-    let pulse = active ? amount : 0
-    return reduceMotion ? (0, 1 - 0.25 * Double(pulse)) : (-pulse * 0.045 * size, 1)
+// Draw directly into the backing store. A resizable SwiftUI image can be
+// filtered a second time when the hosting view composites its layers.
+private struct KeyboardGameSurface: NSViewRepresentable {
+  let board: KeyboardGameBoard
+
+  func makeNSView(context: Context) -> KeyboardGameCanvas { KeyboardGameCanvas() }
+
+  func updateNSView(_ view: KeyboardGameCanvas, context: Context) {
+    view.show(board)
   }
 
-  func body(content: Content) -> some View {
-    content.keyframeAnimator(initialValue: CGFloat.zero, trigger: active ? pressCount : 0) {
-      view, amount in
-      let appearance = appearance(at: amount)
-      view.offset(y: appearance.offset).opacity(appearance.opacity)
-    } keyframes: { _ in
-      MoveKeyframe(0)
-      CubicKeyframe(1, duration: 0.12)
-      CubicKeyframe(0, duration: 0.20)
+  static func dismantleNSView(_ view: KeyboardGameCanvas, coordinator: ()) {
+    view.stop()
+  }
+}
+
+@MainActor
+final class KeyboardGameCanvas: NSView {
+  private var waitingSince: ContinuousClock.Instant?
+  private var nextDraw = ContinuousClock.now
+  private(set) var wake: Task<Void, Never>?
+  private var board: KeyboardGameBoard?
+  private var image: CGImage?
+  private var hands: [KeyboardGameHand] = []
+  private var glove: CGImage?
+
+  // The atlas is six columns wide. Each tile is 26 board units at 8x resolution.
+  static let gloveFrames: [CGImage] = {
+    guard
+      let url = KeyboardGameResources.bundle.url(
+        forResource: "hand", withExtension: "png", subdirectory: "Meshes"),
+      let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+      let sheet = CGImageSourceCreateImageAtIndex(source, 0, nil)
+    else { return [] }
+    let side = 26 * 8
+    return (0..<KeyboardGameTap.count).compactMap { index in
+      sheet.cropping(
+        to: CGRect(
+          x: (index % 6) * side, y: (index / 6) * side, width: side, height: side))
+    }
+  }()
+
+  override var isOpaque: Bool { true }
+
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    waitingSince = nil
+    if window == nil { stop() } else if let board { start(board) }
+  }
+
+  func stop() {
+    wake?.cancel()
+    wake = nil
+  }
+
+  func show(_ next: KeyboardGameBoard) {
+    guard next != board else { return }
+    if next.display.visibleQuestion != board?.display.visibleQuestion { waitingSince = nil }
+    board = next
+    if window != nil { start(next) }
+  }
+
+  private func start(_ board: KeyboardGameBoard) {
+    stop()
+    let start = ContinuousClock.now
+    let origin = waitingSince ?? start
+    waitingSince = origin
+    let initial = board.pose(at: 0, waiting: (start - origin) / .seconds(1))
+    let deadline = nextDraw
+    if start >= deadline {
+      drawFrame(board, pose: initial, now: start)
+      if !board.moves(at: 0) { return }
+    }
+    // Keep the deadline across lesson changes, even during rapid key presses.
+    wake = Task { [weak self] in
+      defer { if !Task.isCancelled { self?.wake = nil } }
+      var previous = start >= deadline ? initial : nil
+      while let deadline = self?.nextDraw {
+        do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+        guard let self, !Task.isCancelled else { return }
+        let now = ContinuousClock.now
+        let elapsed = (now - start) / .seconds(1)
+        let pose = board.pose(at: elapsed, waiting: (now - origin) / .seconds(1))
+        if pose != previous {
+          drawFrame(board, pose: pose, now: now)
+          previous = pose
+        } else {
+          nextDraw = now.advanced(by: Self.interval)
+        }
+        if !board.moves(at: elapsed) { return }
+      }
+    }
+  }
+
+  static let interval = Duration.seconds(1.0 / 30)
+
+  private func drawFrame(
+    _ board: KeyboardGameBoard, pose: KeyboardGameBoard.Pose, now: ContinuousClock.Instant
+  ) {
+    nextDraw = now.advanced(by: Self.interval)
+    let frame = board.render(pose)
+    image = frame.image
+    hands = frame.hands
+    glove =
+      !hands.isEmpty && Self.gloveFrames.count == KeyboardGameTap.count
+      ? Self.gloveFrames[pose.tap.index] : nil
+    needsDisplay = true
+  }
+
+  static func target(in pixels: CGRect) -> CGRect {
+    let scale = max(1, floor(min(pixels.width / 320, pixels.height / 200)))
+    let width = 320 * scale
+    let height = 200 * scale
+    return CGRect(
+      x: floor(pixels.midX - width / 2), y: floor(pixels.midY - height / 2), width: width,
+      height: height)
+  }
+
+  override func draw(_ dirtyRect: NSRect) {
+    guard let context = NSGraphicsContext.current?.cgContext else { return }
+    context.setFillColor(CGColor.black)
+    context.fill(bounds)
+    guard let image else { return }
+    let target = Self.target(in: convertToBacking(bounds))
+    context.interpolationQuality = .none
+    let rect = convertFromBacking(target)
+    context.draw(image, in: rect)
+    guard let glove else { return }
+    context.interpolationQuality = .high
+    let unit = rect.width / 320
+    for hand in hands {
+      context.saveGState()
+      context.translateBy(x: rect.minX + hand.x * unit, y: rect.maxY - hand.y * unit)
+      let scale = unit * CGFloat(hand.scale)
+      context.scaleBy(x: hand.mirrored ? -scale : scale, y: scale)
+      // The fingertip is six units from the left and two from the top.
+      context.draw(glove, in: CGRect(x: -6, y: -24, width: 26, height: 26))
+      context.restoreGState()
     }
   }
 }
