@@ -58,6 +58,30 @@ struct KeyboardGameMeshTests {
     }
   }
 
+  @Test func diamondStaysCenteredAboveTheBandAsTheRingTurns() throws {
+    let url = try #require(KeyboardGamePicture(word: "RING").url)
+    let mesh = try Renderer.Mesh(data: Data(contentsOf: url))
+    let stone = Set(Renderer.inks[0].prefix(4) + Renderer.inks[16].prefix(4))
+    let gold = Set(Renderer.inks[11].prefix(4))
+    for step in 0..<24 {
+      let frame = Renderer.render(mesh, angle: Float(step) * .pi / 12, width: 74, height: 64)
+      let diamond = frame.pixels.indices.filter { stone.contains(frame.pixels[$0]) }
+      let band = frame.pixels.indices.filter { gold.contains(frame.pixels[$0]) }
+      let center = frame.width - 1
+      for part in [diamond, band] {
+        let columns = part.map { $0 % frame.width }
+        let left = try #require(columns.min())
+        let right = try #require(columns.max())
+        #expect(abs(left + right - center) <= 2)
+      }
+      #expect(diamond.count > 80 && band.count > 90)
+      if step == 0 {
+        #expect(
+          frame.pixels[(frame.height * 7 / 12) * frame.width + frame.width / 2] == 0xff00_0000)
+      }
+    }
+  }
+
   @Test func everyPictureHasADistinctClosedMesh() throws {
     let pictures = KeyboardGamePicture.examples.values.flatMap { $0 }
     let names = Set(pictures.map(\.word))

@@ -38,6 +38,30 @@ struct KeyboardGameLessonTests {
     }
   }
 
+  @Test func restoredLetterCyclesSkipTheRetiredSixPicture() throws {
+    var random = LessonRandom()
+    for (letter, lastPicture, firstPicture) in [("S", "SUB", "SUN"), ("X", "FOX", "X-RAY")] {
+      let saved = KeyboardGameProgress(
+        exploredLetters: ["B", "S", "X"], question: .explore(letter),
+        exampleIndices: ["B": 2, "S": 3, "X": 5])
+      let decoded = try JSONDecoder().decode(
+        KeyboardGameProgress.self, from: JSONEncoder().encode(saved))
+      var expected = saved
+      expected.exampleIndices = ["B": 2, "S": 2, "X": 4]
+      let restored = KeyboardGameLesson.restoredProgress(decoded)
+      #expect(restored == expected)
+      #expect(KeyboardGameLesson.restoredProgress(restored) == restored)
+      var lesson = KeyboardGameLesson(progress: restored)
+      #expect(lesson.explorationPicture?.word == lastPicture)
+      _ = lesson.press(.letter(letter), using: &random)
+      #expect(lesson.explorationPicture?.word == firstPicture)
+
+      var invalid = saved
+      invalid.exampleIndices?["B"] = Int.max
+      #expect(KeyboardGameLesson.restoredProgress(invalid) == .init())
+    }
+  }
+
   @Test func comparisonExpiresOnlyForThePressThatShowedIt() {
     var random = LessonRandom()
     var lesson = lesson(for: .findLetter("B"))
@@ -481,11 +505,12 @@ struct KeyboardGameLessonTests {
       }
       #expect(seen.count == 78)
     }
+    #expect(KeyboardGamePicture.examples["S"]?.map(\.word) == ["SUN", "SAW", "SUB"])
     let examples = try #require(KeyboardGamePicture.examples["X"])
     #expect(
       examples.map { $0.introduction(for: "X") } == [
         "X is for X-ray!", "X is for xylophone!", "X marks the spot!",
-        "X is in box!", "X is in fox!", "X is in six!",
+        "X is in box!", "X is in fox!",
       ])
   }
 

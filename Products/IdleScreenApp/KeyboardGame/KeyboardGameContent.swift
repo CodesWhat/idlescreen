@@ -32,8 +32,7 @@ struct KeyboardGamePicture: Equatable {
     let extra = [
       "DRUM", "DONUT", "EAR", "GRAPES", "HOUSE", "ICE", "INK", "JUICE", "KITE", "KING",
       "LEAF", "MUG", "NET", "NUT", "ORANGE", "OVEN", "QUILT", "QUILL", "RING", "UNICORN",
-      "UFO", "VASE", "WATCH", "WAGON", "SIX", "XYLOPHONE", "X-MAP", "YARN", "YACHT", "ZIPPER",
-      "ZOO",
+      "UFO", "VASE", "WATCH", "WAGON", "XYLOPHONE", "X-MAP", "YARN", "YACHT", "ZIPPER", "ZOO",
     ].map(Self.init)
     var result = letterPictures.mapValues { [$0] }
     for picture in words + extra {

@@ -149,14 +149,18 @@ struct KeyboardGameLesson {
   }()
 
   static func restoredProgress(_ saved: KeyboardGameProgress) -> KeyboardGameProgress {
-    if saved.isValid { return saved }
+    var restored = saved
+    // SIX was the last picture in these two cycles. Resume from the preceding picture.
+    if restored.exampleIndices?["S"] == 3 { restored.exampleIndices?["S"] = 2 }
+    if restored.exampleIndices?["X"] == 5 { restored.exampleIndices?["X"] = 4 }
+    if restored.isValid { return restored }
     // Replace the round only if the entire save was valid with an earlier word list.
-    guard previousWordLists.contains(where: { saved.isValid(wordExists: $0.contains) })
+    guard previousWordLists.contains(where: { restored.isValid(wordExists: $0.contains) })
     else { return .init() }
 
     var random = SystemRandomNumberGenerator()
     var lesson = KeyboardGameLesson()
-    lesson.progress = saved
+    lesson.progress = restored
     lesson.nextQuestion(using: &random)
     return lesson.progress
   }
