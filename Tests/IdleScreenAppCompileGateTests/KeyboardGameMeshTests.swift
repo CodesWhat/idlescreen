@@ -34,6 +34,30 @@ struct KeyboardGameMeshTests {
     "OWL", "PIG", "QUEEN", "RABBIT", "RAT", "WHALE", "ZEBRA",
   ]
 
+  @Test func pigAndVolcanoKeepDistinctMaterialsWhileTurning() throws {
+    let brown = Set(Renderer.inks[8].prefix(4))
+    let lava = Set(Renderer.inks[14].prefix(4))
+    let pink = Set((Renderer.inks[9] + Renderer.inks[10]))
+    for word in ["PIG", "VOLCANO"] {
+      let url = try #require(KeyboardGamePicture(word: word).url)
+      let mesh = try Renderer.Mesh(data: Data(contentsOf: url))
+      for angle in [-KeyboardGameBoard.swing, 0, KeyboardGameBoard.swing, .pi / 2, .pi] {
+        let frame = Renderer.render(mesh, angle: angle)
+        let visible = frame.pixels.filter { $0 != 0xff00_0000 }
+        if word == "PIG" {
+          #expect(visible.count(where: pink.contains) * 4 > visible.count * 3)
+        } else {
+          let base = frame.pixels.suffix(frame.width * frame.height / 4).filter {
+            $0 != 0xff00_0000
+          }
+          #expect(!base.isEmpty && base.allSatisfy(brown.contains))
+          #expect(visible.count(where: brown.contains) * 2 > visible.count)
+          #expect(visible.count(where: lava.contains) > 50)
+        }
+      }
+    }
+  }
+
   @Test func everyPictureHasADistinctClosedMesh() throws {
     let pictures = KeyboardGamePicture.words + KeyboardGamePicture.letterPictures.values
     let names = Set(pictures.map(\.word))
@@ -47,7 +71,7 @@ struct KeyboardGameMeshTests {
       #expect((80...400).contains(model.faces.count), "\(word)")
       #expect(model.closed, "\(word)")
       #expect(model.colors.count == model.faces.count)
-      #expect(model.colors.allSatisfy { (0..<8).contains($0) })
+      #expect(model.colors.allSatisfy { Renderer.inks.indices.contains($0) })
       #expect(model.eyes.count == (facesWithEyes.contains(word) ? 2 : 0), "\(word)")
       let home = Renderer.render(mesh, angle: 0)
       let distinct = rendered.insert(home.pixels)
