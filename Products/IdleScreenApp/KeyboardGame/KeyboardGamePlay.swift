@@ -341,9 +341,12 @@ extension KeyboardGamePlay {
         return
       }
       guard elapsed >= 1.8 else { return schedule(at: 1.8) }
-      if state.round.demonstration { state.round.nextRound(using: &random) }
-      showNumbers(state)
-      speakPrompt()
+      speech.whenIdle { [weak self] in
+        guard let self, !closed, var next = numbers else { return }
+        if next.round.demonstration { next.round.nextRound(using: &random) }
+        showNumbers(next)
+        speakPrompt()
+      }
       return
     }
     guard !display.revealKey else { return }

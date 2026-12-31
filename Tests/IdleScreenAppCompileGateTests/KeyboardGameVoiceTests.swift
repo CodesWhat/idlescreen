@@ -76,6 +76,32 @@ struct KeyboardGameVoiceTests {
   }
 
   @MainActor
+  @Test func aFastCountKeepsItsObjectsUntilTheTotalFinishes() {
+    var clips: [FakeClip] = []
+    var time: TimeInterval = 0
+    let speech = SpokenKeyboardGameSpeech(
+      recording: { _ in nil },
+      makeClip: {
+        let clip = FakeClip()
+        clips.append(clip)
+        return clip
+      })
+    let game = KeyboardGamePlay(
+      preferences: KeyboardGamePreferences(), speech: speech, now: { time })
+    defer { game.close() }
+    game.press(.number(9))
+    for _ in 0..<9 { game.press(.space) }
+    time = 2
+    game.tick()
+    for _ in 0..<10 { clips.last?.finished?(true) }
+    #expect(clips.last?.spoken == "Nine altogether.")
+    #expect(game.display.counting?.demonstration == true)
+    clips.last?.finished?(true)
+    #expect(game.display.counting?.demonstration == false)
+    #expect(clips.last?.spoken == "How many?")
+  }
+
+  @MainActor
   @Test func anUnreadableRecordingFallsBackToTheSameLine() {
     let recording = FakeClip()
     let fallback = FakeClip()
