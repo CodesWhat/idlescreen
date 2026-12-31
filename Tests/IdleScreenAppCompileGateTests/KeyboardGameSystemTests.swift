@@ -87,7 +87,7 @@ struct KeyboardGameSystemTests {
   }
 
   @Test func automaticLayoutIgnoresBuiltInAndVirtualKeyboards() {
-    for transport in ["USB", "Bluetooth", "BluetoothLowEnergy"] {
+    for transport in ["USB", "Bluetooth", "BluetoothLowEnergy", "Bluetooth Low Energy"] {
       #expect(KeyboardGameSystem.externalKeyboard(builtIn: false, transport: transport))
       #expect(KeyboardGameSystem.externalKeyboard(builtIn: nil, transport: transport))
       #expect(!KeyboardGameSystem.externalKeyboard(builtIn: true, transport: transport))

@@ -26,7 +26,7 @@ enum KeyboardGameSystem {
     guard builtIn != true, let transport else { return false }
     return [
       kIOHIDTransportUSBValue, kIOHIDTransportBluetoothValue,
-      kIOHIDTransportBluetoothLowEnergyValue,
+      kIOHIDTransportBluetoothLowEnergyValue, "Bluetooth Low Energy",
     ].contains(transport)
   }
 
