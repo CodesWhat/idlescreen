@@ -31,7 +31,7 @@ struct KeyboardGameMeshTests {
 
   private let facesWithEyes: Set<String> = [
     "ANT", "APE", "BAT", "BEE", "CAT", "COW", "DOG", "FISH", "FOX", "GOAT", "HEN", "LION",
-    "KING", "OWL", "PIG", "QUEEN", "RABBIT", "RAT", "UNICORN", "WHALE", "ZEBRA",
+    "KING", "OWL", "PIG", "QUEEN", "RABBIT", "RAT", "T-REX", "UNICORN", "WHALE", "ZEBRA",
   ]
 
   @Test func pigAndVolcanoKeepDistinctMaterialsWhileTurning() throws {
@@ -82,6 +82,38 @@ struct KeyboardGameMeshTests {
     }
   }
 
+  @Test func iceBlendsBlueLayersAndKeepsWhiteHighlightsOpaque() throws {
+    let url = try #require(KeyboardGamePicture(word: "ICE").url)
+    let data = try Data(contentsOf: url)
+    let mesh = try Renderer.Mesh(data: data)
+    var raw = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let material = try #require(raw["translucency"] as? [String: Int])
+    #expect(material == ["ink": 4, "opacity": 77])
+    let frame = Renderer.render(mesh, angle: 0, width: 122, height: 100)
+    // Blue over black, blue over a lighter face, and an unobscured white top.
+    #expect(frame.pixels.contains(0xff1e_77c1))
+    #expect(frame.pixels.contains(0xff31_9bee))
+    #expect(frame.pixels.contains(Renderer.inks[0][3]))
+
+    let faces = try #require(raw["faces"] as? [[Int]])
+    let colors = try #require(raw["colors"] as? [Int])
+    raw["faces"] = Array(faces.reversed())
+    raw["colors"] = Array(colors.reversed())
+    let reversed = try Renderer.Mesh(data: JSONSerialization.data(withJSONObject: raw))
+    for angle: Float in [0, .pi / 4, .pi / 2, .pi] {
+      let original = Renderer.render(mesh, angle: angle, width: 122, height: 100)
+      let reordered = Renderer.render(reversed, angle: angle, width: 122, height: 100)
+      #expect(original.pixels == reordered.pixels)
+    }
+    for invalid in [
+      ["ink": -1, "opacity": 77], ["ink": 4, "opacity": 0], ["ink": 4, "opacity": 101],
+    ] {
+      raw["translucency"] = invalid
+      let malformed = try JSONSerialization.data(withJSONObject: raw)
+      #expect(throws: Renderer.Mesh.Invalid.self) { try Renderer.Mesh(data: malformed) }
+    }
+  }
+
   @Test func everyPictureHasADistinctClosedMesh() throws {
     let pictures = KeyboardGamePicture.examples.values.flatMap { $0 }
     let names = Set(pictures.map(\.word))
@@ -105,7 +137,11 @@ struct KeyboardGameMeshTests {
         let sample = Renderer.render(mesh, angle: angle)
         let again = Renderer.render(mesh, angle: angle)
         #expect(sample.pixels == again.pixels, "\(word) at \(angle)")
-        #expect(sample.pixels.allSatisfy { palette.contains($0) })
+        if word == "ICE" {
+          #expect(sample.pixels.allSatisfy { ($0 >> 24) == 255 })
+        } else {
+          #expect(sample.pixels.allSatisfy { palette.contains($0) })
+        }
         #expect(sample.pixels.contains { $0 != 0xff00_0000 })
       }
       for eye in model.eyes {

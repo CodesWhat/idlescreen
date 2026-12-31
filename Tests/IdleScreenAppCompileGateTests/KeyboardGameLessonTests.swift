@@ -476,7 +476,11 @@ struct KeyboardGameLessonTests {
       #expect(pictures.count >= 3)
       #expect(Set(pictures.map(\.word)).count == pictures.count)
       #expect(pictures.first == letterPictures[letter])
-      #expect(pictures.prefix(3).allSatisfy { $0.word.hasPrefix(letter) })
+      if letter == "X" {
+        #expect(pictures.prefix(3).map(\.word) == ["X-RAY", "XYLOPHONE", "T-REX"])
+      } else {
+        #expect(pictures.prefix(3).allSatisfy { $0.word.hasPrefix(letter) })
+      }
       #expect(
         pictures.allSatisfy {
           $0.word.hasPrefix(letter) || (letter == "X" && $0.word.hasSuffix("X"))
@@ -496,22 +500,40 @@ struct KeyboardGameLessonTests {
       var random = LessonRandom()
       var seen: Set<String> = []
       for letter in letters {
-        for _ in 0..<3 {
+        for index in 0..<3 {
           _ = lesson.press(.letter(letter), using: &random)
           let picture = try #require(lesson.explorationPicture)
-          #expect(picture.word.hasPrefix(letter))
+          if letter == "X" {
+            #expect(picture.word == ["X-RAY", "XYLOPHONE", "T-REX"][index])
+          } else {
+            #expect(picture.word.hasPrefix(letter))
+          }
           #expect(seen.insert(picture.word).inserted)
         }
       }
       #expect(seen.count == 78)
     }
     #expect(KeyboardGamePicture.examples["S"]?.map(\.word) == ["SUN", "SAW", "SUB"])
+    let m = try #require(KeyboardGamePicture.examples["M"])
+    #expect(m.map(\.word) == ["MOON", "MOP", "MUG", "MAP"])
+    #expect(m.last?.introduction(for: "M") == "M is for map!")
     let examples = try #require(KeyboardGamePicture.examples["X"])
     #expect(
       examples.map { $0.introduction(for: "X") } == [
-        "X is for X-ray!", "X is for xylophone!", "X marks the spot!",
+        "X is for X-ray!", "X is for xylophone!", "X is in T. rex!",
         "X is in box!", "X is in fox!",
       ])
+    #expect(examples.map(\.spokenName) == ["X-ray", "Xylophone", "T. rex", "Box", "Fox"])
+  }
+
+  @Test func replacingTheThirdXPicturePreservesSavedCyclePositions() {
+    for (index, word) in ["X-RAY", "XYLOPHONE", "T-REX", "BOX", "FOX"].enumerated() {
+      let saved = KeyboardGameProgress(
+        exploredLetters: ["X"], question: .explore("X"), exampleIndices: ["X": index])
+      let restored = KeyboardGameLesson.restoredProgress(saved)
+      #expect(saved == restored)
+      #expect(KeyboardGameLesson(progress: restored).explorationPicture?.word == word)
+    }
   }
 
   @Test func sameInitialChoicesDependOnTheSelectedLevel() {

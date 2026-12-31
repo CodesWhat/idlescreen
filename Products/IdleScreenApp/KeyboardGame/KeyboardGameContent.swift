@@ -31,8 +31,8 @@ struct KeyboardGamePicture: Equatable {
   static let examples: [String: [Self]] = {
     let extra = [
       "DRUM", "DONUT", "EAR", "GRAPES", "HOUSE", "ICE", "INK", "JUICE", "KITE", "KING",
-      "LEAF", "MUG", "NET", "NUT", "ORANGE", "OVEN", "QUILT", "QUILL", "RING", "UNICORN",
-      "UFO", "VASE", "WATCH", "WAGON", "XYLOPHONE", "X-MAP", "YARN", "YACHT", "ZIPPER", "ZOO",
+      "LEAF", "MUG", "MAP", "NET", "NUT", "ORANGE", "OVEN", "QUILT", "QUILL", "RING", "UNICORN",
+      "UFO", "VASE", "WATCH", "WAGON", "XYLOPHONE", "YARN", "YACHT", "ZIPPER", "ZOO",
     ].map(Self.init)
     var result = letterPictures.mapValues { [$0] }
     for picture in words + extra {
@@ -41,14 +41,17 @@ struct KeyboardGamePicture: Equatable {
         result[initial, default: []].append(picture)
       }
     }
-    result["X", default: []] += (words + extra).filter { $0.word.hasSuffix("X") }
+    result["X", default: []] += ["T-REX", "BOX", "FOX"].map(Self.init)
     return result
   }()
 
   func introduction(for letter: String) -> String {
-    if word == "X-MAP" { return "X marks the spot!" }
-    if word == "X-RAY" { return "X is for X-ray!" }
-    let name = word == "UFO" ? word : word.lowercased()
+    let name =
+      switch word {
+      case "X-RAY", "T-REX": spokenName
+      case "UFO": word
+      default: word.lowercased()
+      }
     if letter == "X", word.hasSuffix("X") { return "X is in \(name)!" }
     return "\(letter) is for \(name)!"
   }
@@ -60,5 +63,11 @@ struct KeyboardGamePicture: Equatable {
       forResource: word.lowercased(), withExtension: "json", subdirectory: "Meshes")
   }
 
-  var spokenName: String { word.capitalized }
+  var spokenName: String {
+    switch word {
+    case "X-RAY": "X-ray"
+    case "T-REX": "T. rex"
+    default: word.capitalized
+    }
+  }
 }

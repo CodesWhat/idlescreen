@@ -39,7 +39,12 @@ enum KeyboardGameRenderer {
   }
 
   fileprivate typealias Point = SIMD3<Float>
+  fileprivate struct Translucency: Decodable {
+    let ink, opacity: Int
+  }
+
   struct Mesh {
+    fileprivate let translucency: Translucency?
     fileprivate let vertices: [Point]
     fileprivate let faces: [SIMD3<Int32>]
     fileprivate let colors: [Int]
@@ -51,6 +56,7 @@ enum KeyboardGameRenderer {
       let faces: [SIMD3<Int32>]
       let colors: [Int]
       let yaw, pitch: Float
+      let translucency: Translucency?
     }
 
     enum Invalid: Error { case mesh }
@@ -64,6 +70,11 @@ enum KeyboardGameRenderer {
         r.vertices.allSatisfy({ simd_reduce_max(abs($0)) < 1e6 }),
         abs(r.pitch) <= 90, abs(r.yaw) <= 360
       else { throw Invalid.mesh }
+      if let material = r.translucency {
+        guard r.colors.contains(material.ink), (1...99).contains(material.opacity)
+        else { throw Invalid.mesh }
+      }
+      translucency = r.translucency
       faces = r.faces
       colors = r.colors
       yaw = r.yaw * .pi / 180
@@ -80,6 +91,66 @@ enum KeyboardGameRenderer {
       bottom = extents.map { $0.0 - $0.1 }.min() ?? 0
       top = extents.map { $0.0 + $0.1 }.max() ?? 0
       guard radius > 0, top > bottom else { throw Invalid.mesh }
+    }
+  }
+
+  // Keep a far-to-near list per pixel in one shared buffer for translucent surfaces.
+  private struct Layers {
+    struct Sample {
+      let z: Float
+      let color: UInt32
+      let translucent: Bool
+      var next: Int
+    }
+
+    var heads: [Int]
+    var samples: [Sample] = []
+
+    init(pixelCount: Int) {
+      heads = Array(repeating: -1, count: pixelCount)
+      samples.reserveCapacity(pixelCount)
+    }
+
+    mutating func insert(_ color: UInt32, translucent: Bool, at pixel: Int, depth: Float) {
+      var previous = -1
+      var index = heads[pixel]
+      while index >= 0 && samples[index].z <= depth {
+        previous = index
+        index = samples[index].next
+      }
+      let sample = Sample(z: depth, color: color, translucent: translucent, next: index)
+      if previous < 0 {
+        heads[pixel] = samples.count
+      } else {
+        samples[previous].next = samples.count
+      }
+      samples.append(sample)
+    }
+
+    func composite(over frame: inout Frame, opacity: Int) {
+      for pixel in heads.indices where heads[pixel] >= 0 {
+        var index = heads[pixel]
+        var last = -Float.infinity
+        while index >= 0 {
+          let sample = samples[index]
+          index = sample.next
+          // Shared triangle edges must contribute only once.
+          guard sample.z > last + 0.0001 else { continue }
+          last = sample.z
+          guard sample.translucent else {
+            frame.pixels[pixel] = sample.color
+            continue
+          }
+          var result: UInt32 = 0xff00_0000
+          for shift in [0, 8, 16] {
+            let front = Int((sample.color >> shift) & 255)
+            let back = Int((frame.pixels[pixel] >> shift) & 255)
+            let channel = (front * opacity + back * (100 - opacity) + 50) / 100
+            result |= UInt32(channel) << shift
+          }
+          frame.pixels[pixel] = result
+        }
+      }
     }
   }
 
@@ -102,7 +173,9 @@ enum KeyboardGameRenderer {
       let d = s * v.x - c * v.y
       return center + scale * Point(c * v.x + s * v.y, q * d - p * v.z, p * d + q * v.z)
     }
-    var depth = Array(repeating: -Float.infinity, count: width * height)
+    let layered = mesh.translucency != nil
+    var depth = Array(repeating: -Float.infinity, count: layered ? 0 : width * height)
+    var layers = Layers(pixelCount: layered ? width * height : 0)
     let sun = simd_normalize(Point(-0.48, -0.76, 0.54))
     for (i, f) in mesh.faces.enumerated() {
       let v = points[Int(f.x)]
@@ -125,6 +198,7 @@ enum KeyboardGameRenderer {
       let band = light < -0.18 ? 0 : light < 0.22 ? 1 : light < 0.68 ? 2 : 3
       let ink = inks[mesh.colors[i]]
       let color = ink[band]
+      let translucent = mesh.colors[i] == mesh.translucency?.ink
       for y in y0..<y1 {
         let dy = Float(y) + 0.5 - v.y
         for x in x0..<x1 {
@@ -134,12 +208,17 @@ enum KeyboardGameRenderer {
           if b < -0.00001 || c < -0.00001 || b + c > 1.00001 { continue }
           let z = v.z + b * e.z + c * h.z
           let k = y * width + x
-          if z > depth[k] {
+          if layered {
+            layers.insert(color, translucent: translucent, at: k, depth: z)
+          } else if z > depth[k] {
             depth[k] = z
             frame.pixels[k] = color
           }
         }
       }
+    }
+    if let material = mesh.translucency {
+      layers.composite(over: &frame, opacity: material.opacity)
     }
     return frame
   }
