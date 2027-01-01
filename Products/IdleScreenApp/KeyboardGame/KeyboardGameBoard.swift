@@ -4,6 +4,7 @@ extension KeyboardGameDisplay {
   var reward: KeyboardGamePicture? {
     switch visibleQuestion {
     case .explore(let letter): explorationPicture ?? KeyboardGamePicture.letterPictures[letter]
+    case .firstSound(let word): KeyboardGamePicture(word: word)
     case .findLetter(let letter),
       .readAndDo(.letter(let letter), _):
       KeyboardGamePicture.letterPictures[letter]
@@ -88,7 +89,7 @@ struct KeyboardGameBoard: Equatable {
     return switch display.visibleQuestion {
     case nil: true
     case .readAndDo: display.pressedHint == nil && display.hint != nil
-    case .findLetter: !display.celebrating && (display.showTap || display.revealKey)
+    case .findLetter, .firstSound: !display.celebrating && (display.showTap || display.revealKey)
     case .matchWord: display.showTap || display.matchHint != nil
     default: display.showTap
     }
@@ -144,6 +145,15 @@ struct KeyboardGameBoard: Equatable {
         showFunctionLegends: false)
       if display.question == nil {
         frame.text("A B C   OR   1 2 3", 160, 181, 2)
+      }
+    case .firstSound(let word):
+      if display.celebrating || display.showTap || display.revealKey {
+        frame.find(String(word.prefix(1)), display, pose)
+      } else {
+        frame.object(display.reward, y: 32, w: 80, h: 58, angle: 0)
+        frame.keyboard(
+          target: .letter(String(word.prefix(1))), layout: display.layout, top: 66, exact: false,
+          pressed: display.pressedKey, showFunctionLegends: false, showRegion: !display.independent)
       }
     case .explore(let letter), .findLetter(let letter):
       frame.find(letter, display, pose)

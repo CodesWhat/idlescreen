@@ -993,7 +993,7 @@ def van():
     vehicle(True)
 
 
-def jet():
+def airplane():
     start()
     loft(
         [
@@ -1033,7 +1033,7 @@ def jet():
         (0.162, 0, 0),
         OCEAN,
     )
-    finish("jet", 34, 31)
+    finish("airplane", 34, 31)
 
 
 def sub():
@@ -1110,6 +1110,6 @@ models = (
     igloo,
     car,
     van,
-    jet,
+    airplane,
     sub,
 )

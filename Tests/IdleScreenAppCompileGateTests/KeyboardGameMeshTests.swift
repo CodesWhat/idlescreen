@@ -30,8 +30,16 @@ struct KeyboardGameMeshTests {
   }
 
   private let facesWithEyes: Set<String> = [
-    "ANT", "APE", "BAT", "BEE", "CAT", "COW", "DOG", "FISH", "FOX", "GOAT", "HEN", "LION",
-    "KING", "OWL", "PIG", "QUEEN", "RABBIT", "RAT", "T-REX", "UNICORN", "WHALE", "ZEBRA",
+    "ALLIGATOR", "ANT", "APE", "ARMADILLO", "BAT", "BEAR", "BEE", "BUTTERFLY", "CAMEL", "CAT",
+    "CATERPILLAR", "COW", "CRAB", "DENTIST", "DINOSAUR", "DOCTOR", "DOG", "DOLL", "DOLPHIN",
+    "DONKEY", "DRAGON", "DRAGONFLY", "DUCK", "EAGLE", "ELEPHANT", "ELF", "FIREFIGHTER", "FISH",
+    "FLAMINGO", "FOX", "FROG", "GHOST", "GIRAFFE", "GOAT", "GRASSHOPPER", "HEDGEHOG", "HEN",
+    "HIPPO", "IGUANA", "JAGUAR", "KANGAROO", "KING", "KOALA", "LADYBUG", "LION", "LOBSTER",
+    "NARWHAL", "NURSE", "OCTOPUS", "ORCA", "OSTRICH", "OTTER", "OWL", "PANDA", "PENGUIN", "PIG",
+    "QUAIL", "QUARTERBACK", "QUEEN", "QUETZAL", "QUIET", "RABBIT", "RACCOON", "RAT", "RHINO",
+    "ROBOT", "SNAKE", "SPIDER", "TURTLE", "UMPIRE", "UNICORN", "VAMPIRE", "VET", "VULTURE",
+    "WALRUS", "WHALE", "WOODPECKER", "XENOPS", "XERUS", "XOLO", "YAK", "YETI", "ZEBRA", "ZOMBIE",
+    "ZOOKEEPER",
   ]
 
   @Test func pigAndVolcanoKeepDistinctMaterialsWhileTurning() throws {
@@ -134,7 +142,7 @@ struct KeyboardGameMeshTests {
 
   @Test func everyPictureHasADistinctClosedMesh() throws {
     let pictures = KeyboardGamePicture.examples.values.flatMap { $0 }
-    let names = Set(pictures.map(\.word))
+    let names = Set((pictures + KeyboardGamePicture.words).map(\.word))
     var rendered = Set<[UInt32]>()
     let palette = Set(Renderer.inks.flatMap { $0.prefix(4) }).union([0xff00_0000])
     for word in names.sorted() {

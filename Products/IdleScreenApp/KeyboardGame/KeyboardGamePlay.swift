@@ -38,7 +38,7 @@ extension KeyboardGameDisplay {
         examples.first { !progress.exploredLetters.contains($0) }
         ?? (progress.question == .explore("B") ? "C" : "B")
     }
-    if case .findLetter = question {
+    if question?.stage == .findLetter {
       lowercase = lesson.level == .lowercase
       independent = progress.misses == 0
       showTap = false
@@ -73,6 +73,7 @@ extension KeyboardGameDisplay {
   var hint: KeyboardGameKey? {
     guard !celebrating else { return nil }
     switch question {
+    case .firstSound(let word) where revealKey: return .letter(String(word.prefix(1)))
     case .findLetter(let letter) where revealKey: return .letter(letter)
     case .spellWord(let word): return .letter(String(Array(word)[typedCount]))
     case .readAndDo(let instruction, _) where revealKey: return instruction.answer[typedCount]
@@ -106,7 +107,9 @@ final class KeyboardGamePlay: ObservableObject {
     self.now = now
     let level = preferences.level
     let layout = preferences.layout.resolve(detect: detectLayout)
-    var initial = KeyboardGameLesson(progress: preferences.loadProgress(), level: level)
+    var initial = KeyboardGameLesson(
+      progress: preferences.loadProgress(), level: level,
+      picturePractice: level == .freePlay ? preferences.picturePractice : .init())
     var generator = SystemRandomNumberGenerator()
     initial.startSelectedLevel(using: &generator)
     lesson = initial
@@ -155,6 +158,11 @@ final class KeyboardGamePlay: ObservableObject {
     }
     if lesson.level == .freePlay, case .number(let digit) = key, (0...9).contains(digit) {
       startNumbers(digit)
+      return
+    }
+    if case .firstSound = display.question, key == .space {
+      speech.say(openingPrompt)
+      restartClock()
       return
     }
     let pressedHint = display.question?.stage == .readAndDo && display.hint == key ? key : nil

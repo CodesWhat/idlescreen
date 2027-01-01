@@ -100,6 +100,11 @@ you, please open an issue. Report security or privacy concerns through the
 
 ## Recent Updates
 
+On the development branch, choose **Play Keyboard Game** in the menu bar.
+Free Play starts with familiar pictures. In **Settings → General**, pick
+**First sounds** to hear a word and find its first letter. A grown-up chooses
+when to change activities.
+
 Choose a saver in the gallery to preview it, then use the button beside Looks
 to apply it. Back keeps your draft. Displays, Agent Overlays and Diagnostics
 live in Settings.

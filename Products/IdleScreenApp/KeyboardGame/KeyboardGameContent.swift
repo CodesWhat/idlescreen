@@ -19,54 +19,108 @@ struct KeyboardGamePicture: Equatable {
     $0.map(String.init)
   }
 
-  static let letterPictures = Dictionary(
-    uniqueKeysWithValues: zip(
-      alphabet,
-      [
-        "APPLE", "BALL", "CAT", "DOG", "EGG", "FISH", "GOAT", "HAT", "IGLOO", "JET", "KEY",
-        "LION", "MOON", "NEST", "OWL", "PIG", "QUEEN", "RABBIT", "SUN", "TREE", "UMBRELLA",
-        "VOLCANO", "WHALE", "X-RAY", "YOYO", "ZEBRA",
-      ].map(Self.init)))
+  static let examples: [String: [Self]] = [
+    "A": ["APPLE", "ANT", "AIRPLANE", "ALLIGATOR", "AVOCADO", "AMBULANCE", "AXE", "ARMADILLO"],
+    "B": [
+      "BALL", "BUS", "BEE", "BANANA", "BED", "BOOK", "BAG", "BAT", "BOX", "BOAT", "BIKE", "BALLOON",
+      "BUTTERFLY", "BEAR",
+    ],
+    "C": [
+      "CAT", "CAR", "COW", "COOKIE", "CARROT", "CORN", "CATERPILLAR", "CAMEL", "CLOCK", "CRAB",
+    ],
+    "D": [
+      "DOG", "DUCK", "DRUM", "DOOR", "DONUT", "DINOSAUR", "DICE", "DRAGON", "DOLPHIN", "DRAGONFLY",
+      "DIAMOND", "DONKEY", "DOCTOR", "DENTIST", "DOLL",
+    ],
+    "E": [
+      "EGG", "ELEPHANT", "EAR", "ELBOW", "EGGPLANT", "EAGLE", "EYE", "ENGINE", "ERASER", "ELF",
+      "EASEL", "EXCAVATOR",
+    ],
+    "F": [
+      "FISH", "FOX", "FROG", "FORK", "FAN", "FLOWER", "FOOTBALL", "FIRE TRUCK", "FLAMINGO",
+      "FINGER", "FRIES", "FIREFIGHTER", "FIRE", "FLASHLIGHT", "FOSSIL",
+    ],
+    "G": ["GOAT", "GRAPES", "GUITAR", "GLASSES", "GHOST", "GRASSHOPPER", "GEM", "GIRAFFE"],
+    "H": ["HAT", "HOUSE", "HEART", "HAMMER", "HIPPO", "HAMBURGER", "HOT DOG", "HEDGEHOG"],
+    "I": ["IGLOO", "INK", "ICE", "IGUANA", "ICE CREAM", "ISLAND", "IRON", "ICEBERG"],
+    "J": [
+      "JET", "JUICE", "JAR", "JELLYFISH", "JACKET", "JEANS", "JAGUAR", "JOYSTICK", "JELLYBEANS",
+      "JUG",
+    ],
+    "K": [
+      "KEY", "KITE", "KING", "KANGAROO", "KOALA", "KEYBOARD", "KIWI", "KETCHUP", "KAZOO", "KNEE",
+    ],
+    "L": ["LION", "LEAF", "LEMON", "LOG", "LADDER", "LADYBUG", "LOBSTER", "LIGHTHOUSE"],
+    "M": ["MOON", "MOP", "MUG", "MAP", "MUSHROOM", "MAGNET", "MAILBOX", "MANGO", "MOTORCYCLE"],
+    "N": ["NEST", "NET", "NOSE", "NAIL", "NEEDLE", "NEWSPAPER", "NACHOS", "NARWHAL", "NURSE"],
+    "O": [
+      "OWL", "ORANGE", "OCTOPUS", "OVEN", "ONION", "OTTER", "OSTRICH", "OLIVE", "ORCA", "OYSTER",
+    ],
+    "P": ["PIG", "PIE", "PIZZA", "PENCIL", "PENGUIN", "PANDA", "POPCORN", "PINEAPPLE"],
+    "Q": [
+      "QUEEN", "QUILT", "QUESTION MARK", "QUILL", "QUARTER", "QUAIL", "QUAD BIKE", "QUESADILLA",
+      "QUETZAL", "QUIZ", "QUIET", "QUARTERBACK",
+    ],
+    "R": ["RABBIT", "RING", "ROBOT", "ROCKET", "RAT", "RHINO", "RACCOON", "RULER", "RASPBERRY"],
+    "S": [
+      "SUN", "SOCK", "SNAKE", "STAR", "SPOON", "SPIDER", "SAW", "SUB", "STRAWBERRY", "SEASHELL",
+    ],
+    "T": ["TREE", "TRUCK", "TURTLE", "TRAIN", "TOOTH", "TACO", "TIE", "TUB", "TOP", "TRACTOR"],
+    "U": ["UMBRELLA", "UNICORN", "UFO", "UNICYCLE", "UNDERWEAR", "UTENSILS", "UMPIRE", "UKULELE"],
+    "V": [
+      "VOLCANO", "VAN", "VIOLIN", "VASE", "VEST", "VACUUM", "VAMPIRE", "VET", "VEGETABLES",
+      "VULTURE",
+    ],
+    "W": [
+      "WHALE", "WATCH", "WAGON", "WATERMELON", "WAFFLE", "WEB", "WHEEL", "WALRUS", "WOODPECKER",
+    ],
+    "X": [
+      "X-RAY", "XYLOPHONE", "X-RAY FISH", "X'S AND O'S", "XIAOLONGBAO", "XOLO", "XENOPS", "XERUS",
+    ],
+    "Y": ["YOYO", "YARN", "YOGURT", "YAK", "YOLK", "YETI", "YOGA MAT", "YURT"],
+    "Z": ["ZEBRA", "ZIPPER", "ZOO", "ZERO", "ZIGZAG", "ZUCCHINI", "ZOMBIE", "ZOOKEEPER"],
+  ].mapValues { $0.map(Self.init) }
 
-  static let examples: [String: [Self]] = {
-    let extra = [
-      "DRUM", "DONUT", "EAR", "GRAPES", "HOUSE", "ICE", "INK", "JUICE", "KITE", "KING",
-      "LEAF", "MUG", "MAP", "NET", "NUT", "ORANGE", "OVEN", "QUILT", "QUILL", "RING", "UNICORN",
-      "UFO", "VASE", "WATCH", "WAGON", "XYLOPHONE", "YARN", "YACHT", "ZIPPER", "ZOO",
-    ].map(Self.init)
-    var result = letterPictures.mapValues { [$0] }
-    for picture in words + extra {
-      let initial = String(picture.word.prefix(1))
-      if letterPictures[initial] != picture {
-        result[initial, default: []].append(picture)
-      }
+  static let letterPictures = examples.compactMapValues(\.first)
+  static let wordsByName = Dictionary(uniqueKeysWithValues: words.map { ($0.word, $0) })
+
+  struct Practice: Equatable {
+    var capitals: Set<String> = []
+    var lowercase: Set<String> = []
+
+    func pictures(for letter: String) -> ArraySlice<KeyboardGamePicture> {
+      let pictures = examples[letter] ?? []
+      let upper = capitals.contains(letter)
+      let lower = lowercase.contains(letter)
+      if upper && lower { return pictures[...] }
+      // X has fewer familiar examples. Keep the uncommon animal names for later.
+      if upper || lower { return pictures.prefix(letter == "X" ? 4 : 6) }
+      return pictures.prefix(letter == "X" ? 2 : 3)
     }
-    result["X", default: []] += ["T-REX", "BOX", "FOX"].map(Self.init)
-    return result
-  }()
+  }
 
   func introduction(for letter: String) -> String {
     let name =
       switch word {
-      case "X-RAY", "T-REX": spokenName
-      case "UFO": word
+      case "X-RAY", "X-RAY FISH", "X'S AND O'S", "UFO": spokenName
       default: word.lowercased()
       }
-    if letter == "X", word.hasSuffix("X") { return "X is in \(name)!" }
     return "\(letter) is for \(name)!"
   }
 
-  static let wordsByName = Dictionary(uniqueKeysWithValues: words.map { ($0.word, $0) })
-
   var url: URL? {
-    KeyboardGameResources.bundle.url(
-      forResource: word.lowercased(), withExtension: "json", subdirectory: "Meshes")
+    let name = word.lowercased().replacingOccurrences(of: "'", with: "")
+      .replacingOccurrences(of: " ", with: "-")
+    return KeyboardGameResources.bundle.url(
+      forResource: name, withExtension: "json", subdirectory: "Meshes")
   }
 
   var spokenName: String {
     switch word {
     case "X-RAY": "X-ray"
-    case "T-REX": "T. rex"
+    case "X-RAY FISH": "X-ray fish"
+    case "X'S AND O'S": "X's and O's"
+    case "UFO": word
     default: word.capitalized
     }
   }

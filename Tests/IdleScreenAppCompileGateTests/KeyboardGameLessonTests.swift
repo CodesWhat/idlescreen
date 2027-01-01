@@ -25,41 +25,41 @@ struct KeyboardGameLessonTests {
     #expect(lesson.progress.streak == nil)
   }
 
-  @Test func exploringEachLetterCyclesThroughItsPictures() throws {
+  @Test func everyApprovedPictureMatchesItsSpokenIntroductionAndSurvivesReload() throws {
+    let all = Set(KeyboardGamePicture.alphabet)
+    let practice = KeyboardGamePicture.Practice(capitals: all, lowercase: all)
     var random = LessonRandom()
-    var lesson = KeyboardGameLesson()
+    var lesson = KeyboardGameLesson(picturePractice: practice)
     #expect(lesson.explorationPicture == nil)
     for letter in KeyboardGamePicture.alphabet {
       let examples = try #require(KeyboardGamePicture.examples[letter])
       for expected in examples + Array(examples.prefix(1)) {
-        _ = lesson.press(.letter(letter), using: &random)
+        let feedback = lesson.press(.letter(letter), using: &random)
+        #expect(feedback == .changed(speech: [expected.introduction(for: letter)]))
+        let data = try JSONEncoder().encode(lesson.progress)
+        let saved = try JSONDecoder().decode(KeyboardGameProgress.self, from: data)
+        lesson = KeyboardGameLesson(
+          progress: KeyboardGameLesson.restoredProgress(saved), picturePractice: practice)
         #expect(lesson.explorationPicture == expected)
       }
     }
   }
 
-  @Test func restoredLetterCyclesSkipTheRetiredSixPicture() throws {
-    var random = LessonRandom()
-    for (letter, lastPicture, firstPicture) in [("S", "SUB", "SUN"), ("X", "FOX", "X-RAY")] {
-      let saved = KeyboardGameProgress(
-        exploredLetters: ["B", "S", "X"], question: .explore(letter),
-        exampleIndices: ["B": 2, "S": 3, "X": 5])
-      let decoded = try JSONDecoder().decode(
-        KeyboardGameProgress.self, from: JSONEncoder().encode(saved))
-      var expected = saved
-      expected.exampleIndices = ["B": 2, "S": 2, "X": 4]
-      let restored = KeyboardGameLesson.restoredProgress(decoded)
-      #expect(restored == expected)
-      #expect(KeyboardGameLesson.restoredProgress(restored) == restored)
-      var lesson = KeyboardGameLesson(progress: restored)
-      #expect(lesson.explorationPicture?.word == lastPicture)
-      _ = lesson.press(.letter(letter), using: &random)
-      #expect(lesson.explorationPicture?.word == firstPicture)
-
-      var invalid = saved
-      invalid.exampleIndices?["B"] = Int.max
-      #expect(KeyboardGameLesson.restoredProgress(invalid) == .init())
-    }
+  @Test func olderCyclesRestoreByWordAndSkipRetiredPictures() {
+    let saved = KeyboardGameProgress(
+      exploredLetters: ["B", "S", "X"], question: .explore("X"),
+      exampleIndices: ["B": 2, "S": 3, "X": 5])
+    let restored = KeyboardGameLesson.restoredProgress(saved)
+    #expect(restored.exampleIndices == nil)
+    #expect(restored.exampleWords == ["B": "BAT", "S": "SUB", "X": "XYLOPHONE"])
+    #expect(KeyboardGameLesson.restoredProgress(restored) == restored)
+    #expect(KeyboardGameLesson(progress: restored).explorationPicture?.word == "XYLOPHONE")
+    var invalid = saved
+    invalid.exampleIndices?["B"] = Int.max
+    #expect(KeyboardGameLesson.restoredProgress(invalid) == .init())
+    invalid = restored
+    invalid.exampleWords?["X"] = "FOX"
+    #expect(KeyboardGameLesson.restoredProgress(invalid) == .init())
   }
 
   @Test func comparisonExpiresOnlyForThePressThatShowedIt() {
@@ -469,27 +469,19 @@ struct KeyboardGameLessonTests {
     #expect(Set(words.map(\.word)).count == words.count)
     for entry in examples.values.flatMap({ $0 }) + words {
       #expect(!entry.word.isEmpty)
-      #expect(entry.word.allSatisfy { $0 == "-" || alphabet.contains(String($0)) })
       #expect(entry.url != nil)
     }
+    #expect(examples.values.flatMap { $0 }.count == 254)
     for (letter, pictures) in examples {
-      #expect(pictures.count >= 3)
+      #expect(pictures.count >= 8)
       #expect(Set(pictures.map(\.word)).count == pictures.count)
       #expect(pictures.first == letterPictures[letter])
-      if letter == "X" {
-        #expect(pictures.prefix(3).map(\.word) == ["X-RAY", "XYLOPHONE", "T-REX"])
-      } else {
-        #expect(pictures.prefix(3).allSatisfy { $0.word.hasPrefix(letter) })
-      }
-      #expect(
-        pictures.allSatisfy {
-          $0.word.hasPrefix(letter) || (letter == "X" && $0.word.hasSuffix("X"))
-        })
+      #expect(pictures.allSatisfy { $0.word.hasPrefix(letter) })
     }
     #expect(words.allSatisfy { $0.word.count == 3 })
   }
 
-  @Test func everyLetterKeyStartsWithThreeDedicatedPictures() throws {
+  @Test func freePlayAloneAlwaysStaysWithFamiliarPictures() throws {
     for layout in KeyboardGameLayout.allCases {
       let letters = KeyboardGameKeyboard.keys(for: layout).compactMap { key -> String? in
         guard case .letter(let letter) = key.input else { return nil }
@@ -498,42 +490,59 @@ struct KeyboardGameLessonTests {
       #expect(Set(letters) == Set(KeyboardGamePicture.alphabet))
       var lesson = KeyboardGameLesson()
       var random = LessonRandom()
-      var seen: Set<String> = []
       for letter in letters {
-        for index in 0..<3 {
+        var seen: Set<String> = []
+        for _ in 0..<100 {
           _ = lesson.press(.letter(letter), using: &random)
           let picture = try #require(lesson.explorationPicture)
-          if letter == "X" {
-            #expect(picture.word == ["X-RAY", "XYLOPHONE", "T-REX"][index])
-          } else {
-            #expect(picture.word.hasPrefix(letter))
-          }
-          #expect(seen.insert(picture.word).inserted)
+          #expect(picture.word.hasPrefix(letter))
+          seen.insert(picture.word)
         }
+        #expect(seen.count == (letter == "X" ? 2 : 3))
+        if letter == "X" { #expect(seen == ["X-RAY", "XYLOPHONE"]) }
+        if letter == "A" { #expect(seen == ["APPLE", "ANT", "AIRPLANE"]) }
       }
-      #expect(seen.count == 78)
+      #expect(lesson.progress.letters == nil)
+      #expect(lesson.level == .freePlay)
     }
-    #expect(KeyboardGamePicture.examples["S"]?.map(\.word) == ["SUN", "SAW", "SUB"])
-    let m = try #require(KeyboardGamePicture.examples["M"])
-    #expect(m.map(\.word) == ["MOON", "MOP", "MUG", "MAP"])
-    #expect(m.last?.introduction(for: "M") == "M is for map!")
-    let examples = try #require(KeyboardGamePicture.examples["X"])
-    #expect(
-      examples.map { $0.introduction(for: "X") } == [
-        "X is for X-ray!", "X is for xylophone!", "X is in T. rex!",
-        "X is in box!", "X is in fox!",
-      ])
-    #expect(examples.map(\.spokenName) == ["X-ray", "Xylophone", "T. rex", "Box", "Fox"])
   }
 
-  @Test func replacingTheThirdXPicturePreservesSavedCyclePositions() {
-    for (index, word) in ["X-RAY", "XYLOPHONE", "T-REX", "BOX", "FOX"].enumerated() {
-      let saved = KeyboardGameProgress(
-        exploredLetters: ["X"], question: .explore("X"), exampleIndices: ["X": index])
-      let restored = KeyboardGameLesson.restoredProgress(saved)
-      #expect(saved == restored)
-      #expect(KeyboardGameLesson(progress: restored).explorationPicture?.word == word)
+  @MainActor
+  @Test func independentPracticeBroadensOnlyTheRecognizedLetter() throws {
+    let suite = UUID().uuidString
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let preferences = KeyboardGamePreferences(defaults: defaults)
+    var random = LessonRandom()
+    func practice(_ level: KeyboardGameLevel, assisted: Bool = false) {
+      preferences.level = level
+      var lesson = KeyboardGameLesson(
+        progress: .init(
+          stage: .findLetter, letterGroup: level == .firstLetters ? 0 : 3,
+          question: .findLetter("A"), letters: preferences.loadProgress().letters),
+        level: level)
+      if assisted { _ = lesson.markAssisted() }
+      _ = lesson.press(.letter("A"), using: &random)
+      preferences.saveProgress(lesson.progress)
     }
+    practice(.firstLetters, assisted: true)
+    for _ in 0..<2 { practice(.firstLetters) }
+    #expect(preferences.picturePractice.pictures(for: "A").count == 3)
+    practice(.firstLetters)
+    #expect(preferences.picturePractice.pictures(for: "A").count == 6)
+    #expect(preferences.picturePractice.pictures(for: "B").count == 3)
+    for _ in 0..<3 { practice(.lowercase) }
+    #expect(preferences.level == .lowercase)
+    #expect(preferences.picturePractice.pictures(for: "A").count == 8)
+    preferences.level = .freePlay
+    let game = KeyboardGamePlay(preferences: preferences, speech: SilentKeyboardGameSpeech())
+    defer { game.close() }
+    for _ in 0..<8 { game.press(.letter("A")) }
+    #expect(game.display.explorationPicture?.word == "ARMADILLO")
+    practice(.lowercase, assisted: true)
+    #expect(preferences.picturePractice.pictures(for: "A").count == 6)
+    preferences.startOver()
+    #expect(preferences.picturePractice.pictures(for: "A").count == 3)
   }
 
   @Test func sameInitialChoicesDependOnTheSelectedLevel() {
@@ -605,6 +614,7 @@ struct KeyboardGameLessonTests {
   ) {
     let keys: [KeyboardGameKey]
     switch question {
+    case .firstSound(let word): keys = [.letter(String(word.prefix(1)))]
     case .explore(let letter), .findLetter(let letter): keys = [.letter(letter)]
     case .spellWord(let word): keys = word.map { .letter(String($0)) }
     case .matchWord(let word, let choices):

@@ -14,7 +14,7 @@ struct KeyboardGameVoiceTests {
       KeyboardGameResources.bundle.url(
         forResource: "lines", withExtension: "json", subdirectory: "Voice"))
     let manifest = try JSONDecoder().decode([Recording].self, from: Data(contentsOf: file))
-    #expect(manifest.count <= 350)
+    #expect(manifest.count == 505)
     #expect(Set(manifest.map(\.filename)).count == manifest.count)
     #expect(KeyboardGameVoice.filename(for: "That's D.") == "thats-d.m4a")
     #expect(KeyboardGameVoice.filename(for: "Can you find B?") == "can-you-find-b.m4a")
@@ -29,6 +29,13 @@ struct KeyboardGameVoiceTests {
         lines.formUnion(play(.findLetter(letter), keys: [.letter(guess)]))
       }
       lines.formUnion(read(.letter(letter)))
+    }
+    for (letter, words) in KeyboardGameQuestion.soundWords {
+      for word in words {
+        let question = KeyboardGameQuestion.firstSound(word)
+        lines.formUnion(question.prompt)
+        lines.insert(KeyboardGamePicture(word: word).introduction(for: letter))
+      }
     }
     for picture in KeyboardGamePicture.words {
       let word = picture.word
