@@ -209,6 +209,71 @@ struct KeyboardGameVoiceTests {
   }
 
   @MainActor
+  @Test func firstSoundsWaitForTheWordBeforeAcceptingAnAnswerOrTimingHelp() throws {
+    let name = "keyboard.listen.\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: name))
+    defer { defaults.removePersistentDomain(forName: name) }
+    let prefs = KeyboardGamePreferences(defaults: defaults)
+    prefs.level = .firstSounds
+    let question = KeyboardGameQuestion.firstSound("SUN")
+    prefs.saveProgress(.init(stage: .findLetter, question: question))
+    var clips: [FakeClip] = []
+    var time = 0.0
+    let speech = SpokenKeyboardGameSpeech(
+      recording: { _ in nil },
+      makeClip: {
+        let clip = FakeClip()
+        clips.append(clip)
+        return clip
+      })
+    let game = KeyboardGamePlay(preferences: prefs, speech: speech, now: { time })
+    defer { game.close() }
+    game.speakPrompt()
+    time = 10
+    game.tick()
+    #expect(!game.display.showTap && prefs.loadProgress().assisted == nil)
+    game.press(.letter("S"))
+    #expect(!game.display.celebrating && prefs.loadProgress().question == question)
+    clips.last?.finished?(true)
+    #expect(clips.last?.spoken == "Sun.")
+    let interrupted = clips.last?.finished
+    game.press(.space)
+    interrupted?(true)
+    clips.last?.finished?(true)
+    game.press(.letter("T"))
+    #expect(prefs.loadProgress().misses == 0)
+    time = 20
+    clips.last?.finished?(true)
+    time = 24.9
+    game.tick()
+    #expect(!game.display.showTap)
+    game.press(.letter("S"))
+    #expect(game.display.celebrating)
+    #expect(prefs.loadProgress().letters?.readyLetters.isEmpty == true)
+    #expect(prefs.loadProgress().letters?.firstTryStreaks?["S"] == 1)
+    time = 26.1
+    game.tick()
+    let next = game.display.question
+    clips.last?.finished?(true)
+    clips.last?.finished?(true)
+    time = 40
+    game.tick()
+    #expect(!game.display.showTap && game.display.question == next)
+    clips.last?.finished?(true)
+    time = 45
+    game.tick()
+    #expect(game.display.showTap && prefs.loadProgress().assisted == true)
+    game.press(.space)
+    let delayed = clips.last?.finished
+    let saved = prefs.loadProgress()
+    game.close()
+    delayed?(true)
+    time = 60
+    game.tick()
+    #expect(prefs.loadProgress() == saved)
+  }
+
+  @MainActor
   @Test func whenIdleWaitsForQueuedClipsAndRunsOnce() {
     var clips: [FakeClip] = []
     let speech = SpokenKeyboardGameSpeech(

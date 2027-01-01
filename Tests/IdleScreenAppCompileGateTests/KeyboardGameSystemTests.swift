@@ -17,6 +17,7 @@ struct KeyboardGameSystemTests {
       preferences: prefs, speech: SilentKeyboardGameSpeech(), now: { clock.time })
     defer { game.close() }
     var seen: Set<String> = []
+    var last: [String: String] = [:]
     for _ in 0..<48 {
       guard case .firstSound(let word) = game.display.question else {
         Issue.record("Expected a spoken word")
@@ -25,6 +26,8 @@ struct KeyboardGameSystemTests {
       let letter = String(word.prefix(1))
       #expect(KeyboardGamePicture.groups[0].contains(letter))
       #expect(game.display.reward?.word == word)
+      #expect(last[letter] != word)
+      last[letter] = word
       #expect(game.display.hint == nil)
       seen.insert(word)
       game.press(.letter(letter))

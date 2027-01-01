@@ -68,6 +68,11 @@ struct KeyboardGameProgress: Codable, Equatable {
   var exampleWords: [String: String]?
   var streak: Int?
 
+  mutating func remember(_ word: String, for letter: String) {
+    if exampleWords == nil { exampleWords = [:] }
+    exampleWords?[letter] = word
+  }
+
   var isValid: Bool { isValid { KeyboardGamePicture.wordsByName[$0] != nil } }
 
   fileprivate func isValid(wordExists: (String) -> Bool) -> Bool {
@@ -229,6 +234,7 @@ struct KeyboardGameLesson {
     switch (question, key) {
     case (.firstSound(let word), .letter(let letter)):
       if word.hasPrefix(letter) {
+        progress.remember(word, for: letter)
         let example = KeyboardGamePicture(word: word)
         return complete(question, speech: [example.introduction(for: letter)], using: &random)
       }
@@ -289,8 +295,7 @@ struct KeyboardGameLesson {
     recordPress(.explore)
     progress.question = .explore(letter)
     progress.exploredLetters.insert(letter)
-    if progress.exampleWords == nil { progress.exampleWords = [:] }
-    progress.exampleWords?[letter] = picture.word
+    progress.remember(picture.word, for: letter)
     return .changed(speech: [picture.introduction(for: letter)])
   }
 
@@ -390,9 +395,12 @@ struct KeyboardGameLesson {
         progress.letters?.candidates(choices, after: previous, lowercaseForm: level == .lowercase)
         ?? choices
       if let letter = candidates.randomElement(using: &random) {
-        if level == .firstSounds, let examples = KeyboardGameQuestion.soundWords[letter] {
-          let tries = progress.letters?.firstTryStreaks?[letter] ?? 0
-          progress.question = .firstSound(examples[tries % examples.count])
+        if level == .firstSounds,
+          let word = KeyboardGameQuestion.soundWords[letter]?.first(where: {
+            $0 != progress.exampleWords?[letter]
+          })
+        {
+          progress.question = .firstSound(word)
         } else {
           progress.question = .findLetter(letter)
         }
