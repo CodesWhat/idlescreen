@@ -7,6 +7,29 @@ import SwiftUI
   @MainActor
   @Suite("Keyboard game offscreen views")
   struct KeyboardGameRenderTests {
+    @Test(arguments: KeyboardGameLayout.allCases)
+    func firstSoundsHideTheLetterUntilHelp(layout: KeyboardGameLayout) throws {
+      var baseline: [UInt32]?
+      for word in KeyboardGameQuestion.soundWords.values.joined() {
+        let lesson = KeyboardGameLesson(
+          progress: .init(stage: .findLetter, question: .firstSound(word)), level: .firstSounds)
+        var display = KeyboardGameDisplay(lesson: lesson, layout: layout)
+        let frame = KeyboardGameBoard(display: display, reduceMotion: true).render()
+        #expect(frame.hands.isEmpty)
+        #expect(frame.pixels.prefix(66 * frame.width).contains { $0 != 0xff00_0000 })
+        let keyboard = Array(frame.pixels.dropFirst(66 * frame.width))
+        if let baseline { #expect(baseline == keyboard) }
+        baseline = keyboard
+        display.showTap = true
+        let helped = KeyboardGameBoard(display: display, reduceMotion: true).render()
+        #expect(helped.hands.count == 1)
+        display.revealKey = true
+        let answer = KeyboardGameBoard(display: display, reduceMotion: true).render()
+        #expect(answer.hands.count == 1)
+        #expect(answer.pixels != helped.pixels)
+      }
+    }
+
     @Test func invitationLooksDifferentFromTheFirstA() throws {
       let size = try #require(KeyboardGameRenderFixture.sizes.first)
       let invitation = try KeyboardGameRenderFixture.invitation.render(size: size)

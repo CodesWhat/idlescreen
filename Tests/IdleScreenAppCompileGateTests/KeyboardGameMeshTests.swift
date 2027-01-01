@@ -30,8 +30,16 @@ struct KeyboardGameMeshTests {
   }
 
   private let facesWithEyes: Set<String> = [
-    "ANT", "APE", "BAT", "BEE", "CAT", "COW", "DOG", "FISH", "FOX", "GOAT", "HEN", "LION",
-    "KING", "OWL", "PIG", "QUEEN", "RABBIT", "RAT", "T-REX", "UNICORN", "WHALE", "ZEBRA",
+    "ALLIGATOR", "ANT", "APE", "ARMADILLO", "BAT", "BEAR", "BEE", "BUTTERFLY", "CAMEL", "CAT",
+    "CATERPILLAR", "COW", "CRAB", "DENTIST", "DINOSAUR", "DOCTOR", "DOG", "DOLL", "DOLPHIN",
+    "DONKEY", "DRAGON", "DRAGONFLY", "DUCK", "EAGLE", "ELEPHANT", "ELF", "FIREFIGHTER", "FISH",
+    "FLAMINGO", "FOX", "FROG", "GHOST", "GIRAFFE", "GOAT", "GRASSHOPPER", "HEDGEHOG", "HEN",
+    "HIPPO", "IGUANA", "JAGUAR", "KANGAROO", "KING", "KOALA", "LADYBUG", "LION", "LOBSTER",
+    "NARWHAL", "NURSE", "OCTOPUS", "ORCA", "OSTRICH", "OTTER", "OWL", "PANDA", "PENGUIN", "PIG",
+    "QUAIL", "QUARTERBACK", "QUEEN", "QUETZAL", "QUIET", "RABBIT", "RACCOON", "RAT", "RHINO",
+    "ROBOT", "SNAKE", "SPIDER", "TURTLE", "UMPIRE", "UNICORN", "VAMPIRE", "VET", "VULTURE",
+    "WALRUS", "WHALE", "WOODPECKER", "XENOPS", "XERUS", "XOLO", "YAK", "YETI", "ZEBRA", "ZOMBIE",
+    "ZOOKEEPER",
   ]
 
   @Test func pigAndVolcanoKeepDistinctMaterialsWhileTurning() throws {
@@ -54,6 +62,24 @@ struct KeyboardGameMeshTests {
           #expect(visible.count(where: brown.contains) * 2 > visible.count)
           #expect(visible.count(where: lava.contains) > 50)
         }
+      }
+    }
+  }
+
+  @Test func wheelsAndCabDetailsStayVisibleOnBothSides() throws {
+    for (word, materials) in [
+      ("TRAIN", [5, 11, 4]), ("TRUCK", [5, 16]), ("TRACTOR", [5, 11]), ("VACUUM", [5]),
+    ] {
+      let url = try #require(KeyboardGamePicture(word: word).url)
+      let mesh = try Renderer.Mesh(data: Data(contentsOf: url))
+      let left = Renderer.render(mesh, angle: -mesh.yaw)
+      let right = Renderer.render(mesh, angle: .pi - mesh.yaw)
+      for material in materials {
+        let shades = Set(Renderer.inks[material].prefix(4))
+        let a = left.pixels.count(where: shades.contains)
+        let b = right.pixels.count(where: shades.contains)
+        #expect(
+          min(a, b) * 100 > max(a, b) * 95, "\(word) material \(material) covers \(a) vs \(b)")
       }
     }
   }
@@ -132,9 +158,24 @@ struct KeyboardGameMeshTests {
     }
   }
 
+  @Test func dragonflyWingsBlendWhileTheBodyStaysOpaque() throws {
+    let url = try #require(KeyboardGamePicture(word: "DRAGONFLY").url)
+    let data = try Data(contentsOf: url)
+    let raw = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    let material = try #require(raw["translucency"] as? [String: Int])
+    #expect(material == ["ink": 4, "opacity": 57])
+    let mesh = try Renderer.Mesh(data: data)
+    let palette = Set(Renderer.inks.flatMap { $0.prefix(4) }).union([0xff00_0000])
+    for angle: Float in [0, .pi / 2, .pi] {
+      let frame = Renderer.render(mesh, angle: angle)
+      #expect(frame.pixels.contains { !palette.contains($0) })
+      #expect(frame.pixels.contains { Renderer.inks[1].prefix(4).contains($0) })
+    }
+  }
+
   @Test func everyPictureHasADistinctClosedMesh() throws {
     let pictures = KeyboardGamePicture.examples.values.flatMap { $0 }
-    let names = Set(pictures.map(\.word))
+    let names = Set((pictures + KeyboardGamePicture.words).map(\.word))
     var rendered = Set<[UInt32]>()
     let palette = Set(Renderer.inks.flatMap { $0.prefix(4) }).union([0xff00_0000])
     for word in names.sorted() {
@@ -155,7 +196,7 @@ struct KeyboardGameMeshTests {
         let sample = Renderer.render(mesh, angle: angle)
         let again = Renderer.render(mesh, angle: angle)
         #expect(sample.pixels == again.pixels, "\(word) at \(angle)")
-        if word == "ICE" || word == "X-RAY" {
+        if word == "ICE" || word == "X-RAY" || word == "DRAGONFLY" {
           #expect(sample.pixels.allSatisfy { ($0 >> 24) == 255 })
         } else {
           #expect(sample.pixels.allSatisfy { palette.contains($0) })

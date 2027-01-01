@@ -139,7 +139,22 @@ final class KeyboardGamePreferences: ObservableObject {
     "\(base).\(level.rawValue)"
   }
 
+  var picturePractice: KeyboardGamePicture.Practice {
+    func ready(_ activity: KeyboardGameLevel) -> Set<String> {
+      let progress = loadProgress(for: activity)
+      guard progress.stage == .findLetter, let letters = progress.letters else { return [] }
+      let known = activity == .lowercase ? letters.lowercase : letters.capital
+      return letters.readyLetters.intersection(known).subtracting(letters.review)
+    }
+    let first = ready(.firstLetters).intersection(KeyboardGamePicture.groups[0])
+    return .init(capitals: first.union(ready(.capitals)), lowercase: ready(.lowercase))
+  }
+
   func loadProgress() -> KeyboardGameProgress {
+    loadProgress(for: level)
+  }
+
+  private func loadProgress(for level: KeyboardGameLevel) -> KeyboardGameProgress {
     if let data = defaults?.data(forKey: key(Self.progressKey, for: level)) {
       guard let progress = try? JSONDecoder().decode(KeyboardGameProgress.self, from: data)
       else { return .init() }
@@ -153,7 +168,7 @@ final class KeyboardGamePreferences: ObservableObject {
     switch level {
     case .firstLetters where legacy.letterGroup != 0,
       .capitals where legacy.letterGroup != KeyboardGamePicture.groups.count - 1,
-      .lowercase, .similarWords, .countThree, .countFive, .countNine:
+      .lowercase, .firstSounds, .similarWords, .countThree, .countFive, .countNine:
       return .init()
     default:
       return KeyboardGameLesson.restoredProgress(legacy)
@@ -180,7 +195,7 @@ final class KeyboardGamePreferences: ObservableObject {
     let progress = loadProgress()
     if level.stage == .findLetter {
       let targets =
-        level == .firstLetters ? KeyboardGamePicture.groups[0] : KeyboardGamePicture.alphabet
+        level.usesStarterLetters ? KeyboardGamePicture.groups[0] : KeyboardGamePicture.alphabet
       let ready = progress.letters?.readyLetters.intersection(targets).count ?? 0
       return .letters(ready: ready, total: targets.count)
     }

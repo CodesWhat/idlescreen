@@ -1,7 +1,7 @@
 import Foundation
 
 enum KeyboardGameLevel: String, CaseIterable {
-  case freePlay, firstLetters, capitals, lowercase, countThree, countFive, countNine
+  case freePlay, firstLetters, capitals, lowercase, firstSounds, countThree, countFive, countNine
   case spellWords, matchWords, similarWords, instructions
 
   static let itemGoal = 3
@@ -13,6 +13,7 @@ enum KeyboardGameLevel: String, CaseIterable {
     case .firstLetters: "Find letters · S A T P I N"
     case .capitals: "Find capitals · A–Z"
     case .lowercase: "Find lowercase letters · a–z"
+    case .firstSounds: "First sounds · S A T P I N"
     case .countThree: "Count · 1–3"
     case .countFive: "Count · 1–5"
     case .countNine: "Count · 0–9"
@@ -25,13 +26,15 @@ enum KeyboardGameLevel: String, CaseIterable {
 
   var stage: KeyboardGameStage {
     switch self {
-    case .firstLetters, .capitals, .lowercase: .findLetter
+    case .firstLetters, .capitals, .lowercase, .firstSounds: .findLetter
     case .spellWords: .spellWord
     case .matchWords, .similarWords: .matchWord
     case .instructions: .readAndDo
     case .freePlay, .countThree, .countFive, .countNine: .explore
     }
   }
+
+  var usesStarterLetters: Bool { self == .firstLetters || self == .firstSounds }
 
   var band: KeyboardGameCounting.Band? {
     switch self {
@@ -108,6 +111,7 @@ enum KeyboardGameInstruction: Equatable, Codable {
 enum KeyboardGameQuestion: Equatable, Codable {
   case explore(String)
   case findLetter(String)
+  case firstSound(String)
   case spellWord(String)
   case matchWord(String, choices: [String])
   case readAndDo(KeyboardGameInstruction, picture: String)
@@ -115,10 +119,23 @@ enum KeyboardGameQuestion: Equatable, Codable {
   var stage: KeyboardGameStage {
     switch self {
     case .explore: .explore
-    case .findLetter: .findLetter
+    case .findLetter, .firstSound: .findLetter
     case .spellWord: .spellWord
     case .matchWord: .matchWord
     case .readAndDo: .readAndDo
+    }
+  }
+
+  static let soundWords = [
+    "S": ["SUN", "SAW"], "A": ["ANT", "APPLE"], "T": ["TOP", "TUB"],
+    "P": ["PIG", "PIE"], "I": ["IGLOO", "INK"], "N": ["NET", "NOSE"],
+  ]
+
+  var targetLetter: String? {
+    switch self {
+    case .findLetter(let letter): letter
+    case .firstSound(let word): String(word.prefix(1))
+    default: nil
     }
   }
 
@@ -133,6 +150,7 @@ enum KeyboardGameQuestion: Equatable, Codable {
   var prompt: [String] {
     switch self {
     case .explore: ["Press any letter!"]
+    case .firstSound(let word): ["Which letter makes the first sound in", "\(word.capitalized)."]
     case .findLetter(let letter): ["Can you find \(letter)?"]
     case .spellWord(let word): ["\(word.capitalized).", "Let's spell it!"]
     case .matchWord, .readAndDo: []
@@ -145,6 +163,8 @@ enum KeyboardGameQuestion: Equatable, Codable {
     switch self {
     case .explore(let letter):
       return KeyboardGamePicture.alphabet.contains(letter)
+    case .firstSound(let word):
+      return group == 0 && Self.soundWords[String(word.prefix(1))]?.contains(word) == true
     case .findLetter(let letter):
       return KeyboardGamePicture.groups.prefix(group + 1).joined().contains(letter)
     case .spellWord(let word):

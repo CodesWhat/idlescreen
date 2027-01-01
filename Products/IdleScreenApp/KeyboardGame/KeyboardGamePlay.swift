@@ -38,7 +38,7 @@ extension KeyboardGameDisplay {
         examples.first { !progress.exploredLetters.contains($0) }
         ?? (progress.question == .explore("B") ? "C" : "B")
     }
-    if case .findLetter = question {
+    if question?.stage == .findLetter {
       lowercase = lesson.level == .lowercase
       independent = progress.misses == 0
       showTap = false
@@ -73,6 +73,7 @@ extension KeyboardGameDisplay {
   var hint: KeyboardGameKey? {
     guard !celebrating else { return nil }
     switch question {
+    case .firstSound(let word) where revealKey: return .letter(String(word.prefix(1)))
     case .findLetter(let letter) where revealKey: return .letter(letter)
     case .spellWord(let word): return .letter(String(Array(word)[typedCount]))
     case .readAndDo(let instruction, _) where revealKey: return instruction.answer[typedCount]
@@ -95,6 +96,7 @@ final class KeyboardGamePlay: ObservableObject {
   private var idleStart: TimeInterval = 0
   private var promptDue: TimeInterval = 8
   private var closed = false
+  private var listening = false
 
   init(
     preferences: KeyboardGamePreferences, speech: any KeyboardGameSpeech,
@@ -106,7 +108,9 @@ final class KeyboardGamePlay: ObservableObject {
     self.now = now
     let level = preferences.level
     let layout = preferences.layout.resolve(detect: detectLayout)
-    var initial = KeyboardGameLesson(progress: preferences.loadProgress(), level: level)
+    var initial = KeyboardGameLesson(
+      progress: preferences.loadProgress(), level: level,
+      picturePractice: level == .freePlay ? preferences.picturePractice : .init())
     var generator = SystemRandomNumberGenerator()
     initial.startSelectedLevel(using: &generator)
     lesson = initial
@@ -137,7 +141,21 @@ final class KeyboardGamePlay: ObservableObject {
     } else {
       speech.enqueue(openingPrompt)
     }
+    startResponse()
+  }
+
+  private func startResponse() {
+    guard case .firstSound = display.question, !display.celebrating else {
+      restartClock()
+      return
+    }
+    listening = true
     restartClock()
+    speech.whenIdle { [weak self] in
+      guard let self, !closed else { return }
+      listening = false
+      restartClock()
+    }
   }
 
   func press(_ key: KeyboardGameKey?) {
@@ -157,6 +175,12 @@ final class KeyboardGamePlay: ObservableObject {
       startNumbers(digit)
       return
     }
+    if case .firstSound = display.question, key == .space {
+      speech.say(openingPrompt)
+      startResponse()
+      return
+    }
+    guard !listening else { return }
     let pressedHint = display.question?.stage == .readAndDo && display.hint == key ? key : nil
     let feedback = lesson.press(key, using: &random)
     switch feedback {
@@ -188,7 +212,7 @@ final class KeyboardGamePlay: ObservableObject {
       speech.say(lines)
     }
     preferences.saveProgress(lesson.progress)
-    restartClock()
+    startResponse()
   }
 
   func close() {
@@ -214,6 +238,7 @@ final class KeyboardGamePlay: ObservableObject {
       display.pressedKey = nil
       display.pressedHint = nil
     }
+    guard !listening else { return }
     if display.counting != nil {
       tickNumbers(elapsed)
       return

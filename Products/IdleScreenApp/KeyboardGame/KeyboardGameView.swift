@@ -70,6 +70,13 @@ struct KeyboardGameView: View {
     case .explore(let letter):
       Text("Capital \(letter), lowercase \(letter.lowercased())")
       Text(display.reward?.spokenName ?? "")
+    case .firstSound(let word):
+      Text("Which letter makes the first sound in \(word.lowercased())?")
+      if display.celebrating || display.showTap || display.revealKey {
+        Text(String(word.prefix(1)))
+      } else {
+        Text("Press Space to hear the word again.")
+      }
     case .findLetter(let letter):
       if display.lowercase && !display.celebrating {
         Text("Lowercase \(letter.lowercased())")
