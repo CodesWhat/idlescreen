@@ -66,6 +66,24 @@ struct KeyboardGameMeshTests {
     }
   }
 
+  @Test func wheelsAndCabDetailsStayVisibleOnBothSides() throws {
+    for (word, materials) in [
+      ("TRAIN", [5, 11, 4]), ("TRUCK", [5, 16]), ("TRACTOR", [5, 11]), ("VACUUM", [5]),
+    ] {
+      let url = try #require(KeyboardGamePicture(word: word).url)
+      let mesh = try Renderer.Mesh(data: Data(contentsOf: url))
+      let left = Renderer.render(mesh, angle: -mesh.yaw)
+      let right = Renderer.render(mesh, angle: .pi - mesh.yaw)
+      for material in materials {
+        let shades = Set(Renderer.inks[material].prefix(4))
+        let a = left.pixels.count(where: shades.contains)
+        let b = right.pixels.count(where: shades.contains)
+        #expect(
+          min(a, b) * 100 > max(a, b) * 95, "\(word) material \(material) covers \(a) vs \(b)")
+      }
+    }
+  }
+
   @Test func diamondStaysCenteredAboveTheBandAsTheRingTurns() throws {
     let url = try #require(KeyboardGamePicture(word: "RING").url)
     let mesh = try Renderer.Mesh(data: Data(contentsOf: url))
