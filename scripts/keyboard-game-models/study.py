@@ -485,4 +485,4 @@ def key():
     finish("key", -12, 56)
 
 
-models = (whale, cat, ball, apple, bus, key)
+models = (cat, ball, bus, key)

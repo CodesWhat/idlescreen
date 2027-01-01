@@ -791,7 +791,6 @@ models = (
     zebra,
     bat,
     bee,
-    ant,
     fish,
     owl,
     hen,

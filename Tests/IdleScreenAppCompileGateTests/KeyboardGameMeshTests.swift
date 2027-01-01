@@ -158,18 +158,21 @@ struct KeyboardGameMeshTests {
     }
   }
 
-  @Test func dragonflyWingsBlendWhileTheBodyStaysOpaque() throws {
-    let url = try #require(KeyboardGamePicture(word: "DRAGONFLY").url)
+  @Test(arguments: [("DRAGONFLY", 57, 1), ("VACUUM", 49, 3)])
+  func translucentPartsBlendWhileTheBodyStaysOpaque(
+    word: String, opacity: Int, opaqueInk: Int
+  ) throws {
+    let url = try #require(KeyboardGamePicture(word: word).url)
     let data = try Data(contentsOf: url)
     let raw = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
     let material = try #require(raw["translucency"] as? [String: Int])
-    #expect(material == ["ink": 4, "opacity": 57])
+    #expect(material == ["ink": 4, "opacity": opacity])
     let mesh = try Renderer.Mesh(data: data)
     let palette = Set(Renderer.inks.flatMap { $0.prefix(4) }).union([0xff00_0000])
     for angle: Float in [0, .pi / 2, .pi] {
       let frame = Renderer.render(mesh, angle: angle)
       #expect(frame.pixels.contains { !palette.contains($0) })
-      #expect(frame.pixels.contains { Renderer.inks[1].prefix(4).contains($0) })
+      #expect(frame.pixels.contains { Renderer.inks[opaqueInk].prefix(4).contains($0) })
     }
   }
 
@@ -196,7 +199,7 @@ struct KeyboardGameMeshTests {
         let sample = Renderer.render(mesh, angle: angle)
         let again = Renderer.render(mesh, angle: angle)
         #expect(sample.pixels == again.pixels, "\(word) at \(angle)")
-        if word == "ICE" || word == "X-RAY" || word == "DRAGONFLY" {
+        if ["ICE", "X-RAY", "DRAGONFLY", "VACUUM"].contains(word) {
           #expect(sample.pixels.allSatisfy { ($0 >> 24) == 255 })
         } else {
           #expect(sample.pixels.allSatisfy { palette.contains($0) })
