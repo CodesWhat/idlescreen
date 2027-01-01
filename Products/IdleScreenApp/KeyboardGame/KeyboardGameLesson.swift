@@ -209,6 +209,9 @@ struct KeyboardGameLesson {
       restored.exampleWords = words
       restored.exampleIndices = nil
     }
+    if restored.exampleWords?["B"] == "BIKE" {
+      restored.exampleWords?["B"] = "BICYCLE"
+    }
     if restored.isValid { return restored }
     // Replace the round only if the entire save was valid with an earlier word list.
     guard previousWordLists.contains(where: { restored.isValid(wordExists: $0.contains) })

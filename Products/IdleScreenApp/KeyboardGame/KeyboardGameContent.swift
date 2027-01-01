@@ -22,7 +22,8 @@ struct KeyboardGamePicture: Equatable {
   static let examples: [String: [Self]] = [
     "A": ["APPLE", "ANT", "AIRPLANE", "ALLIGATOR", "AVOCADO", "AMBULANCE", "AXE", "ARMADILLO"],
     "B": [
-      "BALL", "BUS", "BEE", "BANANA", "BED", "BOOK", "BAG", "BAT", "BOX", "BOAT", "BIKE", "BALLOON",
+      "BALL", "BUS", "BEE", "BANANA", "BED", "BOOK", "BAG", "BAT", "BOX", "BOAT", "BICYCLE",
+      "BALLOON",
       "BUTTERFLY", "BEAR",
     ],
     "C": [

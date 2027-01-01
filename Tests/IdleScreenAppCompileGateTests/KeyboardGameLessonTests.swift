@@ -45,6 +45,22 @@ struct KeyboardGameLessonTests {
     }
   }
 
+  @Test func bicycleKeepsTheSavedBikePositionAndOtherLetters() {
+    let saved = KeyboardGameProgress(
+      exploredLetters: ["B", "Q"], question: .explore("B"),
+      exampleWords: ["B": "BIKE", "Q": "QUAD BIKE"])
+    var expected = saved
+    expected.exampleWords?["B"] = "BICYCLE"
+    let restored = KeyboardGameLesson.restoredProgress(saved)
+    #expect(restored == expected)
+    #expect(KeyboardGameLesson.restoredProgress(restored) == restored)
+    var lesson = KeyboardGameLesson(
+      progress: restored, picturePractice: .init(capitals: ["B"], lowercase: ["B"]))
+    #expect(lesson.explorationPicture?.introduction(for: "B") == "B is for bicycle!")
+    var random = LessonRandom()
+    #expect(lesson.press(.letter("B"), using: &random) == .changed(speech: ["B is for balloon!"]))
+  }
+
   @Test func olderCyclesRestoreByWordAndSkipRetiredPictures() {
     let saved = KeyboardGameProgress(
       exploredLetters: ["B", "S", "X"], question: .explore("X"),
